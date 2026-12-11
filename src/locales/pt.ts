@@ -642,6 +642,7 @@ export const pt: Partial<Record<keyof typeof en, string>> = {
 	"u.filterConflicts": "Conflitos",
 	"m.hostRemoved": "O GitFerry só suporta o GitHub. Estas configurações citavam outro host, então o sync está pausado: escolha um repositório do GitHub em Configurações → GitFerry. Seus arquivos não foram alterados.",
 	"m.hostRemovedOther": "O GitFerry só suporta o GitHub. Pastas compartilhadas em outro host são puladas. Seus arquivos não foram alterados.",
+	"m.originalPluginOn": "O Vault Sync for Git está ligado neste vault. O GitFerry não sincroniza enquanto ele estiver ligado, para que dois plugins nunca enviem para o mesmo repositório. Desligue-o em Configurações → Plugins da comunidade.",
 	"sh.subdir": "Pasta no repositório (opcional)",
 	"sh.subdirDesc": "Associa a pasta compartilhada a uma pasta dentro do repositório, por exemplo docs, em vez da raiz. Arquivos em outros lugares do repositório não são alterados.",
 	"pi.title": "Instalar plugins usados nos seus outros dispositivos",

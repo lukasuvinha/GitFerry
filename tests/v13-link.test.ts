@@ -65,7 +65,7 @@ test("other sync tools: Obsidian Sync, sync plugins, a .git folder and cloud fol
 			},
 		},
 	};
-	assert.deepEqual(await detectOtherSync(app as never), ["Obsidian Sync", "Obsidian Git", "Remotely Save", ".git", "iCloud Drive"]);
+	assert.deepEqual(await detectOtherSync(app as never), ["Obsidian Sync", "Obsidian Git", "Remotely Save", "Vault Sync for Git", ".git", "iCloud Drive"]);
 	// The Sync core plugin is on by default without a subscription: that alone is not a warning.
 	(app as { internalPlugins: { plugins: { sync: { enabled: boolean; instance: { vaultId: string } } } } }).internalPlugins.plugins.sync.instance.vaultId = "";
 	files[".obsidian/community-plugins.json"] = "not json";

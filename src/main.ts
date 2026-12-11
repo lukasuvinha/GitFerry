@@ -63,7 +63,7 @@ import { addScopeMenuItems, emitSyncEvent, frontmatterScope, installSyncExtras, 
 import { parseSetupPayload, SETUP_ACTION } from "./setuplink.ts";
 import type { SetupPayload } from "./setuplink.ts";
 import { ApplySetupLinkModal, CreateSetupLinkModal } from "./setuplink-ui.ts";
-import { detectOtherSync } from "./othersync.ts";
+import { detectOtherSync, originalPluginEnabled } from "./othersync.ts";
 import { SharedFolderModal } from "./shared-ui.ts";
 import { conflictResolver } from "./conflict-editor.ts";
 import { ChangeMarkers } from "./change-markers.ts";
@@ -1443,8 +1443,10 @@ export default class VaultSyncPlugin extends Plugin implements SyncHost {
 	// ---------------- sync ----------------
 
 	private configProblem(): string | null {
-		// Settings from a removed host (Gitee, Azure DevOps): nothing syncs until a new repository is set.
+		// Settings that name another host: nothing syncs until a GitHub repository is set.
 		if (mainSyncBlocked(this.settings)) return t("m.hostRemoved");
+		// O plugin original ligado neste vault: os dois enviariam para o mesmo branch (corridas, cópias de conflito).
+		if (originalPluginEnabled(this.app)) return t("m.originalPluginOn");
 		if (!this.getToken()) return t("m.needToken");
 		if (!this.settings.owner || !this.settings.repo) return t("m.needRepo");
 		return null;

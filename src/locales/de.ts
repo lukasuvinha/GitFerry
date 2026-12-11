@@ -653,6 +653,7 @@ export const de: Partial<Record<keyof typeof en, string>> = {
 	"u.filterConflicts": "Konflikte",
 	"m.hostRemoved": "GitFerry unterstützt nur GitHub. Diese Einstellungen nannten einen anderen Host, daher ist die Synchronisation pausiert: Wähle ein GitHub-Repository unter Einstellungen → GitFerry. Deine Dateien sind unverändert.",
 	"m.hostRemovedOther": "GitFerry unterstützt nur GitHub. Geteilte Ordner auf einem anderen Host werden übersprungen. Deine Dateien sind unverändert.",
+	"m.originalPluginOn": "Vault Sync for Git ist in diesem Vault aktiviert. GitFerry synchronisiert nicht, solange es aktiv ist, damit nie zwei Plugins in dasselbe Repository schreiben. Deaktiviere es unter Einstellungen → Community-Plugins.",
 	"sh.subdir": "Ordner im Repository (optional)",
 	"sh.subdirDesc": "Ordnet den geteilten Ordner einem Ordner innerhalb des Repositorys zu, zum Beispiel docs, statt dessen Stammverzeichnis. Dateien an anderen Stellen im Repository bleiben unberührt.",
 	"pi.title": "Plugins von deinen anderen Geräten installieren",

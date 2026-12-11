@@ -648,6 +648,7 @@ export const zh: Partial<Record<keyof typeof en, string>> = {
 	"u.filterConflicts": "冲突",
 	"m.hostRemoved": "GitFerry 仅支持 GitHub。这些设置指向了其他托管平台，因此同步已暂停：请在 设置 → GitFerry 中选择一个 GitHub 仓库。你的文件没有改变。",
 	"m.hostRemovedOther": "GitFerry 仅支持 GitHub。位于其他托管平台上的共享文件夹会被跳过。你的文件没有改变。",
+	"m.originalPluginOn": "此仓库中已启用 Vault Sync for Git。为避免两个插件推送到同一个仓库，它启用期间 GitFerry 不会同步。请在 设置 → 第三方插件 中将其关闭。",
 	"sh.subdir": "仓库中的文件夹（可选）",
 	"sh.subdirDesc": "将共享文件夹对应到仓库内的某个文件夹（例如 docs），而不是仓库根目录。仓库中其他位置的文件不受影响。",
 	"pi.title": "安装你其他设备上使用的插件",

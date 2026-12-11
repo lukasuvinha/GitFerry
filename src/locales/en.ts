@@ -651,6 +651,7 @@ export const en = {
 	"u.filterConflicts": "Conflicts",
 	"m.hostRemoved": "GitFerry only supports GitHub. These settings named another host, so sync is paused: choose a GitHub repository in Settings → GitFerry. Your files are unchanged.",
 	"m.hostRemovedOther": "GitFerry only supports GitHub. Shared folders on another host are skipped. Your files are unchanged.",
+	"m.originalPluginOn": "Vault Sync for Git is turned on in this vault. GitFerry doesn't sync while it is on, so two plugins never push to the same repository. Turn it off in Settings → Community plugins.",
 	"sh.subdir": "Folder in the repository (optional)",
 	"sh.subdirDesc": "Map the shared folder to a folder inside the repository, for example docs, instead of its root. Files elsewhere in the repository are left alone.",
 	"pi.title": "Install plugins used on your other devices",

@@ -653,6 +653,7 @@ export const ko: Partial<Record<keyof typeof en, string>> = {
 	"u.filterConflicts": "충돌",
 	"m.hostRemoved": "GitFerry는 GitHub만 지원합니다. 이 설정이 다른 호스트를 가리키고 있어 동기화를 일시 중지했습니다. 설정 → GitFerry에서 GitHub 저장소를 선택하세요. 파일은 변경되지 않았습니다.",
 	"m.hostRemovedOther": "GitFerry는 GitHub만 지원합니다. 다른 호스트에 있는 공유 폴더는 건너뜁니다. 파일은 변경되지 않았습니다.",
+	"m.originalPluginOn": "이 보관소에서 Vault Sync for Git이 켜져 있습니다. 두 플러그인이 같은 저장소로 보내지 않도록, 켜져 있는 동안 GitFerry는 동기화하지 않습니다. 설정 → 커뮤니티 플러그인에서 끄세요.",
 	"sh.subdir": "저장소 안의 폴더 (선택 사항)",
 	"sh.subdirDesc": "공유 폴더를 저장소 루트 대신 저장소 안의 폴더(예: docs)에 연결합니다. 저장소의 다른 위치에 있는 파일은 그대로 둡니다.",
 	"pi.title": "다른 기기에서 쓰는 플러그인 설치",

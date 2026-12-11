@@ -13,7 +13,26 @@ const SYNC_PLUGINS: Record<string, string> = {
 	"obsidian-github-sync": "GitHub Sync",
 	"git-obsi-sync": "Git Obsi Sync",
 	"syncthing-integration": "Syncthing Integration",
+	"vault-sync-git": "Vault Sync for Git",
 };
+
+/** Id do plugin de que o GitFerry deriva. Os dois no mesmo vault enviariam para o mesmo branch. */
+export const ORIGINAL_PLUGIN_ID = "vault-sync-git";
+
+/**
+ * True quando o Vault Sync for Git está ligado NESTE aparelho. Usa a lista do Obsidian em memória, não o
+ * community-plugins.json: esse arquivo pode ter chegado de outro aparelho pelo sync, e um aparelho não
+ * deve parar outro só por sincronizar a lista. Se a API interna mudar, não bloqueia (o aviso de
+ * detectOtherSync continua aparecendo, e o push só-fast-forward impede perda de dados).
+ */
+export function originalPluginEnabled(app: App): boolean {
+	try {
+		const enabled = (app as unknown as { plugins?: { enabledPlugins?: unknown } }).plugins?.enabledPlugins;
+		return enabled instanceof Set && enabled.has(ORIGINAL_PLUGIN_ID);
+	} catch {
+		return false;
+	}
+}
 
 /** Folders of cloud-sync apps, matched against the vault's path on desktop. */
 const CLOUD_FOLDERS: [RegExp, string][] = [

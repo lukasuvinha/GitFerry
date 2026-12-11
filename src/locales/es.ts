@@ -653,6 +653,7 @@ export const es: Partial<Record<keyof typeof en, string>> = {
 	"u.filterConflicts": "Conflictos",
 	"m.hostRemoved": "GitFerry solo admite GitHub. Esta configuración indicaba otro servidor, así que la sincronización está en pausa: elige un repositorio de GitHub en Ajustes → GitFerry. Tus archivos no han cambiado.",
 	"m.hostRemovedOther": "GitFerry solo admite GitHub. Las carpetas compartidas en otro servidor se omiten. Tus archivos no han cambiado.",
+	"m.originalPluginOn": "Vault Sync for Git está activado en esta bóveda. GitFerry no sincroniza mientras esté activado, para que dos plugins nunca envíen al mismo repositorio. Desactívalo en Ajustes → Plugins de la comunidad.",
 	"sh.subdir": "Carpeta en el repositorio (opcional)",
 	"sh.subdirDesc": "Asigna la carpeta compartida a una carpeta dentro del repositorio, por ejemplo docs, en lugar de a su raíz. Los archivos en otras partes del repositorio no se tocan.",
 	"pi.title": "Instalar complementos usados en tus otros dispositivos",

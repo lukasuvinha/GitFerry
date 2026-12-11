@@ -642,6 +642,7 @@ export const fr: Partial<Record<keyof typeof en, string>> = {
 	"u.filterConflicts": "Conflits",
 	"m.hostRemoved": "GitFerry ne prend en charge que GitHub. Ces réglages indiquaient un autre hébergeur, la synchronisation est donc en pause : choisissez un dépôt GitHub dans Réglages → GitFerry. Vos fichiers sont inchangés.",
 	"m.hostRemovedOther": "GitFerry ne prend en charge que GitHub. Les dossiers partagés sur un autre hébergeur sont ignorés. Vos fichiers sont inchangés.",
+	"m.originalPluginOn": "Vault Sync for Git est activé dans ce coffre. GitFerry ne synchronise pas tant qu'il est activé, pour que deux plugins n'envoient jamais vers le même dépôt. Désactivez-le dans Réglages → Plugins communautaires.",
 	"sh.subdir": "Dossier dans le dépôt (facultatif)",
 	"sh.subdirDesc": "Associe le dossier partagé à un dossier à l'intérieur du dépôt, par exemple docs, au lieu de sa racine. Les fichiers situés ailleurs dans le dépôt ne sont pas touchés.",
 	"pi.title": "Installer les plugins utilisés sur vos autres appareils",

@@ -642,6 +642,7 @@ export const ja: Partial<Record<keyof typeof en, string>> = {
 	"u.filterConflicts": "競合",
 	"m.hostRemoved": "GitFerry は GitHub のみに対応しています。この設定は別のホストを指定していたため、同期を一時停止しました。設定 → GitFerry で GitHub のリポジトリを選んでください。ファイルは変更されていません。",
 	"m.hostRemovedOther": "GitFerry は GitHub のみに対応しています。別のホストにある共有フォルダはスキップされます。ファイルは変更されていません。",
+	"m.originalPluginOn": "この保管庫で Vault Sync for Git が有効になっています。2 つのプラグインが同じリポジトリに送信しないよう、有効な間は GitFerry は同期しません。設定 → コミュニティプラグイン で無効にしてください。",
 	"sh.subdir": "リポジトリ内のフォルダ（任意）",
 	"sh.subdirDesc": "共有フォルダをリポジトリのルートではなく、リポジトリ内のフォルダ（例：docs）に対応させます。リポジトリ内のそれ以外のファイルはそのまま残ります。",
 	"pi.title": "他のデバイスで使っているプラグインをインストール",
