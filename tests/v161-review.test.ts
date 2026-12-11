@@ -6,7 +6,6 @@ import type { EncryptionMeta } from "../src/crypto.ts";
 import { encryptionGuard, EncryptionLocked } from "../src/encryption.ts";
 import type { EncryptionRecord } from "../src/encryption.ts";
 import { closeVerdict, syncProblems } from "../src/errors.ts";
-import { compileGlobs } from "../src/glob.ts";
 import { FakeGitHub, device } from "./support/fakes.ts";
 
 const dec = new TextDecoder();
