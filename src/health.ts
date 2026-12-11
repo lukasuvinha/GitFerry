@@ -6,7 +6,7 @@ import type VaultSyncPlugin from "./main.ts";
 import { t } from "./i18n.ts";
 import { friendlyError, localizeError, skippedLines } from "./errors.ts";
 
-export const HEALTH_VIEW = "vault-sync-health";
+export const HEALTH_VIEW = "gitferry-health";
 
 export { friendlyError } from "./errors.ts";
 export type { FriendlyError } from "./errors.ts";

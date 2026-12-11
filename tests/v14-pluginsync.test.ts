@@ -53,7 +53,7 @@ const rel = (repo: string, v: string, f: string) => `https://github.com/${repo}/
 
 test("missing, outdated, up to date, manually installed, unknown and self are classified", async () => {
 	const io = memIO({
-		[`${C}/community-plugins.json`]: JSON.stringify(["dataview", "calendar", "templater-obsidian", "mystery", "vault-sync-git", "../evil", "manual"]),
+		[`${C}/community-plugins.json`]: JSON.stringify(["dataview", "calendar", "templater-obsidian", "mystery", "gitferry", "../evil", "manual"]),
 		[`${C}/plugins/dataview/manifest.json`]: JSON.stringify({ id: "dataview", name: "Dataview", version: "0.5.67" }),
 		[`${C}/plugins/calendar/manifest.json`]: JSON.stringify({ id: "calendar", version: "1.5.10" }),
 		[`${C}/plugins/calendar/main.js`]: "old",
@@ -62,7 +62,7 @@ test("missing, outdated, up to date, manually installed, unknown and self are cl
 		[`${C}/plugins/templater-obsidian/main.js`]: "ok",
 		[`${C}/plugins/templater-obsidian/${MARKER_FILE}`]: JSON.stringify({ version: "2.0.0" }),
 		[`${C}/plugins/mystery/manifest.json`]: JSON.stringify({ id: "mystery", version: "1.0.0" }),
-		[`${C}/plugins/vault-sync-git/manifest.json`]: JSON.stringify({ id: "vault-sync-git", version: "9.9.9" }),
+		[`${C}/plugins/gitferry/manifest.json`]: JSON.stringify({ id: "gitferry", version: "9.9.9" }),
 		[`${C}/plugins/manual/manifest.json`]: JSON.stringify({ id: "manual", version: "3.0.0" }),
 		[`${C}/plugins/manual/main.js`]: "installed by Obsidian, no marker",
 	});
@@ -162,7 +162,7 @@ test("traversal and injection attempts are rejected before any request; self is 
 		{ ...dv, version: ".." },
 		{ ...dv, version: "1.0?x" },
 		{ ...dv, version: "" },
-		{ ...dv, id: "vault-sync-git" },
+		{ ...dv, id: "gitferry" },
 	];
 	for (const need of bad) {
 		const { transport, calls } = fakeTransport({});

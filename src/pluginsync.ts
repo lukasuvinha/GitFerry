@@ -51,7 +51,7 @@ export interface InstallDeps {
 }
 
 export const REGISTRY_URL = "https://raw.githubusercontent.com/obsidianmd/obsidian-releases/HEAD/community-plugins.json";
-export const SELF_ID = "vault-sync-git";
+export const SELF_ID = "gitferry";
 export const MARKER_FILE = ".vsg-installed";
 
 const ID_RE = /^[a-z0-9-]+$/;
@@ -174,7 +174,7 @@ export function releaseUrl(repo: string, version: string, file: string): string 
  * Throws (writing nothing) if anything fails validation.
  */
 export async function installPlugin(need: PluginNeed, deps: InstallDeps, configDir: string): Promise<void> {
-	if (need.id === SELF_ID) throw new Error("Refusing to install Vault Sync for Git over itself");
+	if (need.id === SELF_ID) throw new Error("Refusing to install GitFerry over itself");
 	if (!isValidId(need.id)) throw new Error(`Invalid plugin id: ${String(need.id)}`);
 	if (!isValidRepo(need.repo)) throw new Error(`Invalid repository for ${need.id}: ${String(need.repo)}`);
 	if (!isValidVersion(need.version)) throw new Error(`Invalid version for ${need.id}: ${String(need.version)}`);

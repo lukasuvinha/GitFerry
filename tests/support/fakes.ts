@@ -339,7 +339,7 @@ export function device(name: string, gh: FakeGitHub, overrides: Partial<VaultSyn
 		settings,
 		state: emptyState(),
 		gh: gh as any,
-		stateFilePath: ".obsidian/plugins/vault-sync-git/sync-state.json",
+		stateFilePath: ".obsidian/plugins/gitferry/sync-state.json",
 		deviceName: () => name,
 		log: () => {},
 		saveState: async () => {},

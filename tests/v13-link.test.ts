@@ -22,7 +22,7 @@ test("setup link: round trip with an encrypted token; the code is never in the l
 		token: await encryptToken("secret-token-123", code),
 	};
 	const link = buildSetupLink(payload);
-	assert.ok(link.startsWith("obsidian://vault-sync-git?s="));
+	assert.ok(link.startsWith("obsidian://gitferry?s="));
 	assert.ok(!link.includes("secret-token") && !link.includes(code.replace(/-/g, "")), "no token or code in clear text");
 	const back = parseSetupPayload(param(link));
 	assert.deepEqual(back, payload);

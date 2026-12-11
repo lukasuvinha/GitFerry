@@ -7,7 +7,7 @@ import type { App, TAbstractFile } from "obsidian";
 import { isHiddenPath, parentDir, pool } from "./util.ts";
 
 /** This plugin's id: a sync must never turn it off on this device (see keepSelfEnabled). */
-export const SELF_PLUGIN_ID = "vault-sync-git";
+export const SELF_PLUGIN_ID = "gitferry";
 
 /**
  * The list of enabled community plugins with this plugin kept in it. A download of

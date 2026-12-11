@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.1.0 (unreleased)
+
+First GitFerry version: a continuation of Vault Sync for Git 1.8.0 (MIT), reduced to GitHub only.
+
+**Changed**
+- New identity: plugin id `gitferry`, name GitFerry. Settings, tokens and encryption keys saved by Vault Sync for Git are not carried over; the repository format is unchanged, so an existing repository (encrypted or not) keeps working with the same passphrase.
+- GitHub only. The API address is fixed to `api.github.com`: settings, setup links or old values can't send the token to another server. Settings that name another host pause sync with a notice.
+- While Vault Sync for Git is turned on in the same vault, GitFerry doesn't sync (two plugins would push to the same branch).
+- Sign in with GitHub is hidden until GitFerry's own GitHub App is registered; the original plugin's app is no longer used. Paste a fine-grained token meanwhile.
+
+**Removed**
+- GitLab (and Sign in with GitLab), Gitea / Forgejo / Codeberg, Bitbucket, GitHub Enterprise and custom API addresses.
+- Backup mirror, conflicts as pull requests, and Git LFS. A repository with LFS pointer files now stops the sync with a message instead of writing pointer text into the vault.
+
+The entries below are the history of Vault Sync for Git, kept for reference.
+
 ## 1.8.0 (2026-10-15)
 
 **New**

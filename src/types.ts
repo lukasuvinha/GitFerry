@@ -244,7 +244,7 @@ export interface SyncOptions {
 	firstSyncPrefer?: "local" | "remote";
 }
 
-/** Passed with the `vault-sync-git:sync-done` workspace event (other plugins can listen to it). */
+/** Passed with the `gitferry:sync-done` workspace event (other plugins can listen to it). */
 export interface SyncEventSummary {
 	trigger: string;
 	mode: SyncMode;

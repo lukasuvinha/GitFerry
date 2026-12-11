@@ -19,8 +19,8 @@ export function webBase(apiBase: string): string {
 /** Prefilled fine-grained token page (GitHub template URL: name, description, expiry, permissions). */
 export function fineGrainedTokenUrl(apiBase: string, vaultName: string): string {
 	const q = new URLSearchParams({
-		name: `Obsidian Vault Sync (${vaultName})`.slice(0, 40),
-		description: "Used by the Vault Sync for Git Obsidian plugin to sync this vault. Contents read & write on the vault repository only.",
+		name: `GitFerry (${vaultName})`.slice(0, 40),
+		description: "Used by the GitFerry Obsidian plugin to sync this vault. Contents read & write on the vault repository only.",
 		expires_in: "366",
 		contents: "write",
 	});
@@ -28,5 +28,5 @@ export function fineGrainedTokenUrl(apiBase: string, vaultName: string): string 
 }
 
 export function classicTokenUrl(apiBase: string): string {
-	return `${webBase(apiBase)}/settings/tokens/new?scopes=repo&description=${encodeURIComponent("Obsidian Vault Sync")}`;
+	return `${webBase(apiBase)}/settings/tokens/new?scopes=repo&description=${encodeURIComponent("GitFerry")}`;
 }

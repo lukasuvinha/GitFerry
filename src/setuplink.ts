@@ -1,4 +1,4 @@
-// Setup links for adding a device: obsidian://vault-sync-git?s=<payload>. The payload carries the
+// Setup links for adding a device: obsidian://gitferry?s=<payload>. The payload carries the
 // connection and the vault-wide sync settings; the access token is optional and always encrypted with
 // a random one-time code that is shown next to the link (never put in it). Pure module.
 
@@ -9,7 +9,7 @@ import type { ConfigSync } from "./scope-config.ts";
 import { PROVIDERS } from "./removed-hosts.ts";
 import type { Provider } from "./types.ts";
 
-export const SETUP_ACTION = "vault-sync-git";
+export const SETUP_ACTION = "gitferry";
 
 export interface SetupPayload {
 	v: 1;

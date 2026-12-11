@@ -433,15 +433,15 @@ export default class VaultSyncPlugin extends Plugin implements SyncHost {
 
 	private localKey(name: string): string {
 		const id = (this.app as unknown as { appId?: string }).appId ?? this.app.vault.getName();
-		return `vault-sync-git:${id}:${name}`;
+		return `gitferry:${id}:${name}`;
 	}
 	/** Device-local, vault-scoped values (Obsidian's local storage API; never synced). */
 	private localGet(name: string): string | null {
-		const v = this.app.loadLocalStorage(`vault-sync-git:${name}`) as unknown;
+		const v = this.app.loadLocalStorage(`gitferry:${name}`) as unknown;
 		return typeof v === "string" ? v : null;
 	}
 	private localSet(name: string, value: string | null) {
-		this.app.saveLocalStorage(`vault-sync-git:${name}`, value);
+		this.app.saveLocalStorage(`gitferry:${name}`, value);
 	}
 	// Secrets go to Obsidian's SecretStorage (1.11.4+, encrypted by the OS keychain where available),
 	// falling back to the vault-scoped local storage on older versions.
@@ -2178,7 +2178,7 @@ export default class VaultSyncPlugin extends Plugin implements SyncHost {
 		const s = this.settings;
 		const api = this.getApiBase();
 		const lines = [
-			`Vault Sync for Git ${this.manifest.version} · Obsidian ${apiVersion} · ${Platform.isMobile ? "mobile" : "desktop"}${Platform.isIosApp ? " iOS" : Platform.isAndroidApp ? " Android" : Platform.isMacOS ? " macOS" : Platform.isWin ? " Windows" : Platform.isLinux ? " Linux" : ""}`,
+			`GitFerry ${this.manifest.version} · Obsidian ${apiVersion} · ${Platform.isMobile ? "mobile" : "desktop"}${Platform.isIosApp ? " iOS" : Platform.isAndroidApp ? " Android" : Platform.isMacOS ? " macOS" : Platform.isWin ? " Windows" : Platform.isLinux ? " Linux" : ""}`,
 			`Host: ${s.provider} (${/^https?:\/\/([^/]+)/.exec(api)?.[1] ?? "?"}) · sign-in: ${this.usingGitHubApp() ? "GitHub App" : this.getToken() ? "token" : "none"}`,
 			`Mode: ${s.mode} · conflicts: ${s.conflictStrategy} · settings folder: ${s.syncConfigDir} · hidden: ${s.syncHidden}${s.syncHiddenNested ? " (nested)" : ""} · .gitignore: ${s.useGitignore} · encrypted: ${this.isEncrypted()}`,
 			`Triggers: startup ${s.syncOnStartup}, edits ${s.syncOnChange} (${s.changeDebounceSec}s), every ${s.intervalMin} min, resume ${s.syncOnResume}, background ${s.syncOnBackground}, open ${s.syncOnOpen} · paused: ${this.isPaused()} · battery saver: ${this.batterySaver()}`,
