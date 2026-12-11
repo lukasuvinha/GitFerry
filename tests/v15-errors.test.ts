@@ -142,10 +142,10 @@ test("friendlyError: messages without a code still match by substring (older err
 test("skipped paths: English lines for the log, translated lines for display", () => {
 	const sink: SkipSink = { skipped: [] };
 	addSkip(sink, "big.bin", "remoteTooLarge", { mb: 5 });
-	addSkip(sink, "a.md", "conflictKept", { error: "übersetzt" }, { error: "English error" });
-	assert.deepEqual(sink.skipped, ["big.bin (remote file larger than 5 MB)", "a.md (conflict kept for the next sync: English error)"]);
-	assert.deepEqual(inLanguage("en", () => skippedLines(sink.skipped, sink.skipNotes)), ["big.bin (remote file larger than 5 MB)", "a.md (conflict kept for the next sync: übersetzt)"]);
-	assert.deepEqual(inLanguage("de", () => skippedLines(sink.skipped, sink.skipNotes)), ["big.bin (Datei im Repository größer als 5 MB)", "a.md (Konflikt für die nächste Synchronisation behalten: übersetzt)"]);
+	addSkip(sink, "a.md", "movedOutOfScope", { to: "übersetzt" }, { to: "English" });
+	assert.deepEqual(sink.skipped, ["big.bin (remote file larger than 5 MB)", "a.md (moved to English, outside this device's sync scope; kept in the repository)"]);
+	assert.deepEqual(inLanguage("en", () => skippedLines(sink.skipped, sink.skipNotes)), ["big.bin (remote file larger than 5 MB)", "a.md (moved to übersetzt, outside this device's sync scope; kept in the repository)"]);
+	assert.deepEqual(inLanguage("de", () => skippedLines(sink.skipped, sink.skipNotes)), ["big.bin (Datei im Repository größer als 5 MB)", "a.md (nach übersetzt verschoben, außerhalb des Sync-Bereichs dieses Geräts; bleibt im Repository)"]);
 	// Reports without notes (or out of step with them) show the English lines unchanged.
 	assert.deepEqual(skippedLines(["x (y)"]), ["x (y)"]);
 	assert.deepEqual(skippedLines(["x (y)", "z (w)"], sink.skipNotes!.slice(0, 1)), ["x (y)", "z (w)"]);

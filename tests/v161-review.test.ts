@@ -25,9 +25,9 @@ test("sync outcome: file errors and shared folders each block closing, with a re
 	assert.equal(closeVerdict(0, null, null).quit, false);
 	const failed = closeVerdict(3, null, "network down");
 	assert.ok(!failed.quit && failed.message.includes("network down"));
-	// The main repository synced but the mirror failed: stays open and says why.
-	const partial = closeVerdict(3, { seq: 4, ok: false, problems: ["Backup mirror: 401"] }, null);
-	assert.ok(!partial.quit && partial.message.includes("Backup mirror: 401"));
+	// The main repository synced but a shared folder failed: stays open and says why.
+	const partial = closeVerdict(3, { seq: 4, ok: false, problems: ["Work: 401"] }, null);
+	assert.ok(!partial.quit && partial.message.includes("Work: 401"));
 	// Everything synced.
 	assert.equal(closeVerdict(3, { seq: 4, ok: true, problems: [] }, null).quit, true);
 });
