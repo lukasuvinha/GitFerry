@@ -27,7 +27,7 @@ export class SyncError extends Error {
 }
 
 export interface RemoteErrorInfo {
-	/** Host label ("GitHub", "GitLab"…) for the translated message. */
+	/** Host label ("GitHub") for the translated message. */
 	host?: string;
 	/** A specific translatable reason (otherwise the HTTP status decides). */
 	code?: ErrCode;

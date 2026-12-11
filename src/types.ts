@@ -214,7 +214,7 @@ export type ConflictChoice = "local" | "remote" | "keep-both" | "markers" | { cu
 
 export interface ConflictInfo {
 	path: string;
-	/** Name of the remote side ("GitHub", "GitLab", …). */
+	/** Name of the remote side ("GitHub"). */
 	remoteLabel?: string;
 	/** Name of the local side (default "This device"). */
 	localLabel?: string;

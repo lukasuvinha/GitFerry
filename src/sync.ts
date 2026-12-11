@@ -211,7 +211,7 @@ export class SyncEngine {
 	private metaShas = new Map<string, string>();
 	/**
 	 * Every file entry of the listed repository tree, including ones this vault leaves out (symlinks,
-	 * other folders): hosts that create-or-update per file (GitLab, Gitea) must update, not create, them.
+	 * other folders): hosts that create-or-update per file must update, not create, them (kept from the multi-host engine; harmless on GitHub).
 	 */
 	private treePaths = new Map<string, string>();
 	/** The codec a running sync uses: toggling encryption mid-sync must not switch it under that sync. */
@@ -288,7 +288,7 @@ export class SyncEngine {
 
 	/**
 	 * Downloads a stored blob and checks it against its git object id, so a truncated or empty
-	 * response (e.g. Gitea's blob size limit, a proxy cutting the body) is never written to the vault.
+	 * response (e.g. a proxy cutting the body) is never written to the vault.
 	 */
 	/**
 	 * Applies folder renames by letter case (see the caller). Returns the file renames still to do:
@@ -1018,7 +1018,7 @@ export class SyncEngine {
 				}
 				seenLower.set(lower, e.path);
 				remote.set(e.path, { sha: e.sha, mode: e.mode, raw: raw.path, size: e.size });
-				// Where the blob lives, for hosts that can't send big files through their blob API (Gitea).
+				// Where the blob lives, for hosts that can't send big files through their blob API.
 				if (head) this.blobHints.set(e.sha, { path: raw.path, ref: head });
 				remoteShas.set(e.path, e.sha);
 			}
@@ -1713,7 +1713,7 @@ export class SyncEngine {
 			message: this.commitMessage(uploads, deletes, device, renames),
 			upserts,
 			deletes: rawDeletes,
-			// Metadata files too: hosts that create-or-update per file (GitLab, Gitea) must update them.
+			// Metadata files too: hosts that create-or-update per file must update them (multi-host legacy; harmless on GitHub).
 			existing: new Map([...this.treePaths, ...[...remote.values()].map((e): [string, string] => [e.raw, e.sha]), ...this.metaShas]),
 			progress: (done, total) => this.host.progress?.(t("p.uploading", { done, total })),
 		});

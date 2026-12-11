@@ -93,7 +93,7 @@ export interface Remote {
 	listTree(treeSha: string): Promise<TreeEntry[]>;
 	/**
 	 * Blob content by sha. `hint` (optional) says where the blob lives (repository path at commit
-	 * `ref`); hosts whose blob endpoint has a size cap (Gitea) use it to fetch large files another way,
+	 * `ref`); hosts whose blob endpoint has a size cap use it to fetch large files another way,
 	 * and throw a clear error without it rather than return empty bytes.
 	 */
 	getBlob(sha: string, hint?: BlobHint): Promise<ArrayBuffer>;
