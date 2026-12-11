@@ -787,6 +787,7 @@ export const zh: Partial<Record<keyof typeof en, string>> = {
 	"err.blobTooLargeMismatch": "{host}：文件超出此服务器 API 的大小限制，且原始文件不匹配",
 	"err.unsupportedHost": "不支持的 Git 托管方：{host}",
 	"err.lfsCorrupt": "{path}：大文件下载已损坏",
+	"err.lfsUnsupported": "{path} 使用 Git LFS 存储，而 GitFerry 不支持 LFS。未写入任何内容。请排除此文件，或在仓库中将其移出 LFS。",
 	"err.lfsError": "大文件存储：{detail}",
 	"err.lfsMissing": "{path}：托管方的 LFS 存储中缺少此大文件",
 	"err.encLocked": "此仓库已端到端加密。请在 设置 → 加密 中输入密码短语，以在此设备上同步。",

@@ -781,6 +781,7 @@ export const fr: Partial<Record<keyof typeof en, string>> = {
 	"err.blobTooLargeMismatch": "{host} : fichier trop volumineux pour l'API de ce serveur (au-delà de sa limite de taille), et le fichier brut ne correspond pas",
 	"err.unsupportedHost": "Hébergeur Git non pris en charge : {host}",
 	"err.lfsCorrupt": "{path} : le téléchargement du gros fichier est corrompu",
+	"err.lfsUnsupported": "{path} est stocké avec Git LFS, que GitFerry ne prend pas en charge. Rien n'a été écrit. Excluez ce fichier ou retirez-le de LFS dans le dépôt.",
 	"err.lfsError": "Stockage des gros fichiers : {detail}",
 	"err.lfsMissing": "{path} : le gros fichier est absent du stockage LFS de l'hébergeur",
 	"err.encLocked": "Ce dépôt est chiffré de bout en bout. Saisissez la phrase secrète dans Paramètres → Chiffrement pour synchroniser sur cet appareil.",

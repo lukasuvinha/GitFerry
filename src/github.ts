@@ -454,11 +454,6 @@ export class GitHub implements Remote {
 		return `${repo}/${kind === "file" ? "blob" : "commits"}/${encPath(ref)}${tail}`;
 	}
 
-	async createPullRequest(head: string, base: string, title: string, body: string): Promise<{ url: string }> {
-		const pr = await this.json<{ html_url: string }>("POST", `${this.repoPath}/pulls`, { title, head, base, body });
-		return { url: pr.html_url };
-	}
-
 	// ---- history ----
 
 	async listCommits(branch: string, path?: string, perPage = 30, page = 1): Promise<CommitInfo[]> {

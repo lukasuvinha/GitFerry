@@ -12,7 +12,7 @@ export type NoticeLevel = "auto" | "all" | "changes" | "errors" | "silent";
 // Stored in data.json. Safe to sync between devices: no secrets in here.
 // The token, API base URL and device name live in device-local storage instead, so a
 // synced data.json can never redirect a device's token to another server.
-export type Provider = "github" | "gitlab" | "gitea" | "bitbucket";
+export type Provider = "github";
 
 export interface VaultSyncSettings {
 	provider: Provider;
@@ -39,8 +39,6 @@ export interface VaultSyncSettings {
 	useGitignore: boolean;
 	excludePatterns: string;
 	maxFileSizeMB: number;
-	/** Files at least this large are stored with Git LFS (0 = off). */
-	lfsThresholdMB: number;
 
 	conflictStrategy: ConflictStrategy;
 	reviewBeforeManualSync: boolean;
@@ -69,8 +67,6 @@ export interface VaultSyncSettings {
 	authorEmail: string;
 	/** Keep empty folders across devices (stored in .vault-sync/folders.json; off with encryption). */
 	keepEmptyFolders: boolean;
-	/** Backup mirror: every sync also uploads this vault to a second repository (push only). */
-	mirror: MirrorTarget | null;
 	noticeLevel: NoticeLevel;
 	/** Sync when a note is opened (at most every 30 seconds), to fetch its latest version. */
 	syncOnOpen: boolean;
@@ -82,18 +78,10 @@ export interface VaultSyncSettings {
 	/** Folders synced to their own repositories (e.g. a team folder). No secrets in here. */
 	sharedFolders: SharedFolder[];
 	/**
-	 * Set when data.json named a host that is no longer supported (Gitee, Azure DevOps): what it pointed
+	 * Set when data.json named a host that is no longer supported (GitLab, Gitea, Bitbucket, Gitee, Azure DevOps): what it pointed
 	 * at. Sync stays paused until the user enters a repository again (see removed-hosts.ts).
 	 */
 	removedHost?: { provider: string; owner: string; repo: string; branch: string };
-}
-
-export interface MirrorTarget {
-	enabled: boolean;
-	provider: Provider;
-	owner: string;
-	repo: string;
-	branch: string;
 }
 
 export interface SharedFolder {
@@ -101,8 +89,6 @@ export interface SharedFolder {
 	folder: string;
 	/** Folder inside the repository the shared folder maps to ("" = the repository root). */
 	subdir?: string;
-	/** On a conflict: keep both versions (copy), or push this device's version to a branch and open a pull request. */
-	conflicts?: "copy" | "pr";
 	/** Store notes in GitHub-friendly Markdown (wikilinks as links, callouts as alerts); the vault keeps the exact text. */
 	githubFormat?: boolean;
 	provider: Provider;
@@ -143,7 +129,6 @@ export const DEFAULT_SETTINGS: VaultSyncSettings = {
 		"{config}/plugins/*/node_modules/",
 	].join("\n"),
 	maxFileSizeMB: 50,
-	lfsThresholdMB: 0,
 
 	conflictStrategy: "auto",
 	reviewBeforeManualSync: false,
@@ -165,7 +150,6 @@ export const DEFAULT_SETTINGS: VaultSyncSettings = {
 	authorName: "",
 	authorEmail: "",
 	keepEmptyFolders: true,
-	mirror: null,
 	noticeLevel: "auto",
 	syncOnOpen: false,
 	explorerBadges: true,

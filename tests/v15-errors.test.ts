@@ -6,7 +6,6 @@ import { addSkip, codedRemoteError, friendlyError, localizeError, RemoteError, s
 import type { SkipSink } from "../src/errors.ts";
 import { NotFastForward } from "../src/remote.ts";
 import { GitHubError } from "../src/github.ts";
-import { IncompleteDownload } from "../src/bitbucket.ts";
 import { EncryptionLocked, EncryptionMismatch } from "../src/encryption.ts";
 import { SyncCancelled } from "../src/sync.ts";
 import { t } from "../src/i18n.ts";
@@ -38,10 +37,6 @@ test("SyncError: English message, translated text with its parameters", () => {
 });
 
 test("SyncError subclasses keep their English messages and types", () => {
-	const inc = new IncompleteDownload("dir/b.md", 9, 18);
-	assert.ok(inc instanceof SyncError && inc instanceof IncompleteDownload);
-	assert.equal(inc.message, '"dir/b.md" couldn\'t be downloaded completely from Bitbucket (got 9 of 18 bytes). Try syncing again.');
-	assert.match(inLanguage("ja", () => localizeError(inc)), /「dir\/b\.md」を Bitbucket から完全にダウンロードできませんでした（18 バイト中 9 バイトを受信）/);
 	assert.match(new EncryptionLocked().message, /end-to-end encrypted/);
 	assert.match(new EncryptionMismatch().message, /different passphrase/);
 	assert.equal(new NotFastForward().message, "The branch moved while syncing (another device pushed).");
@@ -115,9 +110,9 @@ test("friendlyError: coded errors pick the right title, hint and action", () => 
 		assert.match(branch.hint, /The branch "main" was not found in a\/b/);
 		assert.equal(friendlyError(new SyncError("restorePullOnly")).title, t("h.pullOnly"));
 		// A coded error without specific advice: generic title, translated hint, retry.
-		const other = friendlyError(new SyncError("lfsMissing", { path: "v.mp4" }));
+		const other = friendlyError(new SyncError("lfsUnsupported", { path: "v.mp4" }));
 		assert.equal(other.title, t("h.failed"));
-		assert.equal(other.hint, "v.mp4: large file is missing from the host's LFS storage");
+		assert.equal(other.hint, "v.mp4 is stored with Git LFS, which GitFerry doesn't support. Nothing was written. Exclude this file or remove it from LFS in the repository.");
 		assert.equal(other.action, "retry");
 		const server = friendlyError(new RemoteError("oops", 502, { host: "GitLab" }));
 		assert.equal(server.title, t("h.failed"));
@@ -125,9 +120,9 @@ test("friendlyError: coded errors pick the right title, hint and action", () => 
 	});
 	// Translated.
 	inLanguage("zh", () => {
-		const f = friendlyError(new SyncError("lfsCorrupt", { path: "a.bin" }));
+		const f = friendlyError(new SyncError("lfsUnsupported", { path: "a.bin" }));
 		assert.equal(f.title, t("h.failed"));
-		assert.equal(f.hint, "a.bin：大文件下载已损坏");
+		assert.equal(f.hint, "a.bin 使用 Git LFS 存储，而 GitFerry 不支持 LFS。未写入任何内容。请排除此文件，或在仓库中将其移出 LFS。");
 		assert.equal(friendlyError(new EncryptionLocked()).title, t("h.encrypted"));
 	});
 });

@@ -9,7 +9,7 @@ import type { Decision } from "../src/plan.ts";
 import { merge3 } from "../src/merge.ts";
 import { findConflictBlocks, resolveBlock } from "../src/conflict-editor.ts";
 import { VaultIO } from "../src/io.ts";
-import { pointerFor } from "../src/lfs.ts";
+import { pointerFor } from "../src/lfs-guard.ts";
 
 const tpl = (d: string) => `---\ntags: [daily]\n---\n# ${d}\n\n## Tasks\n\n## Notes\n\n## Log\n`;
 

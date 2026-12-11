@@ -1,5 +1,5 @@
-// What the sync engine needs from a git host. Implemented for GitHub (Git Data API), Gitea/Forgejo
-// (ChangeFiles API) and GitLab (Commits API). Paths here are repository paths (after any codec).
+// What the sync engine needs from the git host. Implemented for GitHub (Git Data API) only; the
+// interface stays so the engine is tested against a fake. Paths here are repository paths (after any codec).
 
 import { RemoteError, SyncError } from "./errors.ts";
 
@@ -77,7 +77,7 @@ export class NotFastForward extends SyncError {
 export { RemoteError };
 
 export interface Remote {
-	readonly kind: "github" | "gitea" | "gitlab" | "bitbucket";
+	readonly kind: "github";
 	readonly label: string;
 
 	getUser(): Promise<{ login: string }>;
@@ -125,6 +125,4 @@ export interface Remote {
 	 * branch `ref`, or the repository itself (path ignored). Null when the host has no such page.
 	 */
 	webUrl?(kind: WebLink, path: string, ref: string): string | null;
-	/** Opens a pull/merge request from branch `head` into `base`; returns its web address. */
-	createPullRequest?(head: string, base: string, title: string, body: string): Promise<{ url: string }>;
 }

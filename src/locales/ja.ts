@@ -781,6 +781,7 @@ export const ja: Partial<Record<keyof typeof en, string>> = {
 	"err.blobTooLargeMismatch": "{host}：ファイルがこのサーバーの API のサイズ上限を超えており、生ファイルも一致しませんでした",
 	"err.unsupportedHost": "サポートされていない Git ホスト：{host}",
 	"err.lfsCorrupt": "{path}：大容量ファイルのダウンロードが破損していました",
+	"err.lfsUnsupported": "{path} は Git LFS で保存されていますが、GitFerry は LFS に対応していません。何も書き込まれていません。このファイルを除外するか、リポジトリで LFS から外してください。",
 	"err.lfsError": "大容量ファイルストレージ：{detail}",
 	"err.lfsMissing": "{path}：大容量ファイルがホストの LFS ストレージにありません",
 	"err.encLocked": "このリポジトリはエンドツーエンド暗号化されています。このデバイスで同期するには、設定 → 暗号化 でパスフレーズを入力してください。",

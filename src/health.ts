@@ -323,20 +323,13 @@ export class HealthView extends ItemView {
 
 		// ---- GitHub ----
 		const gh = this.section(p.hostLabel(), "server");
-		if (p.settings.provider === "github") gh.createDiv({ cls: "vsg-muted", text: t("h.budget", { budget: this.remoteInfo?.budget ?? "…" }) });
+		gh.createDiv({ cls: "vsg-muted", text: t("h.budget", { budget: this.remoteInfo?.budget ?? "…" }) });
 		const expires = p.tokenExpiryDays();
 		if (expires !== null && expires <= 14) {
 			gh.createDiv({ cls: "vsg-h-accent", text: expires <= 0 ? t("h.tokenExpiresToday") : t("h.tokenExpires", { days: expires }) });
 			this.button(gh, t("h.newToken"), () => p.openTokenPage(), true);
 		}
 		if (this.remoteInfo?.error) gh.createDiv({ cls: "vsg-muted", text: t("h.checkFailed", { host: p.hostLabel(), error: this.remoteInfo.error }) });
-		const mirror = p.mirrorStatus();
-		if (mirror) {
-			gh.createDiv({
-				cls: mirror.lastError ? "vsg-h-accent" : "vsg-muted",
-				text: mirror.lastError ? t("h.mirrorFailed", { target: mirror.label, error: mirror.lastError }) : t("h.mirror", { target: mirror.label, ago: ago(mirror.lastSync) }),
-			});
-		}
 
 		// ---- tools ----
 		const tools = this.section(t("health.tools"), "wrench");

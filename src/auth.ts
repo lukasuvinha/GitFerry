@@ -1,5 +1,8 @@
-// Authentication helpers. The plugin uses personal access tokens (fine-grained recommended).
-// See docs/AUTH.md for the OAuth research and the planned GitHub App sign-in.
+// Authentication helpers. The plugin uses personal access tokens (fine-grained recommended) or the
+// GitFerry GitHub App (device flow). Only github.com is supported.
+
+/** The only API server GitFerry talks to (github.com). */
+export const GITHUB_API = "https://api.github.com";
 
 /**
  * github.com for the public API, the Enterprise host for https://HOST/api/v3, or SUB.ghe.com for

@@ -254,7 +254,7 @@ export async function syncAndClose(plugin: VaultSyncPlugin) {
 		const before = plugin.syncOutcome?.seq ?? 0;
 		await plugin.sync("close");
 		await waitIdle(plugin, 5 * 60_000);
-		// Only a fully successful sync closes Obsidian: a failed shared folder, backup mirror or file keeps it open.
+		// Only a fully successful sync closes Obsidian: a failed shared folder or file keeps it open.
 		const verdict = closeVerdict(before, plugin.syncOutcome, plugin.lastError);
 		if (!verdict.quit) return void new Notice(verdict.message, 15000);
 	} catch (e) {

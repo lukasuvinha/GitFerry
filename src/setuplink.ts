@@ -2,6 +2,7 @@
 // connection and the vault-wide sync settings; the access token is optional and always encrypted with
 // a random one-time code that is shown next to the link (never put in it). Pure module.
 
+import { GITHUB_API } from "./auth.ts";
 import { b64, deriveMaster, unb64 } from "./crypto.ts";
 import { normalizeConfigSync } from "./scope-config.ts";
 import type { ConfigSync } from "./scope-config.ts";
@@ -86,12 +87,9 @@ export function parseSetupPayload(s: string | undefined): SetupPayload | null {
 	// "." / ".." / empty segments would change the API URL path (owner may be "group/subgroup").
 	if ([...owner.split("/"), ...repo.split("/")].some((seg) => seg === "" || seg === "." || seg === "..")) return null;
 	const out: SetupPayload = { v: 1, provider: raw.provider as Provider, owner, repo, branch };
-	const api = str(raw.api, 500);
-	if (api) {
-		// Only https (or http to localhost for testing), never anything that could run code.
-		if (!/^https:\/\/[^\s/?#]+(\/[^\s?#]*)?$/i.test(api) && !/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?(\/[^\s?#]*)?$/i.test(api)) return null;
-		out.api = api;
-	}
+	// Só github.com: um link que aponte para outro servidor de API é recusado inteiro, porque o token
+	// iria para lá. Links antigos podem trazer `api` explícito; só o do github.com é aceito.
+	if (raw.api !== undefined && (typeof raw.api !== "string" || raw.api.replace(/\/+$/, "") !== GITHUB_API)) return null;
 	if (typeof raw.syncConfigDir === "boolean") out.syncConfigDir = raw.syncConfigDir;
 	if (typeof raw.syncHidden === "boolean") out.syncHidden = raw.syncHidden;
 	if (typeof raw.useGitignore === "boolean") out.useGitignore = raw.useGitignore;

@@ -406,48 +406,6 @@ test("make the repository match this device: one forward commit, on-demand files
 	assert.ok(!a.fs.files.has("gone.md"));
 });
 
-test("team flow: a conflict goes to a branch with a pull request instead of a copy", async () => {
-	const gh = new FakeGitHub() as FakeGitHub & { createPullRequest?: unknown };
-	const prs: { head: string; base: string; title: string }[] = [];
-	gh.createPullRequest = async (head: string, base: string, title: string) => {
-		prs.push({ head, base, title });
-		return { url: "https://host.test/pr/1" };
-	};
-	const a = device("A", gh);
-	const b = device("B", gh);
-	b.host.conflictsAsPullRequest = () => true;
-	a.fs.put("team.md", "same\n");
-	await a.sync();
-	await b.sync();
-	a.fs.put("team.md", "from A\n");
-	b.fs.put("team.md", "from B\n");
-	await a.sync();
-	const r = await b.sync();
-	assert.deepEqual(r.conflictCopies, [], "no conflict copy");
-	assert.deepEqual(r.pullRequests, ["https://host.test/pr/1"]);
-	assert.equal(prs.length, 1);
-	assert.equal(prs[0].base, "main");
-	assert.match(prs[0].head, /^vault-sync\/conflict-b-/);
-	// The branch holds B's version; main and B's note hold A's.
-	const branchHead = gh.refs.get(prs[0].head)!;
-	const branchTree = gh.trees.get(gh.commits.get(branchHead)!.tree)!;
-	assert.equal(new TextDecoder().decode(gh.blobs.get(branchTree.get("team.md")!.sha)!), "from B\n");
-	assert.equal(b.fs.text("team.md"), "from A\n");
-	assert.equal(gh.headFiles().get("team.md"), "from A\n");
-	assert.equal((await b.sync()).upToDate, true);
-
-	// When the pull request can't be opened, it falls back to a conflict copy (nothing lost).
-	gh.createPullRequest = async () => {
-		throw new Error("no permission");
-	};
-	a.fs.put("team.md", "A again\n");
-	b.fs.put("team.md", "B again\n");
-	await a.sync();
-	const r2 = await b.sync();
-	assert.equal(r2.conflictCopies.length, 1);
-	assert.equal(b.fs.text(r2.conflictCopies[0]), "B again\n");
-});
-
 test("Windows: a rename elsewhere to a name Windows can't store keeps the note here", async () => {
 	const gh = new FakeGitHub();
 	const mac = device("Mac", gh);

@@ -790,6 +790,7 @@ export const en = {
 	"err.blobTooLargeMismatch": "{host}: file too large for this server's API (over its blob size limit), and the raw file did not match",
 	"err.unsupportedHost": "Unsupported Git host: {host}",
 	"err.lfsCorrupt": "{path}: large-file download was corrupted",
+	"err.lfsUnsupported": "{path} is stored with Git LFS, which GitFerry doesn't support. Nothing was written. Exclude this file or remove it from LFS in the repository.",
 	"err.lfsError": "Large-file storage: {detail}",
 	"err.lfsMissing": "{path}: large file is missing from the host's LFS storage",
 	"err.encLocked": "This repository is end-to-end encrypted. Enter the passphrase in Settings → Encryption to sync on this device.",

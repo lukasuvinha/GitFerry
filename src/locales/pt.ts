@@ -781,6 +781,7 @@ export const pt: Partial<Record<keyof typeof en, string>> = {
 	"err.blobTooLargeMismatch": "{host}: arquivo grande demais para a API deste servidor (acima do limite de tamanho), e o arquivo bruto não confere",
 	"err.unsupportedHost": "Servidor Git não suportado: {host}",
 	"err.lfsCorrupt": "{path}: o download do arquivo grande está corrompido",
+	"err.lfsUnsupported": "{path} está guardado com Git LFS, que o GitFerry não suporta. Nada foi gravado. Exclua este arquivo do sync ou tire-o do LFS no repositório.",
 	"err.lfsError": "Armazenamento de arquivos grandes: {detail}",
 	"err.lfsMissing": "{path}: o arquivo grande não está no armazenamento LFS do servidor",
 	"err.encLocked": "Este repositório é criptografado de ponta a ponta. Digite a frase secreta em Configurações → Criptografia para sincronizar neste dispositivo.",

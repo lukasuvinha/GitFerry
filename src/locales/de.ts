@@ -792,6 +792,7 @@ export const de: Partial<Record<keyof typeof en, string>> = {
 	"err.blobTooLargeMismatch": "{host}: Datei zu groß für die API dieses Servers (über seinem Größenlimit), und die Rohdatei stimmt nicht überein",
 	"err.unsupportedHost": "Nicht unterstützter Git-Host: {host}",
 	"err.lfsCorrupt": "{path}: Download der großen Datei war beschädigt",
+	"err.lfsUnsupported": "{path} ist mit Git LFS gespeichert, was GitFerry nicht unterstützt. Es wurde nichts geschrieben. Schließe die Datei aus oder entferne sie im Repository aus LFS.",
 	"err.lfsError": "Speicher für große Dateien: {detail}",
 	"err.lfsMissing": "{path}: Die große Datei fehlt im LFS-Speicher des Hosts",
 	"err.encLocked": "Dieses Repository ist Ende-zu-Ende-verschlüsselt. Gib die Passphrase unter Einstellungen → Verschlüsselung ein, um auf diesem Gerät zu synchronisieren.",

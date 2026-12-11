@@ -13,8 +13,7 @@ test("setup link: round trip with an encrypted token; the code is never in the l
 	assert.match(code, /^[A-HJ-NP-Z2-9]{4}-[A-HJ-NP-Z2-9]{4}-[A-HJ-NP-Z2-9]{4}$/);
 	const payload: SetupPayload = {
 		v: 1,
-		provider: "gitea",
-		api: "https://git.example.com/api/v1",
+		provider: "github",
 		owner: "me",
 		repo: "vault",
 		branch: "main",
@@ -42,7 +41,7 @@ test("setup link: anything malformed or dangerous is rejected", () => {
 	assert.equal(parseSetupPayload(b64url({ ...ok, repo: "a b" })), null);
 	assert.equal(parseSetupPayload(b64url({ ...ok, api: "javascript:alert(1)" })), null);
 	assert.equal(parseSetupPayload(b64url({ ...ok, api: "http://evil.example.com" })), null, "plain http only for localhost");
-	assert.ok(parseSetupPayload(b64url({ ...ok, api: "http://localhost:3000/api/v1" })));
+	assert.equal(parseSetupPayload(b64url({ ...ok, api: "http://localhost:3000/api/v1" })), null, "only github.com (GitFerry)");
 	const junk = parseSetupPayload(b64url({ ...ok, syncConfigDir: "yes", configSync: { plugins: { "../x": "all" } }, extra: 1 }));
 	assert.equal(junk?.syncConfigDir, undefined, "wrong types are dropped");
 	assert.deepEqual(junk?.configSync?.plugins, {});

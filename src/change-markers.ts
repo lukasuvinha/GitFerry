@@ -15,7 +15,7 @@ import { EditorView, gutter, GutterMarker, ViewPlugin } from "@codemirror/view";
 import type { PluginValue, ViewUpdate } from "@codemirror/view";
 import type { SyncHost } from "./sync.ts";
 import type { CommitInfo } from "./remote.ts";
-import { parsePointer } from "./lfs.ts";
+import { parsePointer } from "./lfs-guard.ts";
 import { asText, errMsg, gitBlobSha } from "./util.ts";
 import { commitDevice, computeHunks, hunkAt, nextHunk, revertEdit, traceLine } from "./change-diff.ts";
 import type { Hunk, LineTrace } from "./change-diff.ts";

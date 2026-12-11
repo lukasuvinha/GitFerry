@@ -4,7 +4,6 @@
 import { App, Modal, Notice, Platform, Setting } from "obsidian";
 import { HOSTS } from "./hosts.ts";
 import { confirmPlan } from "./ui.ts";
-import type { HostKind } from "./hosts.ts";
 import { createEncryption, passphraseStrength } from "./crypto.ts";
 import { EncryptionModal, readRemoteMarker } from "./encryption-ui.ts";
 import type VaultSyncPlugin from "./main.ts";
@@ -77,35 +76,7 @@ export class SetupWizard extends Modal {
 		const p = this.plugin;
 		this.header(1, tr("w.title"), tr("w.sub"));
 
-		new Setting(this.contentEl)
-			.setName(tr("w.where"))
-			.addDropdown((d) => {
-				for (const [k, h] of Object.entries(HOSTS)) d.addOption(k, h.label + (h.beta ? ` (${tr("s.beta")})` : ""));
-				d.setValue(p.settings.provider).onChange(async (v) => {
-					p.settings.provider = v as HostKind;
-					await p.saveSettings();
-					this.render();
-				});
-			});
-		const host = HOSTS[p.settings.provider];
-		// Shown for every host (GitHub Enterprise too); saved when committed, then the token links follow it.
-		new Setting(this.contentEl)
-			.setName(tr("w.apiUrl"))
-			.setDesc(host.apiHint)
-			.addText((t) => {
-				t.setValue(p.getApiBase());
-				t.inputEl.addEventListener("change", () => {
-					const url = t.getValue().trim().replace(/\/+$/, "") || host.defaultApi;
-					if (!/^https:\/\/[^\s/?#]+/i.test(url) && !/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?(\/|$)/i.test(url)) {
-						new Notice(tr("s.apiBaseInvalid"));
-						t.setValue(p.getApiBase());
-						return;
-					}
-					p.setApiBase(url);
-					p.rebindToken();
-					this.render();
-				});
-			});
+		const host = HOSTS.github;
 
 		new Setting(this.contentEl)
 			.setName(tr("w.deviceName"))
@@ -143,18 +114,18 @@ export class SetupWizard extends Modal {
 				.addButton((b) => b.setButtonText(tr("w.continue")).setCta().onClick(() => done()));
 		}
 
-		const kind = p.settings.provider === "github" && p.githubApp() ? "github" : p.settings.provider === "gitlab" && p.gitlabApp() ? "gitlab" : null;
-		const app = kind !== null;
-		if (kind) {
+		// Login pelo GitHub App só aparece quando o App do GitFerry tiver Client ID (ver ghapp.ts).
+		const app = !!p.githubApp();
+		if (app) {
 			const box = this.contentEl.createDiv({ cls: "vsg-wz-token" });
-			box.createEl("h4", { text: kind === "gitlab" ? tr("app.signInGitLab") : tr("app.signIn") });
+			box.createEl("h4", { text: tr("app.signIn") });
 			new Setting(box)
-				.setDesc(kind === "gitlab" ? tr("app.signInDescGitLab") : tr("app.signInDesc"))
+				.setDesc(tr("app.signInDesc"))
 				.addButton((b) =>
 					b
 						.setButtonText(tr("app.signInBtn"))
 						.setCta()
-						.onClick(() => new DeviceSignInModal(this.app, p.signInFlow(kind), (ok) => void (ok && done())).open()),
+						.onClick(() => new DeviceSignInModal(this.app, p.signInFlow(), (ok) => void (ok && done())).open()),
 				);
 		}
 

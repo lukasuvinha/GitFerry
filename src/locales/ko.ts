@@ -792,6 +792,7 @@ export const ko: Partial<Record<keyof typeof en, string>> = {
 	"err.blobTooLargeMismatch": "{host}: 파일이 이 서버 API의 크기 제한을 넘고, 원본 파일도 일치하지 않습니다",
 	"err.unsupportedHost": "지원되지 않는 Git 호스트: {host}",
 	"err.lfsCorrupt": "{path}: 대용량 파일 다운로드가 손상되었습니다",
+	"err.lfsUnsupported": "{path}은(는) Git LFS로 저장되어 있지만 GitFerry는 LFS를 지원하지 않습니다. 아무것도 기록되지 않았습니다. 이 파일을 제외하거나 저장소에서 LFS를 해제하세요.",
 	"err.lfsError": "대용량 파일 저장소: {detail}",
 	"err.lfsMissing": "{path}: 호스트의 LFS 저장소에 대용량 파일이 없습니다",
 	"err.encLocked": "이 저장소는 종단 간 암호화되어 있습니다. 이 기기에서 동기화하려면 설정 → 암호화에서 암호문구를 입력하세요.",
