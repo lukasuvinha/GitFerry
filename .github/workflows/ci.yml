@@ -1,0 +1,24 @@
+name: CI
+# Roda build, lint e testes em todo push e pull request. Actions fixadas pelo hash do commit (a tag
+# pode ser movida pelo dono da action; o hash não), com a versão no comentário.
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: npm run build
+      - run: npm run lint
+      - run: npm test
+      # Dependências que vão para o main.js não podem ter vulnerabilidade alta ou crítica.
+      - run: npm audit --omit=dev --audit-level=high
