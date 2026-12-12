@@ -21,9 +21,20 @@ Your vault lives in a GitHub repository you own. Every device syncs through that
 
 GitFerry is not in the community plugin list yet. The current version is the **0.1.0 pre-release** (beta): [all releases](https://github.com/lukasuvinha/GitFerry/releases) · [0.1.0](https://github.com/lukasuvinha/GitFerry/releases/tag/0.1.0). Each release has `main.js`, `manifest.json`, `styles.css` and `SHA256SUMS`, built and tested by the release workflow with a build provenance attestation. The plugin id is `gitferry`, so it installs next to Vault Sync for Git (`vault-sync-git`) without replacing it.
 
-**Before you try it:** back up your vault, turn Vault Sync for Git off on that device, and create a fine-grained token limited to your vault repository (**Contents: Read and write**). For a first test, use a new empty vault on the phone: the first sync then only downloads.
+| Device | Fastest way |
+|---|---|
+| Android, iPhone, iPad | BRAT plugin: paste the repository link, enable |
+| Linux | one terminal line (below) |
+| macOS | one Terminal line (below) |
+| Windows | one PowerShell line (below) |
+
+**Before you try it:** back up your vault, turn Vault Sync for Git off on that device, and create a fine-grained token limited to your vault repository (**Contents: Read and write**). For a first test on a phone, use a new empty vault: the first sync then only downloads.
+
+The desktop lines download the release into a temporary folder, check every file against `SHA256SUMS` and only then copy the three files into `<vault>/.obsidian/plugins/gitferry/`. Change only the vault path at the start. Afterwards, reload Obsidian and turn GitFerry on under Settings → Community plugins.
 
 ### Android, iPhone and iPad (BRAT)
+
+[BRAT](https://github.com/TfTHacker/obsidian42-brat) is a community plugin that installs plugins straight from their GitHub releases, before they are in the community list, and keeps them updated.
 
 1. Settings → Community plugins → turn community plugins on → **Browse**, search for **BRAT** (Obsidian42 - BRAT), **Install**, then **Enable**.
 2. Open the command palette and run **BRAT: Add a beta plugin for testing**.
@@ -33,19 +44,27 @@ GitFerry is not in the community plugin list yet. The current version is the **0
 
 To update, run **BRAT: Check for updates to all beta plugins and UPDATE**, or turn on auto-update at startup in BRAT's settings. BRAT also picks up pre-releases.
 
-### Linux and macOS (one line)
-
-Set `VAULT` to your vault folder; the line downloads the release, checks the SHA-256 sums and only then copies the files:
+### Linux
 
 ```bash
 ( VAULT="$HOME/path/to/vault"; V=0.1.0; set -e; test -d "$VAULT/.obsidian" || { echo "No $VAULT/.obsidian: check the vault path"; exit 1; }; T=$(mktemp -d); cd "$T"; for f in main.js manifest.json styles.css SHA256SUMS; do curl -fsSL -o "$f" "https://github.com/lukasuvinha/GitFerry/releases/download/$V/$f"; done; sha256sum -c SHA256SUMS; D="$VAULT/.obsidian/plugins/gitferry"; mkdir -p "$D"; cp main.js manifest.json styles.css "$D/"; echo "GitFerry $V installed in $D" )
 ```
 
-On macOS, replace `sha256sum -c` with `shasum -a 256 -c`. Then reload Obsidian and turn GitFerry on under Settings → Community plugins.
+### macOS
 
-### Windows (manual)
+```bash
+( VAULT="$HOME/path/to/vault"; V=0.1.0; set -e; test -d "$VAULT/.obsidian" || { echo "No $VAULT/.obsidian: check the vault path"; exit 1; }; T=$(mktemp -d); cd "$T"; for f in main.js manifest.json styles.css SHA256SUMS; do curl -fsSL -o "$f" "https://github.com/lukasuvinha/GitFerry/releases/download/$V/$f"; done; shasum -a 256 -c SHA256SUMS; D="$VAULT/.obsidian/plugins/gitferry"; mkdir -p "$D"; cp main.js manifest.json styles.css "$D/"; echo "GitFerry $V installed in $D" )
+```
 
-Download `main.js`, `manifest.json` and `styles.css` from the [0.1.0 release](https://github.com/lukasuvinha/GitFerry/releases/tag/0.1.0) into `<vault>\.obsidian\plugins\gitferry\`, then enable the plugin. Windows support is not yet tested in this pre-release.
+### Windows (PowerShell)
+
+Open PowerShell (Start → type `PowerShell`) and paste:
+
+```powershell
+& { $VAULT = "$HOME\Documents\MyVault"; $V = "0.1.0"; $ErrorActionPreference = "Stop"; $ProgressPreference = "SilentlyContinue"; if (-not (Test-Path (Join-Path $VAULT ".obsidian"))) { throw "No $VAULT\.obsidian: check the vault path" }; $T = Join-Path ([IO.Path]::GetTempPath()) ([guid]::NewGuid()); New-Item -ItemType Directory $T | Out-Null; foreach ($f in "main.js","manifest.json","styles.css","SHA256SUMS") { Invoke-WebRequest -UseBasicParsing "https://github.com/lukasuvinha/GitFerry/releases/download/$V/$f" -OutFile (Join-Path $T $f) }; foreach ($l in Get-Content (Join-Path $T "SHA256SUMS")) { $h, $n = $l -split "\s+", 2; if ((Get-FileHash (Join-Path $T $n) -Algorithm SHA256).Hash -ne $h) { throw "SHA-256 mismatch: $n" }; "${n}: OK" }; $D = Join-Path $VAULT ".obsidian\plugins\gitferry"; New-Item -ItemType Directory -Force $D | Out-Null; foreach ($f in "main.js","manifest.json","styles.css") { Copy-Item (Join-Path $T $f) $D }; "GitFerry $V installed in $D" }
+```
+
+Windows support is not yet tested in this pre-release.
 
 **Coming from Vault Sync for Git?** Turn the old plugin off first (GitFerry pauses while it is on, so two plugins never push to the same branch). Then point GitFerry at the same repository, paste a token again and, if the vault is encrypted, type the same passphrase. The repository format is unchanged, so nothing is re-uploaded. Git LFS and hosts other than GitHub are not supported. Afterwards, revoke the old plugin's token on GitHub (Settings → Developer settings, or Applications for its sign-in) and uninstall the old plugin: GitFerry doesn't read or delete another plugin's data.
 
