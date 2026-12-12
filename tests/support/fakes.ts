@@ -5,6 +5,7 @@ import { SyncEngine } from "../../src/sync.ts";
 import type { SyncHost } from "../../src/sync.ts";
 import { DEFAULT_SETTINGS, emptyState } from "../../src/types.ts";
 import type { VaultSyncSettings, ConflictChoice, DeleteGuardChoice } from "../../src/types.ts";
+import type { HeldPlugins } from "../../src/plugin-list.ts";
 
 const enc = new TextEncoder();
 const dec = new TextDecoder();
@@ -334,7 +335,7 @@ export function device(name: string, gh: FakeGitHub, overrides: Partial<VaultSyn
 	const fs = new FakeFS();
 	const settings: VaultSyncSettings = { ...DEFAULT_SETTINGS, owner: "me", repo: "vault", ...overrides };
 	const calls = { deletes: 0, conflicts: 0 };
-	const host: SyncHost & { deleteChoice: DeleteGuardChoice; conflictChoice: ConflictChoice } = {
+	const host: SyncHost & { deleteChoice: DeleteGuardChoice; conflictChoice: ConflictChoice; heldPlugins?: () => HeldPlugins } = {
 		app: fs.app(),
 		settings,
 		state: emptyState(),
@@ -354,6 +355,10 @@ export function device(name: string, gh: FakeGitHub, overrides: Partial<VaultSyn
 			return host.deleteChoice;
 		},
 	};
+	// P4: plugins retidos guardados "no aparelho" (memória do teste), visíveis para as asserções.
+	let held: HeldPlugins = { held: [], declined: [] };
+	host.heldPluginsStore = { get: () => held, set: (v) => (held = v) };
+	host.heldPlugins = () => held;
 	const engine = new SyncEngine(host);
 	return { fs, host, engine, calls, sync: (mode: "sync" | "push" | "pull" = "sync") => engine.run(mode) };
 }

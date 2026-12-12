@@ -7,6 +7,8 @@ import type { App, TAbstractFile } from "obsidian";
 import { isHiddenPath, parentDir, pool } from "./util.ts";
 import { writeBlocked } from "./config-guard.ts";
 import { SyncError } from "./errors.ts";
+import { incomingPluginList, pluginListView } from "./plugin-list.ts";
+import type { HeldPlugins } from "./plugin-list.ts";
 
 /** This plugin's id: a sync must never turn it off on this device (see keepSelfEnabled). */
 export const SELF_PLUGIN_ID = "gitferry";
@@ -36,10 +38,22 @@ export interface LocalFileInfo {
 	size: number;
 }
 
+/** Onde o aparelho guarda os plugins retidos (P4). Sem um, fica só na memória (testes). */
+export interface HeldPluginsStore {
+	get(): HeldPlugins;
+	set(state: HeldPlugins): void;
+}
+
 export class VaultIO {
 	private app: App;
-	constructor(app: App) {
+	private held: HeldPluginsStore;
+	constructor(app: App, held?: HeldPluginsStore) {
 		this.app = app;
+		let mem: HeldPlugins = { held: [], declined: [] };
+		this.held = held ?? { get: () => mem, set: (v) => (mem = v) };
+	}
+	private get pluginListPath() {
+		return `${this.app.vault.configDir}/community-plugins.json`;
 	}
 
 	private get adapter() {
@@ -204,7 +218,14 @@ export class VaultIO {
 
 	async read(path: string): Promise<ArrayBuffer> {
 		const f = this.tfile(path);
-		return f ? this.app.vault.readBinary(f) : this.adapter.readBinary(path);
+		const data = f ? await this.app.vault.readBinary(f) : await this.adapter.readBinary(path);
+		// P4: para o sync, a lista de plugins inclui os retidos, que continuam ligados nos outros aparelhos.
+		return path === this.pluginListPath ? pluginListView(data, this.held.get(), SELF_PLUGIN_ID) : data;
+	}
+
+	/** Plugins ligados no repositório e retidos neste aparelho (P4). */
+	heldPlugins(): HeldPlugins {
+		return this.held.get();
 	}
 
 	async stat(path: string): Promise<{ mtime: number; size: number } | null> {
@@ -247,10 +268,18 @@ export class VaultIO {
 
 	async write(path: string, data: ArrayBuffer): Promise<void> {
 		this.refuseCode(path);
-		const kept = keepSelfEnabled(path, this.app.vault.configDir, data);
-		if (kept) {
-			data = kept;
-			this.selfRepaired = true;
+		if (path === this.pluginListPath) {
+			// P4: desligamentos se aplicam; ligamentos novos ficam retidos até confirmação neste aparelho.
+			let disk: ArrayBuffer | null = null;
+			try {
+				if (await this.adapter.exists(path)) disk = await this.adapter.readBinary(path);
+			} catch {
+				disk = null;
+			}
+			const r = incomingPluginList(data, disk, this.held.get(), SELF_PLUGIN_ID);
+			this.held.set(r.state);
+			data = r.write;
+			if (r.selfAdded) this.selfRepaired = true;
 		}
 		await this.ensureDir(parentDir(path));
 		this.noteNestedHidden(path);

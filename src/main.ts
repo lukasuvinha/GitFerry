@@ -7,6 +7,9 @@ import type { HistoryHost } from "./history-view.ts";
 import { decodeCommitFiles, followRenames, HISTORY_PAGE, parentPathOf, replaceWithRepositoryVersion } from "./history.ts";
 import type { PathCommit } from "./history.ts";
 import { nestedHiddenIndex, VaultIO, keepSelfEnabled } from "./io.ts";
+import type { HeldPluginsStore } from "./io.ts";
+import { acceptHeld } from "./plugin-list.ts";
+import type { HeldPlugins } from "./plugin-list.ts";
 import type { Decision, SyncMode } from "./plan.ts";
 import { VaultSyncSettingTab } from "./settings-tab.ts";
 import { SyncCancelled, SyncEngine } from "./sync.ts";
@@ -141,7 +144,7 @@ export default class VaultSyncPlugin extends Plugin implements SyncHost {
 		await this.loadSettings();
 		await this.loadState();
 		this.engine = new SyncEngine(this);
-		this.io = new VaultIO(this.app);
+		this.io = new VaultIO(this.app, this.heldPluginsStore);
 		await this.loadEncryption();
 
 		this.registerView(HEALTH_VIEW, (leaf) => new HealthView(leaf, this));
@@ -1093,6 +1096,50 @@ export default class VaultSyncPlugin extends Plugin implements SyncHost {
 
 	// ---------------- persistence ----------------
 
+	/** Plugins ligados pelo repositório e retidos neste aparelho (P4), no armazenamento local. */
+	readonly heldPluginsStore: HeldPluginsStore = {
+		get: (): HeldPlugins => {
+			try {
+				const v = JSON.parse(this.localGet("heldPlugins") ?? "null") as HeldPlugins | null;
+				if (v && Array.isArray(v.held) && Array.isArray(v.declined)) return v;
+			} catch {
+				/* valor estragado: começa vazio */
+			}
+			return { held: [], declined: [] };
+		},
+		set: (v) => this.localSet("heldPlugins", v.held.length || v.declined.length ? JSON.stringify(v) : null),
+	};
+	private askingHeld = false;
+	/** Depois do sync: pergunta se liga aqui os plugins que outro aparelho ligou (P4). Recusa = não perguntar de novo. */
+	async offerHeldPlugins() {
+		const st = this.heldPluginsStore.get();
+		const ask = st.held.filter((id) => !st.declined.includes(id));
+		if (!ask.length || this.askingHeld) return;
+		this.askingHeld = true;
+		try {
+			const ok = await confirmPlan(this.app, t("hp.title"), t("hp.body"), [{ title: t("hp.list"), items: ask }], t("hp.turnOn"), true);
+			const now = this.heldPluginsStore.get();
+			const a = this.app.vault.adapter;
+			const path = `${this.app.vault.configDir}/community-plugins.json`;
+			if (!ok) {
+				this.heldPluginsStore.set({ ...now, declined: [...new Set([...now.declined, ...ask])] });
+				return;
+			}
+			const disk = (await a.exists(path)) ? await a.readBinary(path) : null;
+			const r = acceptHeld(disk, now, ask);
+			await a.writeBinary(path, r.write);
+			this.heldPluginsStore.set(r.state);
+			// Liga já, se o Obsidian expuser a função (API interna); senão vale no próximo início.
+			const plugins = (this.app as unknown as { plugins?: { enablePluginAndSave?: (id: string) => Promise<unknown> } }).plugins;
+			for (const id of ask) await plugins?.enablePluginAndSave?.(id)?.catch?.(() => undefined);
+			new Notice(t("hp.done", { list: ask.join(", ") }), 10000);
+		} catch (e) {
+			this.log(`Couldn't turn on held plugins: ${errMsg(e)}`);
+		} finally {
+			this.askingHeld = false;
+		}
+	}
+
 	/** Carimbo local do destino e das pastas compartilhadas (A2/F1-5): só ações neste aparelho valem. */
 	readonly dest = new DestinationGuard({ get: (k) => this.localGet(k), set: (k, v) => this.localSet(k, v) });
 
@@ -1481,6 +1528,7 @@ export default class VaultSyncPlugin extends Plugin implements SyncHost {
 			if (sharedErrors.length) this.notify(`${t("m.sharedFailed")}\n${sharedErrors.join("\n")}`, true);
 			const problems = syncProblems({ errors: r.errors, sharedErrors });
 			this.syncOutcome = { seq: ++this.syncOutcomeSeq, ok: !problems.length, problems };
+			if (this.settings.syncConfigDir) void this.offerHeldPlugins();
 			written = new Set([...r.downloaded, ...r.merged, ...r.conflictCopies, ...r.deletedLocal]);
 			// Files the sync moved here (renames from another device, a folder renamed by letter case):
 			// their rename events are the sync's own, not edits on this device.
