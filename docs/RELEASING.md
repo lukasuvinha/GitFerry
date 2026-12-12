@@ -13,7 +13,9 @@ Since May 2026, plugins are listed through the **Obsidian Community directory** 
    git push origin 1.0.1
    ```
 
-4. The **Release** workflow checks the tag against the manifest, then builds, lints and tests. On a public repository it also attests build provenance. It then publishes a GitHub release with `main.js`, `manifest.json` and `styles.css`, using the changelog section as notes.
+   **Betas** carry a suffix in the version (`0.2.0-beta.1`, `1.0.0-rc.1`), the same in `manifest.json`, `versions.json` and the tag. The workflow publishes any version with a `-` as a **pre-release** from the start, so it is never shown as *Latest*. A beta must sort **after** the last release: after `0.1.0`, the next beta is `0.1.1-beta.1` or `0.2.0-beta.1`, never `0.1.0-beta.1` (semantic versioning puts it before `0.1.0`, so BRAT would not offer it).
+
+4. The **Release** workflow checks the tag against the manifest, then builds, lints and tests. On a public repository it also attests build provenance. It then publishes a GitHub release with `main.js`, `manifest.json`, `styles.css` and `SHA256SUMS`, using the changelog section as notes.
 
 The directory re-scans every new release. If a release fails review, it is hidden from search until a fixed version ships.
 
