@@ -36,7 +36,7 @@ jobs:
       # Somas SHA-256 publicadas junto: as linhas de instalação do README conferem os arquivos antes de copiar.
       - name: Checksums
         run: sha256sum main.js manifest.json styles.css > SHA256SUMS
-      # Versão com sufixo (0.2.0-beta.1, 1.0.0-rc.1) é beta: a release já nasce como pre-release, sem
+      # Versão com sufixo (0.1.1-beta.1, 1.0.0-rc.1) é beta: a release já nasce como pre-release, sem
       # passar nenhum instante como "Latest". O critério é a própria versão, que precisa ser igual à tag
       # e ao manifest (passo acima), então não há como marcar uma coisa e publicar outra.
       - name: Create release

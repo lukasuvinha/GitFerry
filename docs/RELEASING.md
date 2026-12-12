@@ -13,7 +13,9 @@ Since May 2026, plugins are listed through the **Obsidian Community directory** 
    git push origin 1.0.1
    ```
 
-   **Betas** carry a suffix in the version (`0.2.0-beta.1`, `1.0.0-rc.1`), the same in `manifest.json`, `versions.json` and the tag. The workflow publishes any version with a `-` as a **pre-release** from the start, so it is never shown as *Latest*. A beta must sort **after** the last release: after `0.1.0`, the next beta is `0.1.1-beta.1` or `0.2.0-beta.1`, never `0.1.0-beta.1` (semantic versioning puts it before `0.1.0`, so BRAT would not offer it).
+   **Betas** carry a suffix in the version (`0.1.1-beta.1`, `1.0.0-rc.1`), the same in `manifest.json`, `versions.json` and the tag. The workflow publishes any version with a `-` as a **pre-release** from the start, so it is never shown as *Latest*. A version without a suffix (`0.1.1`) is published as a normal release, so a beta always needs the suffix.
+
+   **Small steps.** Versions go up by the last number: after `0.1.0` the next beta is `0.1.1-beta.1`, then `0.1.1-beta.2`, and so on; the minor number (`0.2.0`) is not used for the next beta. A beta must sort **after** the last release: `0.1.1-beta.1` comes after `0.1.0`, but `0.1.0-beta.1` comes before it (semantic versioning puts a suffixed version before the same version without one), so BRAT would not offer it.
 
 4. The **Release** workflow checks the tag against the manifest, then builds, lints and tests. On a public repository it also attests build provenance. It then publishes a GitHub release with `main.js`, `manifest.json`, `styles.css` and `SHA256SUMS`, using the changelog section as notes.
 
