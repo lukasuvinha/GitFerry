@@ -64,6 +64,7 @@ import { parseSetupPayload, SETUP_ACTION } from "./setuplink.ts";
 import type { SetupPayload } from "./setuplink.ts";
 import { ApplySetupLinkModal, CreateSetupLinkModal } from "./setuplink-ui.ts";
 import { detectOtherSync, originalPluginEnabled } from "./othersync.ts";
+import { DestinationGuard } from "./destination.ts";
 import { SharedFolderModal } from "./shared-ui.ts";
 import { conflictResolver } from "./conflict-editor.ts";
 import { ChangeMarkers } from "./change-markers.ts";
@@ -905,10 +906,40 @@ export default class VaultSyncPlugin extends Plugin implements SyncHost {
 		await this.shared?.loaded;
 		return hosts;
 	}
+	/** Destino do sync que precisa de confirmação neste aparelho (null quando está tudo certo). */
+	destinationPending(): "unconfirmed" | "changed" | null {
+		if (!this.settings.owner || !this.settings.repo) return null;
+		const d = this.dest.check(this.settings);
+		return d === "ok" ? null : d;
+	}
+	/** Mostra o destino atual e só o aceita com confirmação explícita (A2). */
+	async confirmDestination(): Promise<boolean> {
+		const s = this.settings;
+		if (!this.destinationPending()) {
+			new Notice(t("m.destOk"));
+			return true;
+		}
+		const items = [`${s.owner}/${s.repo}`, `${t("s.branch")}: ${s.branch}`];
+		if (s.repoSubdir) items.push(`${t("dest.subdir")}: ${s.repoSubdir}`);
+		const ok = await confirmPlan(this.app, t("dest.title"), t("dest.body"), [{ title: t("dest.where"), items }], t("dest.confirm"), true);
+		if (!ok) return false;
+		this.dest.confirm(s);
+		this.log(`Sync destination confirmed on this device: ${s.owner}/${s.repo} (${s.branch}).`);
+		return true;
+	}
+	/** Confirma uma pasta compartilhada que chegou pelo data.json (F1-5). */
+	async confirmSharedFolder(f: SharedFolder): Promise<boolean> {
+		const ok = await confirmPlan(this.app, t("dest.sharedTitle"), t("dest.sharedBody"), [{ title: t("dest.where"), items: [`${f.folder} ↔ ${f.owner}/${f.repo} (${f.branch})`] }], t("dest.confirm"), true);
+		if (ok) this.dest.confirmShared(f);
+		return ok;
+	}
+
 	private async syncShared(mode: SyncMode): Promise<string[]> {
 		const errors: string[] = [];
 		for (const h of await this.sharedHosts()) {
 			if (!h.activeOnThisDevice()) continue;
+			// P5/F1-5: compartilhamento desligado neste aparelho, ou pasta não escolhida aqui: não sincroniza.
+			if (!this.dest.sharedAllowed(h.def)) continue;
 			try {
 				const r = await h.engine.run(mode);
 				h.lastError = null;
@@ -1062,6 +1093,9 @@ export default class VaultSyncPlugin extends Plugin implements SyncHost {
 
 	// ---------------- persistence ----------------
 
+	/** Carimbo local do destino e das pastas compartilhadas (A2/F1-5): só ações neste aparelho valem. */
+	readonly dest = new DestinationGuard({ get: (k) => this.localGet(k), set: (k, v) => this.localSet(k, v) });
+
 	async loadSettings() {
 		const saved = (await this.loadData()) as Partial<VaultSyncSettings> | null;
 		const next: VaultSyncSettings = Object.assign({}, DEFAULT_SETTINGS, saved);
@@ -1074,6 +1108,8 @@ export default class VaultSyncPlugin extends Plugin implements SyncHost {
 			Object.assign(this.settings, next);
 		} else this.settings = next;
 		this.handleRemovedHosts();
+		// Veio do disco (início, ou data.json alterado por fora): nada aqui conta como escolha deste aparelho.
+		this.dest.onLoad(this.settings);
 	}
 	/**
 	 * O GitFerry só fala com o GitHub. Configurações com outro host pausam em vez de trocar de host (o que
@@ -1096,6 +1132,8 @@ export default class VaultSyncPlugin extends Plugin implements SyncHost {
 	async saveSettings() {
 		// A repository entered after a removed host: sync can run again.
 		if (this.settings.removedHost && this.settings.owner && this.settings.repo) delete this.settings.removedHost;
+		// Salvo pela interface do plugin: um destino ou pasta compartilhada novos foram escolhidos aqui.
+		this.dest.onSave(this.settings);
 		await this.saveData(this.settings);
 		// Scope settings may have changed: rescan everything next time.
 		this.fullScanNeeded = true;
@@ -1380,6 +1418,8 @@ export default class VaultSyncPlugin extends Plugin implements SyncHost {
 		if (originalPluginEnabled(this.app)) return t("m.originalPluginOn");
 		if (!this.getToken()) return t("m.needToken");
 		if (!this.settings.owner || !this.settings.repo) return t("m.needRepo");
+		const d = this.dest.check(this.settings);
+		if (d !== "ok") return t(d === "changed" ? "m.destChanged" : "m.destUnconfirmed", { repo: `${this.settings.owner}/${this.settings.repo}` });
 		return null;
 	}
 
@@ -1959,6 +1999,7 @@ export default class VaultSyncPlugin extends Plugin implements SyncHost {
 
 	private registerCommands() {
 		this.addCommand({ id: "sync-now", name: t("cmd.sync"), callback: () => this.sync("manual") });
+		this.addCommand({ id: "confirm-destination", name: t("cmd.confirmDest"), callback: () => void this.confirmDestination() });
 		this.addCommand({ id: "review", name: t("cmd.review"), callback: () => this.openReview() });
 		this.addCommand({ id: "open-status", name: t("cmd.status"), callback: () => this.openHealth() });
 		this.addCommand({ id: "pull-now", name: t("cmd.pull"), callback: () => this.sync("manual", "pull") });
@@ -2050,7 +2091,8 @@ export default class VaultSyncPlugin extends Plugin implements SyncHost {
 				const ours = (item: string) => t("menu.prefixed", { item });
 				addScopeMenuItems(this, menu, file);
 				if (file instanceof TFolder && file.path && file.path !== "/") {
-					menu.addItem((i) => i.setTitle(ours(t("menu.shareFolder"))).setIcon("folder-sync").onClick(() => new SharedFolderModal(this.app, this, () => this.refreshHealth(), file.path).open()));
+					// P5: só com o compartilhamento ligado neste aparelho.
+					if (this.dest.sharingEnabled()) menu.addItem((i) => i.setTitle(ours(t("menu.shareFolder"))).setIcon("folder-sync").onClick(() => new SharedFolderModal(this.app, this, () => this.refreshHealth(), file.path).open()));
 					menu.addItem((i) => i.setTitle(ours(t("menu.excludeFolder"))).setIcon("eye-off").onClick(() => void this.excludeFolder(file.path)));
 					return;
 				}

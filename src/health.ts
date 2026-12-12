@@ -273,7 +273,7 @@ export class HealthView extends ItemView {
 			for (const h of shared) {
 				const row = s.createDiv({ cls: "vsg-h-row" });
 				row.createDiv({ text: `${h.def.folder} → ${h.def.owner}/${h.def.repo}`, cls: "vsg-h-path" });
-				const status = !h.activeOnThisDevice() ? t("h.notOnDevice") : h.lastError ? `⚠ ${h.lastError}` : t("health.lastSynced", { ago: ago(h.lastSync || h.state.lastSync) });
+				const status = !h.activeOnThisDevice() ? t("h.notOnDevice") : !p.dest.sharingEnabled() ? t("h.sharingOff") : !p.dest.sharedConfirmed(h.def) ? `⚠ ${t("h.sharedUnconfirmed")}` : h.lastError ? `⚠ ${h.lastError}` : t("health.lastSynced", { ago: ago(h.lastSync || h.state.lastSync) });
 				row.createDiv({ cls: h.lastError ? "vsg-h-accent" : "vsg-muted", text: status });
 			}
 		}

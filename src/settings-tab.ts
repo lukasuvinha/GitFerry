@@ -201,6 +201,19 @@ export class VaultSyncSettingTab extends PluginSettingTab {
 			{
 				heading: t("s.hConnection"),
 				items: [
+					// A2: destino que chegou de fora (data.json) ou nunca foi escolhido aqui: o sync espera confirmação.
+					...(p.destinationPending()
+						? [
+								{
+									name: t("dest.pendingName"),
+									desc: t(p.destinationPending() === "changed" ? "m.destChanged" : "m.destUnconfirmed", { repo: `${s.owner}/${s.repo}` }),
+									cls: "mod-warning",
+									render: (st: Setting) => st.addButton((b) => b.setButtonText(t("dest.confirm")).setCta().onClick(async () => {
+										if (await p.confirmDestination()) this.refresh();
+									})),
+								} as Item,
+							]
+						: []),
 					...auth,
 					{
 						name: t("s.owner"),
@@ -492,12 +505,32 @@ export class VaultSyncSettingTab extends PluginSettingTab {
 				collapsed: true,
 				items: [
 					{ name: "", desc: t("s.sharedIntro"), render: () => undefined, searchable: false },
+					// P5: o interruptor fica neste aparelho (não no data.json) e vem desligado.
+					{
+						name: t("s.sharingOn"),
+						desc: t("s.sharingOnDesc"),
+						render: (st) =>
+							st.addToggle((c) =>
+								c.setValue(p.dest.sharingEnabled()).onChange((v) => {
+									p.dest.setSharingEnabled(v);
+									this.refresh();
+								}),
+							),
+					},
 					...(s.sharedFolders ?? []).map(
 						(f): Item => ({
 							name: `${f.folder} ↔ ${f.owner}/${f.repo}`,
-							desc: t("s.sharedRowDesc", { host: HOSTS[f.provider]?.label ?? f.provider, branch: f.branch }) + (f.githubFormat ? ` · ${t("sh.ghFormat")}` : ""),
+							desc:
+								t("s.sharedRowDesc", { host: HOSTS[f.provider]?.label ?? f.provider, branch: f.branch }) +
+								(f.githubFormat ? ` · ${t("sh.ghFormat")}` : "") +
+								(p.dest.sharedConfirmed(f) ? "" : ` · ${t("h.sharedUnconfirmed")}`),
 							render: (st) =>
-								st
+								(p.dest.sharedConfirmed(f)
+									? st
+									: st.addButton((b) => b.setButtonText(t("dest.confirm")).onClick(async () => {
+											if (await p.confirmSharedFolder(f)) this.refresh();
+										}))
+								)
 									.addToggle((c) =>
 										c.setValue(f.enabled).onChange(async (v) => {
 											f.enabled = v;
@@ -517,10 +550,14 @@ export class VaultSyncSettingTab extends PluginSettingTab {
 									),
 						}),
 					),
-					{
-						name: t("s.sharedAdd"),
-						render: (st) => st.addButton((b) => b.setButtonText(t("s.sharedAddBtn")).onClick(() => new SharedFolderModal(this.app, p, () => this.refresh()).open())),
-					},
+					...(p.dest.sharingEnabled()
+						? [
+								{
+									name: t("s.sharedAdd"),
+									render: (st: Setting) => st.addButton((b) => b.setButtonText(t("s.sharedAddBtn")).onClick(() => new SharedFolderModal(this.app, p, () => this.refresh()).open())),
+								} as Item,
+							]
+						: []),
 				],
 			},
 			{
