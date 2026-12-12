@@ -728,6 +728,7 @@ export const ko: Partial<Record<keyof typeof en, string>> = {
 	"err.repoTooLarge": "저장소가 너무 커서 {host}에서 목록을 가져올 수 없습니다.",
 	"err.unsupportedHost": "지원되지 않는 Git 호스트: {host}",
 	"err.lfsUnsupported": "{path}은(는) Git LFS로 저장되어 있지만 GitFerry는 LFS를 지원하지 않습니다. 아무것도 기록되지 않았습니다. 이 파일을 제외하거나 저장소에서 LFS를 해제하세요.",
+	"err.configCodeBlocked": "{path} 쓰기를 거부했습니다. GitFerry는 저장소에서 플러그인 코드나 자체 설정 폴더를 절대 쓰지 않습니다.",
 	"err.encLocked": "이 저장소는 종단 간 암호화되어 있습니다. 이 기기에서 동기화하려면 설정 → 암호화에서 암호문구를 입력하세요.",
 	"err.encMismatch": "이 저장소는 이 기기에서 잠금 해제한 것과 다른 암호문구로 암호화되었습니다. 설정 → 암호화에서 다시 잠금 해제하세요.",
 	"err.encUpgraded": "다른 기기에서 종단 간 암호화가 업그레이드되었습니다(같은 암호문구, 이제 각 파일이 이름에 묶임). 이 기기도 전환했으며 다음 동기화에서 계속됩니다.",

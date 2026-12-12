@@ -728,6 +728,7 @@ export const de: Partial<Record<keyof typeof en, string>> = {
 	"err.repoTooLarge": "Das Repository ist zu groß, um es auf {host} aufzulisten.",
 	"err.unsupportedHost": "Nicht unterstützter Git-Host: {host}",
 	"err.lfsUnsupported": "{path} ist mit Git LFS gespeichert, was GitFerry nicht unterstützt. Es wurde nichts geschrieben. Schließe die Datei aus oder entferne sie im Repository aus LFS.",
+	"err.configCodeBlocked": "Schreiben von {path} abgelehnt: GitFerry schreibt niemals Plugin-Code oder seinen eigenen Einstellungsordner aus dem Repository.",
 	"err.encLocked": "Dieses Repository ist Ende-zu-Ende-verschlüsselt. Gib die Passphrase unter Einstellungen → Verschlüsselung ein, um auf diesem Gerät zu synchronisieren.",
 	"err.encMismatch": "Dieses Repository wurde mit einer anderen Passphrase verschlüsselt als der auf diesem Gerät entsperrten. Entsperre es erneut unter Einstellungen → Verschlüsselung.",
 	"err.encUpgraded": "Die Ende-zu-Ende-Verschlüsselung wurde auf einem anderen Gerät aktualisiert (gleiche Passphrase, Dateien jetzt an ihren Namen gebunden). Dieses Gerät hat ebenfalls umgestellt; die nächste Synchronisierung macht weiter.",

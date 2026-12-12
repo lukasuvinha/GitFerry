@@ -717,6 +717,7 @@ export const ja: Partial<Record<keyof typeof en, string>> = {
 	"err.repoTooLarge": "リポジトリが大きすぎて {host} で一覧表示できません。",
 	"err.unsupportedHost": "サポートされていない Git ホスト：{host}",
 	"err.lfsUnsupported": "{path} は Git LFS で保存されていますが、GitFerry は LFS に対応していません。何も書き込まれていません。このファイルを除外するか、リポジトリで LFS から外してください。",
+	"err.configCodeBlocked": "{path} の書き込みを拒否しました。GitFerry はリポジトリからプラグインのコードや自身の設定フォルダーを書き込みません。",
 	"err.encLocked": "このリポジトリはエンドツーエンド暗号化されています。このデバイスで同期するには、設定 → 暗号化 でパスフレーズを入力してください。",
 	"err.encMismatch": "このリポジトリは、このデバイスでロック解除したものとは別のパスフレーズで暗号化されています。設定 → 暗号化 でもう一度ロック解除してください。",
 	"err.encUpgraded": "エンドツーエンド暗号化が別のデバイスでアップグレードされました（同じパスフレーズで、各ファイルが名前に結び付けられます）。このデバイスも切り替えました。次回の同期で続行します。",

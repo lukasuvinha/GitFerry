@@ -726,6 +726,7 @@ export const en = {
 	"err.repoTooLarge": "Repository is too large to list on {host}.",
 	"err.unsupportedHost": "Unsupported Git host: {host}",
 	"err.lfsUnsupported": "{path} is stored with Git LFS, which GitFerry doesn't support. Nothing was written. Exclude this file or remove it from LFS in the repository.",
+	"err.configCodeBlocked": "Refused to write {path}: GitFerry never writes plugin code or its own settings folder from the repository.",
 	"err.encLocked": "This repository is end-to-end encrypted. Enter the passphrase in Settings → Encryption to sync on this device.",
 	"err.encMismatch": "This repository was encrypted with a different passphrase than the one unlocked on this device. Unlock it again in Settings → Encryption.",
 	"err.encUpgraded": "End-to-end encryption was upgraded on another device (same passphrase, files now bound to their names). This device switched too; the next sync continues.",

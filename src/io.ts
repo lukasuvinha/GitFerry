@@ -5,6 +5,8 @@
 import { TFile, TFolder } from "obsidian";
 import type { App, TAbstractFile } from "obsidian";
 import { isHiddenPath, parentDir, pool } from "./util.ts";
+import { writeBlocked } from "./config-guard.ts";
+import { SyncError } from "./errors.ts";
 
 /** This plugin's id: a sync must never turn it off on this device (see keepSelfEnabled). */
 export const SELF_PLUGIN_ID = "gitferry";
@@ -238,7 +240,13 @@ export class VaultIO {
 	/** Set when a write kept this plugin enabled: the file then differs from the download and must be re-read. */
 	selfRepaired = false;
 
+	/** Defesa em profundidade (A1): código de plugin e a pasta do GitFerry nunca são gravados pelo sync. */
+	private refuseCode(path: string) {
+		if (writeBlocked(path, this.app.vault.configDir)) throw new SyncError("configCodeBlocked", { path });
+	}
+
 	async write(path: string, data: ArrayBuffer): Promise<void> {
+		this.refuseCode(path);
 		const kept = keepSelfEnabled(path, this.app.vault.configDir, data);
 		if (kept) {
 			data = kept;
@@ -266,6 +274,7 @@ export class VaultIO {
 	 * any link updates). Open tabs and bookmarks follow the file.
 	 */
 	async rename(from: string, to: string): Promise<void> {
+		this.refuseCode(to);
 		await this.ensureDir(parentDir(to));
 		this.noteNestedHidden(to);
 		if (from !== to && from.normalize("NFC").toLowerCase() === to.normalize("NFC").toLowerCase()) {

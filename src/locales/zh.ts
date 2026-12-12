@@ -723,6 +723,7 @@ export const zh: Partial<Record<keyof typeof en, string>> = {
 	"err.repoTooLarge": "仓库太大，无法在 {host} 上列出。",
 	"err.unsupportedHost": "不支持的 Git 托管方：{host}",
 	"err.lfsUnsupported": "{path} 使用 Git LFS 存储，而 GitFerry 不支持 LFS。未写入任何内容。请排除此文件，或在仓库中将其移出 LFS。",
+	"err.configCodeBlocked": "已拒绝写入 {path}：GitFerry 从不从仓库写入插件代码或其自身的设置文件夹。",
 	"err.encLocked": "此仓库已端到端加密。请在 设置 → 加密 中输入密码短语，以在此设备上同步。",
 	"err.encMismatch": "此仓库使用的密码短语与此设备上已解锁的不同。请在 设置 → 加密 中重新解锁。",
 	"err.encUpgraded": "端到端加密已在另一台设备上升级（密码短语不变，文件现与其名称绑定）。此设备也已切换；下次同步将继续。",

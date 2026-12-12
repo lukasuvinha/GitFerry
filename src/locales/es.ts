@@ -728,6 +728,7 @@ export const es: Partial<Record<keyof typeof en, string>> = {
 	"err.repoTooLarge": "El repositorio es demasiado grande para listarlo en {host}.",
 	"err.unsupportedHost": "Servidor Git no compatible: {host}",
 	"err.lfsUnsupported": "{path} está guardado con Git LFS, que GitFerry no admite. No se escribió nada. Excluye este archivo o sácalo de LFS en el repositorio.",
+	"err.configCodeBlocked": "Se rechazó escribir {path}: GitFerry nunca escribe código de plugins ni su propia carpeta de ajustes desde el repositorio.",
 	"err.encLocked": "Este repositorio está cifrado de extremo a extremo. Introduce la frase de contraseña en Ajustes → Cifrado para sincronizar en este dispositivo.",
 	"err.encMismatch": "Este repositorio se cifró con una frase de contraseña distinta de la desbloqueada en este dispositivo. Desbloquéalo de nuevo en Ajustes → Cifrado.",
 	"err.encUpgraded": "El cifrado de extremo a extremo se actualizó en otro dispositivo (misma frase de contraseña, ahora cada archivo está ligado a su nombre). Este dispositivo también cambió; la próxima sincronización continúa.",

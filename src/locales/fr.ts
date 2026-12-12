@@ -717,6 +717,7 @@ export const fr: Partial<Record<keyof typeof en, string>> = {
 	"err.repoTooLarge": "Le dépôt est trop volumineux pour être listé sur {host}.",
 	"err.unsupportedHost": "Hébergeur Git non pris en charge : {host}",
 	"err.lfsUnsupported": "{path} est stocké avec Git LFS, que GitFerry ne prend pas en charge. Rien n'a été écrit. Excluez ce fichier ou retirez-le de LFS dans le dépôt.",
+	"err.configCodeBlocked": "Écriture de {path} refusée : GitFerry n'écrit jamais de code de plugin ni son propre dossier de réglages depuis le dépôt.",
 	"err.encLocked": "Ce dépôt est chiffré de bout en bout. Saisissez la phrase secrète dans Paramètres → Chiffrement pour synchroniser sur cet appareil.",
 	"err.encMismatch": "Ce dépôt a été chiffré avec une phrase secrète différente de celle déverrouillée sur cet appareil. Déverrouillez-le à nouveau dans Paramètres → Chiffrement.",
 	"err.encUpgraded": "Le chiffrement de bout en bout a été mis à niveau sur un autre appareil (même phrase secrète, fichiers désormais liés à leur nom). Cet appareil a aussi basculé ; la prochaine synchronisation continue.",

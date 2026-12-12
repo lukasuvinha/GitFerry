@@ -4,7 +4,7 @@ import { arrayBufferToBase64 } from "obsidian";
 import type { App } from "obsidian";
 import { Codec, PLAIN, RepoSubdirLayer } from "./codec.ts";
 import { renderCommitTemplate, templateFor } from "./commit-template.ts";
-import { MARKER_PATH, markerPathFor, pickMarker } from "./crypto.ts";
+import { EncryptionLayer, MARKER_PATH, markerPathFor, pickMarker } from "./crypto.ts";
 
 /** Repository file listing the vault's empty folders (git can't store empty folders). */
 export const FOLDERS_PATH = ".vault-sync/folders.json";
@@ -29,6 +29,7 @@ import type {
 import { asText, conflictCopyPath, encodeText, errMsg, gitBlobSha, isHiddenPath, pool, portableNameProblem, sleep } from "./util.ts";
 import { parsePointer } from "./lfs-guard.ts";
 import { configPatterns } from "./scope-config.ts";
+import { configPathAllowed } from "./config-guard.ts";
 import { t } from "./i18n.ts";
 import { addSkip, localizeError, SyncError } from "./errors.ts";
 import type { ErrCode, ErrParams, SkipCode, SkipNote, SkipSink } from "./errors.ts";
@@ -406,7 +407,10 @@ export class SyncEngine {
 		const included = includes.length ? compileGlobs(includes.map(sub)) : null;
 		// Notes marked `sync: false` stay on this device: never uploaded, and their repository copy is left alone.
 		const fmOut = device ? this.host.frontmatterScope?.()?.out : undefined;
+		// Regra fixa (A1/P6): vale antes de tudo e nenhum padrão do usuário a desfaz.
+		const guard = { pluginSettings: this.codec.layers.some((l) => l instanceof EncryptionLayer) };
 		return (p: string) => {
+			if (!configPathAllowed(p, cfg, guard)) return false;
 			if (excluded(p)) return false;
 			if (fmOut?.has(p)) return false;
 			if (prefix && !p.startsWith(prefix)) return false;

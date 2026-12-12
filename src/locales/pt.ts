@@ -717,6 +717,7 @@ export const pt: Partial<Record<keyof typeof en, string>> = {
 	"err.repoTooLarge": "O repositório é grande demais para ser listado no {host}.",
 	"err.unsupportedHost": "Servidor Git não suportado: {host}",
 	"err.lfsUnsupported": "{path} está guardado com Git LFS, que o GitFerry não suporta. Nada foi gravado. Exclua este arquivo do sync ou tire-o do LFS no repositório.",
+	"err.configCodeBlocked": "Gravação de {path} recusada: o GitFerry nunca grava código de plugin nem a própria pasta de configurações a partir do repositório.",
 	"err.encLocked": "Este repositório é criptografado de ponta a ponta. Digite a frase secreta em Configurações → Criptografia para sincronizar neste dispositivo.",
 	"err.encMismatch": "Este repositório foi criptografado com uma frase secreta diferente da desbloqueada neste dispositivo. Desbloqueie-o novamente em Configurações → Criptografia.",
 	"err.encUpgraded": "A criptografia de ponta a ponta foi atualizada em outro dispositivo (mesma frase secreta, arquivos agora vinculados aos seus nomes). Este dispositivo também mudou; a próxima sincronização continua.",
