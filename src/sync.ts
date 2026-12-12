@@ -12,7 +12,7 @@ import { NotFastForward } from "./remote.ts";
 import type { BlobHint, Remote, TreeEntry, Upsert } from "./remote.ts";
 import { compileGlobs } from "./glob.ts";
 import { VaultIO } from "./io.ts";
-import type { HeldPluginsStore } from "./io.ts";
+import { heldStoreIn } from "./plugin-list.ts";
 import { merge3 } from "./merge.ts";
 import { decide, detectRenames, detectSimilarRenames } from "./plan.ts";
 import { smartMerge } from "./smartmerge.ts";
@@ -52,8 +52,6 @@ export interface SyncHost {
 	markLocalChangesSynced?(covered: LocalChanges): void;
 	/** Device-local scope (not synced between devices). */
 	deviceScope?(): DeviceScope;
-	/** Onde este aparelho guarda os plugins retidos (P4); sem ele, só na memória. */
-	heldPluginsStore?: HeldPluginsStore;
 	/** Folders handled by another engine (shared folders): never touched by this one. */
 	extraExcludes?(): string[];
 	/** Human-readable progress for long syncs. */
@@ -223,7 +221,8 @@ export class SyncEngine {
 
 	constructor(host: SyncHost) {
 		this.host = host;
-		this.io = new VaultIO(host.app, host.heldPluginsStore);
+		// Retidos (P4) dentro do estado do sync: host.state é lido a cada vez porque o host pode trocá-lo.
+		this.io = new VaultIO(host.app, heldStoreIn(() => host.state));
 	}
 
 	// Settings are snapshotted for the duration of a sync, so edits in the settings tab can't switch

@@ -8,7 +8,7 @@ import { decodeCommitFiles, followRenames, HISTORY_PAGE, parentPathOf, replaceWi
 import type { PathCommit } from "./history.ts";
 import { nestedHiddenIndex, VaultIO, keepSelfEnabled } from "./io.ts";
 import type { HeldPluginsStore } from "./io.ts";
-import { acceptHeld } from "./plugin-list.ts";
+import { acceptHeld, heldStoreIn } from "./plugin-list.ts";
 import type { HeldPlugins } from "./plugin-list.ts";
 import type { Decision, SyncMode } from "./plan.ts";
 import { VaultSyncSettingTab } from "./settings-tab.ts";
@@ -1096,19 +1096,28 @@ export default class VaultSyncPlugin extends Plugin implements SyncHost {
 
 	// ---------------- persistence ----------------
 
-	/** Plugins ligados pelo repositório e retidos neste aparelho (P4), no armazenamento local. */
-	readonly heldPluginsStore: HeldPluginsStore = {
-		get: (): HeldPlugins => {
+	/**
+	 * Plugins ligados pelo repositório e retidos neste aparelho (P4). Ficam no estado do sync, não no
+	 * armazenamento local (F2-3): perder um sem o outro faria este aparelho desligar os plugins nos outros.
+	 */
+	readonly heldPluginsStore: HeldPluginsStore = heldStoreIn(() => this.state);
+	/** Versões de teste da Fase 2 guardavam os retidos no armazenamento local: muda uma vez para o estado. */
+	private migrateHeldPlugins() {
+		const old = this.localGet("heldPlugins");
+		if (old === null) return;
+		if (!this.state.heldPlugins) {
 			try {
-				const v = JSON.parse(this.localGet("heldPlugins") ?? "null") as HeldPlugins | null;
-				if (v && Array.isArray(v.held) && Array.isArray(v.declined)) return v;
+				this.heldPluginsStore.set(heldStoreIn(() => ({ heldPlugins: JSON.parse(old) as HeldPlugins })).get());
 			} catch {
-				/* valor estragado: começa vazio */
+				/* valor estragado: descarta */
 			}
-			return { held: [], declined: [] };
-		},
-		set: (v) => this.localSet("heldPlugins", v.held.length || v.declined.length ? JSON.stringify(v) : null),
-	};
+		}
+		this.localSet("heldPlugins", null);
+	}
+	/** Grava a escolha agora; com um sync rodando, ele grava o estado inteiro ao terminar. */
+	private async saveHeldDecision() {
+		if (!this.syncing) await this.saveState();
+	}
 	private askingHeld = false;
 	/** Depois do sync: pergunta se liga aqui os plugins que outro aparelho ligou (P4). Recusa = não perguntar de novo. */
 	async offerHeldPlugins() {
@@ -1123,12 +1132,14 @@ export default class VaultSyncPlugin extends Plugin implements SyncHost {
 			const path = `${this.app.vault.configDir}/community-plugins.json`;
 			if (!ok) {
 				this.heldPluginsStore.set({ ...now, declined: [...new Set([...now.declined, ...ask])] });
+				await this.saveHeldDecision();
 				return;
 			}
 			const disk = (await a.exists(path)) ? await a.readBinary(path) : null;
 			const r = acceptHeld(disk, now, ask);
 			await a.writeBinary(path, r.write);
 			this.heldPluginsStore.set(r.state);
+			await this.saveHeldDecision();
 			// Liga já, se o Obsidian expuser a função (API interna); senão vale no próximo início.
 			const plugins = (this.app as unknown as { plugins?: { enablePluginAndSave?: (id: string) => Promise<unknown> } }).plugins;
 			for (const id of ask) await plugins?.enablePluginAndSave?.(id)?.catch?.(() => undefined);
@@ -1196,6 +1207,7 @@ export default class VaultSyncPlugin extends Plugin implements SyncHost {
 	}
 	async loadState() {
 		this.state = await readState(this.app.vault.adapter, this.stateFilePath, this.deviceId(), (m) => this.log(m));
+		this.migrateHeldPlugins();
 	}
 	async saveState() {
 		await writeState(this.app.vault.adapter, this.stateFilePath, this.state, this.deviceId());

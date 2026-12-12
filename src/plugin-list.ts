@@ -73,6 +73,30 @@ export function pluginListView(disk: ArrayBuffer, state: HeldPlugins, selfId: st
 	return extra.length ? enc(text([...here, ...extra])) : disk;
 }
 
+/**
+ * Onde o estado dos retidos mora (F2-3): dentro do estado do sync (sync-state.json), não no
+ * armazenamento local do Obsidian. Os dois precisam viver e morrer juntos: com a base do sync intacta e
+ * os retidos perdidos, a próxima mudança local na lista enviaria a remoção deles e desligaria os
+ * plugins nos outros aparelhos. Sem base nenhuma, o sync recomeça do zero e não envia remoções.
+ * O valor vem de um arquivo no disco, então é validado a cada leitura.
+ */
+export function heldStoreIn(holder: () => { heldPlugins?: HeldPlugins }): { get(): HeldPlugins; set(v: HeldPlugins): void } {
+	const okIds = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string" && ID.test(x)) : []);
+	return {
+		get: () => {
+			const v = holder().heldPlugins as Partial<HeldPlugins> | undefined;
+			if (!v || typeof v !== "object") return { held: [], declined: [] };
+			const out: HeldPlugins = { held: okIds(v.held), declined: okIds(v.declined) };
+			if (typeof v.written === "string") out.written = v.written;
+			if (typeof v.remote === "string") out.remote = v.remote;
+			return out;
+		},
+		set: (v) => {
+			holder().heldPlugins = v.held.length || v.declined.length ? v : undefined;
+		},
+	};
+}
+
 /** Liga aqui os retidos aceitos: devolve a nova lista do disco e o estado sem eles. */
 export function acceptHeld(disk: ArrayBuffer | null, state: HeldPlugins, accept: string[]): { write: ArrayBuffer; state: HeldPlugins } {
 	const here = ids(disk) ?? [];

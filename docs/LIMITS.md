@@ -13,6 +13,7 @@
 - The maximum file size defaults to 50 MB and can go up to 100 MB (GitHub's own limit).
 - Large encrypted files use a lot of memory on phones in this version (issues #1 and #2 of the original plugin); a fix is planned.
 - Plugin code doesn't sync: install plugins from the community store on each device. Plugin settings (`data.json`) need end-to-end encryption to sync.
+- A file or folder whose name looks like a Windows 8.3 short name (up to 8 characters ending in `~` and a number, with an extension of up to 3: `Plan~1.md`, `DRAFT~2`) doesn't sync on any device. It is left alone, never deleted; rename it to sync it. Longer names with a tilde (`Plan~1 final.md`, `Notes~2024.md`) sync normally.
 - Files Obsidian doesn't index (the settings folder, hidden files, `.gitignore`) are checked every few minutes (at most every 5 minutes, and on every full scan), rather than right after each change. Hidden files inside normal folders are only synced with *Hidden files inside folders* on.
 - A file or folder renamed only by letter case on another device (`Note.md` → `note.md`, `Notes/` → `notes/`) is renamed here in the same sync, also on case-insensitive disks (macOS, Windows, iOS). If this device has files in that folder that the other device didn't have, the files that moved are renamed one by one, and on a case-insensitive disk the folder keeps its old spelling here.
 - GitHub-friendly Markdown (shared folders) doesn't rewrite links relative to the note's folder, and doesn't convert callouts nested inside other quotes.

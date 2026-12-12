@@ -11,7 +11,8 @@ First GitFerry version: a continuation of Vault Sync for Git 1.8.0 (MIT), reduce
 - Sign in with GitHub is hidden until GitFerry's own GitHub App is registered; the original plugin's app is no longer used. Paste a fine-grained token meanwhile.
 - **Plugin code never syncs** (fixed rule): in a plugin's folder only `data.json` can sync, and only with end-to-end encryption; GitFerry's own folder never syncs. The old exclusion missed other spellings (`MAIN.JS`), helper files and could be undone by an exclude pattern.
 - **The sync destination is confirmed on each device;** a destination or shared folder changed through the settings file pauses until confirmed.
-- **Plugins turned on through the repository wait for confirmation** on each device; turning one off elsewhere still applies.
+- **Plugins turned on through the repository wait for confirmation** on each device; turning one off elsewhere still applies. The waiting list is kept with the sync state.
+- **Names shaped like Windows 8.3 short names** (`PLUGIN~1`, `Plan~1.md`) don't sync: on Windows they can lead into `.obsidian` or `.git` under another name.
 - **Shared folders are off by default,** turned on per device.
 
 **Removed**

@@ -23,10 +23,30 @@ function fold(seg: string): string {
 }
 
 /**
- * False para caminhos que nunca podem sincronizar. Para caminhos fora da pasta de configurações a
- * resposta é sempre true: aí quem decide são as outras regras de escopo.
+ * True quando o segmento tem a forma de um nome curto 8.3 do Windows (F2-1): até 8 caracteres antes
+ * da extensão, terminando em "~" e número (PLUGIN~1, OBSIDI~1, OB1A2B~1), e extensão de até 3
+ * caracteres. No NTFS esse nome pode ser outro jeito de chegar a uma pasta existente: "OBSIDI~1" é a
+ * ".obsidian" e "GIT~1" é a ".git". Como o nome longo de verdade não dá para adivinhar (depois de 4
+ * colisões o Windows usa um hash), a regra recusa a forma inteira, em qualquer pasta do vault.
+ * Custo: uma nota chamada "Plano~1.md" não sincroniza (fica ignorada, nunca é apagada).
+ */
+function shortNameLike(seg: string): boolean {
+	// O ponto inicial opcional cobre ".OBSIDI~1": o Windows não gera essa forma, mas não custa recusar.
+	const m = /^\.?([^. ]{0,6}~[0-9]{1,7})(\.[^. ]{1,3})?$/.exec(fold(seg));
+	return m !== null && m[1].length <= 8;
+}
+
+/** Algum segmento do caminho tem a forma de nome curto 8.3. */
+export function hasShortName(path: string): boolean {
+	return path.split("/").some(shortNameLike);
+}
+
+/**
+ * False para caminhos que nunca podem sincronizar: nomes curtos 8.3 em qualquer lugar e, na pasta de
+ * configurações, código de plugin. Fora disso a resposta é true: aí decidem as outras regras de escopo.
  */
 export function configPathAllowed(path: string, configDir: string, opts: GuardOptions): boolean {
+	if (hasShortName(path)) return false;
 	const segs = path.split("/");
 	if (segs.length === 0 || fold(segs[0]) !== fold(configDir)) return true;
 	if (segs.length < 2 || fold(segs[1]) !== "plugins") return true;
@@ -41,11 +61,12 @@ export function configPathAllowed(path: string, configDir: string, opts: GuardOp
 }
 
 /**
- * Segunda trava, no ponto de gravação (VaultIO): true quando o caminho é código de plugin ou fica na
- * pasta do GitFerry. Mais larga que o escopo de propósito: deixa gravar qualquer .json no primeiro
+ * Segunda trava, no ponto de gravação (VaultIO): true quando o caminho tem nome curto 8.3, é código
+ * de plugin ou fica na pasta do GitFerry. Mais larga que o escopo de propósito: deixa gravar qualquer .json no primeiro
  * nível de uma pasta de plugin (cópias de conflito do data.json), porque o Obsidian não executa .json.
  */
 export function writeBlocked(path: string, configDir: string): boolean {
+	if (hasShortName(path)) return true;
 	const segs = path.split("/");
 	if (segs.length < 3 || fold(segs[0]) !== fold(configDir) || fold(segs[1]) !== "plugins") return false;
 	const id = fold(segs[2]);

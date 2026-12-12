@@ -355,10 +355,8 @@ export function device(name: string, gh: FakeGitHub, overrides: Partial<VaultSyn
 			return host.deleteChoice;
 		},
 	};
-	// P4: plugins retidos guardados "no aparelho" (memória do teste), visíveis para as asserções.
-	let held: HeldPlugins = { held: [], declined: [] };
-	host.heldPluginsStore = { get: () => held, set: (v) => (held = v) };
-	host.heldPlugins = () => held;
+	// P4/F2-3: os retidos moram no estado do sync; atalho para as asserções.
+	host.heldPlugins = () => host.state.heldPlugins ?? { held: [], declined: [] };
 	const engine = new SyncEngine(host);
 	return { fs, host, engine, calls, sync: (mode: "sync" | "push" | "pull" = "sync") => engine.run(mode) };
 }

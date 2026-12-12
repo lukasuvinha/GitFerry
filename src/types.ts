@@ -1,6 +1,7 @@
 import type { SyncMode } from "./plan.ts";
 import { DEFAULT_CONFIG_SYNC } from "./scope-config.ts";
 import type { ConfigSync } from "./scope-config.ts";
+import type { HeldPlugins } from "./plugin-list.ts";
 
 export type ConflictStrategy = "auto" | "markers" | "keep-both" | "ask" | "local" | "remote";
 /**
@@ -185,6 +186,8 @@ export interface SyncState {
 	winSeen?: string[];
 	/** Windows: notes kept because they may have been renamed (and edited) into such a name: path → its spot. */
 	winKept?: Record<string, string>;
+	/** Plugins ligados pelo repositório e retidos neste aparelho (P4, F2-3: guardados junto com a base). */
+	heldPlugins?: HeldPlugins;
 	/** Empty folders as of the last sync (three-way base for .vault-sync/folders.json). */
 	baseFolders?: string[];
 	/** Remote files this device chose not to download (over its size limit), available on demand. */
