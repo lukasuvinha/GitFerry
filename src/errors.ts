@@ -142,7 +142,7 @@ export interface FriendlyError {
 }
 
 /** Error codes that point at the same advice in the status panel. */
-const ADVICE: Partial<Record<ErrCode, "notConnected" | "badToken" | "repoMissing" | "rateLimit" | "busy" | "offline" | "encrypted" | "otherKey" | "pullOnly" | "branchMissing">> = {
+const ADVICE: Partial<Record<ErrCode, "notConnected" | "badToken" | "repoMissing" | "rateLimit" | "busy" | "offline" | "encrypted" | "otherKey" | "pullOnly" | "branchMissing" | "noWrite">> = {
 	noToken: "notConnected",
 	badToken: "badToken",
 	repoNotFound: "repoMissing",
@@ -160,6 +160,7 @@ const ADVICE: Partial<Record<ErrCode, "notConnected" | "badToken" | "repoMissing
 	overwritePullOnly: "pullOnly",
 	restorePullOnly: "pullOnly",
 	branchMissing: "branchMissing",
+	noWriteAccess: "noWrite",
 };
 
 function advice(kind: NonNullable<(typeof ADVICE)[ErrCode]>, host: string, hint: string): FriendlyError {
@@ -184,6 +185,8 @@ function advice(kind: NonNullable<(typeof ADVICE)[ErrCode]>, host: string, hint:
 			return { title: t("h.pullOnly"), hint: t("h.pullOnlyHint"), action: "settings" };
 		case "branchMissing":
 			return { title: t("h.branchMissing"), hint, action: "settings" };
+		case "noWrite":
+			return { title: t("h.noWrite"), hint, action: "settings" };
 	}
 }
 

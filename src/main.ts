@@ -73,6 +73,7 @@ import { conflictResolver } from "./conflict-editor.ts";
 import { ChangeMarkers } from "./change-markers.ts";
 import { dropRemovedHosts, mainSyncBlocked, removedHostNotice, syncableSharedFolders } from "./removed-hosts.ts";
 import { localizeError, skippedLines, syncProblems } from "./errors.ts";
+import { noticeVisible } from "./notice-level.ts";
 import type { SyncOutcome } from "./errors.ts";
 import { asText, conflictCopyOriginal, errMsg, portableNameProblem, redactSecrets, restoredCopyPath, sleep, stamp, tokenLooksLike } from "./util.ts";
 
@@ -1323,11 +1324,9 @@ export default class VaultSyncPlugin extends Plugin implements SyncHost {
 		if (this.logLines.length > 300) this.logLines.shift();
 	}
 
-	private notify(msg: string, important = false, changedFiles = false) {
-		let lvl = this.settings.noticeLevel;
-		if (lvl === "auto") lvl = Platform.isMobile ? "changes" : "errors";
-		const show = lvl === "all" || (important && lvl !== "silent") || (lvl === "changes" && changedFiles);
-		if (show) new Notice(msg, important ? 8000 : 4000);
+	/** `manual`: o sync que a pessoa pediu sempre mostra o resultado (ver notice-level.ts). */
+	private notify(msg: string, important = false, changedFiles = false, manual = false) {
+		if (noticeVisible(this.settings.noticeLevel, Platform.isMobile, { manual, important, changedFiles })) new Notice(msg, important ? 8000 : 4000);
 	}
 
 	private setStatus(status: Status, detail = "") {
@@ -1537,7 +1536,7 @@ export default class VaultSyncPlugin extends Plugin implements SyncHost {
 			Object.assign(event, { upToDate: r.upToDate, uploaded: r.uploaded.length, downloaded: r.downloaded.length, deleted: r.deletedLocal.length + r.deletedRemote.length, conflicts: r.conflictCopies.length });
 			if (r.errors.length) event.error = redactSecrets(r.errors[0] ?? "");
 			const sharedErrors = opts.defer || opts.only || opts.firstSyncPrefer ? [] : await this.syncShared(mode);
-			if (sharedErrors.length) this.notify(`${t("m.sharedFailed")}\n${sharedErrors.join("\n")}`, true);
+			if (sharedErrors.length) this.notify(`${t("m.sharedFailed")}\n${sharedErrors.join("\n")}`, true, false, trigger === "manual");
 			const problems = syncProblems({ errors: r.errors, sharedErrors });
 			this.syncOutcome = { seq: ++this.syncOutcomeSeq, ok: !problems.length, problems };
 			if (this.settings.syncConfigDir) void this.offerHeldPlugins();
@@ -1607,7 +1606,7 @@ export default class VaultSyncPlugin extends Plugin implements SyncHost {
 		if (r.upToDate) {
 			this.log(`Up to date (${trigger}).`);
 			this.setStatus(this.conflictCopies().length ? "conflict" : "ok");
-			if (trigger === "manual") this.notify(t("notice.upToDate"));
+			if (trigger === "manual") this.notify(t("notice.upToDate"), false, false, true);
 			return;
 		}
 		const parts: string[] = [];
@@ -1621,13 +1620,13 @@ export default class VaultSyncPlugin extends Plugin implements SyncHost {
 
 		if (r.errors.length) {
 			this.setStatus("error", t("m.filesFailed", { n: r.errors.length }));
-			this.notify(t("notice.errors", { n: r.errors.length }), true);
+			this.notify(t("notice.errors", { n: r.errors.length }), true, false, trigger === "manual");
 		} else if (r.conflictCopies.length) {
 			this.setStatus("conflict", t("m.copiesCreated", { n: r.conflictCopies.length }));
-			this.notify(t("notice.conflicts", { n: r.conflictCopies.length }), true);
+			this.notify(t("notice.conflicts", { n: r.conflictCopies.length }), true, false, trigger === "manual");
 		} else {
 			this.setStatus("ok");
-			this.notify(t("notice.synced", { summary }), false, parts.length > 0);
+			this.notify(t("notice.synced", { summary }), false, parts.length > 0, trigger === "manual");
 		}
 	}
 

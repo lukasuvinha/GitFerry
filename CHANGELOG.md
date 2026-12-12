@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.1-beta.1 (unreleased)
+
+**Fixed**
+- A token that can read the repository but not write to it (a fine-grained token without *Contents: Read and write*, or a public repository not selected in the token) now fails with its own message, which names the missing permission: in the notice, the status panel and the log. Before, it showed a generic "access refused".
+- A manual sync always shows its result. On phones, a manual sync with nothing to send used to end without any notice.
+
 ## 0.1.0 (unreleased)
 
 First GitFerry version: a continuation of Vault Sync for Git 1.8.0 (MIT), reduced to GitHub only.
