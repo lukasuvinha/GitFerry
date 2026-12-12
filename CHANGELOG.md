@@ -9,9 +9,14 @@ First GitFerry version: a continuation of Vault Sync for Git 1.8.0 (MIT), reduce
 - GitHub only. The API address is fixed to `api.github.com`: settings, setup links or old values can't send the token to another server. Settings that name another host pause sync with a notice.
 - While Vault Sync for Git is turned on in the same vault, GitFerry doesn't sync (two plugins would push to the same branch).
 - Sign in with GitHub is hidden until GitFerry's own GitHub App is registered; the original plugin's app is no longer used. Paste a fine-grained token meanwhile.
+- **Plugin code never syncs** (fixed rule): in a plugin's folder only `data.json` can sync, and only with end-to-end encryption; GitFerry's own folder never syncs. The old exclusion missed other spellings (`MAIN.JS`), helper files and could be undone by an exclude pattern.
+- **The sync destination is confirmed on each device;** a destination or shared folder changed through the settings file pauses until confirmed.
+- **Plugins turned on through the repository wait for confirmation** on each device; turning one off elsewhere still applies.
+- **Shared folders are off by default,** turned on per device.
 
 **Removed**
 - GitLab (and Sign in with GitLab), Gitea / Forgejo / Codeberg, Bitbucket, GitHub Enterprise and custom API addresses.
+- *Install plugin code from official releases* and the *plugin code* switches.
 - Backup mirror, conflicts as pull requests, and Git LFS. A repository with LFS pointer files now stops the sync with a message instead of writing pointer text into the vault.
 
 The entries below are the history of Vault Sync for Git, kept for reference.

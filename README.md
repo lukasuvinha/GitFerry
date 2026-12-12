@@ -24,7 +24,7 @@ GitFerry is not in the community plugin list yet.
 - **Manual:** download `main.js`, `manifest.json` and `styles.css` from the latest [release](https://github.com/lukasuvinha/GitFerry/releases/latest) into `<vault>/.obsidian/plugins/gitferry/`, then enable the plugin under Settings → Community plugins.
 - **BRAT:** in the BRAT plugin, add `lukasuvinha/GitFerry` to get new releases on each device.
 
-**Coming from Vault Sync for Git?** Turn the old plugin off first (GitFerry pauses while it is on, so two plugins never push to the same branch). Then point GitFerry at the same repository, paste a token again and, if the vault is encrypted, type the same passphrase. The repository format is unchanged, so nothing is re-uploaded. Git LFS and hosts other than GitHub are not supported.
+**Coming from Vault Sync for Git?** Turn the old plugin off first (GitFerry pauses while it is on, so two plugins never push to the same branch). Then point GitFerry at the same repository, paste a token again and, if the vault is encrypted, type the same passphrase. The repository format is unchanged, so nothing is re-uploaded. Git LFS and hosts other than GitHub are not supported. Afterwards, revoke the old plugin's token on GitHub (Settings → Developer settings, or Applications for its sign-in) and uninstall the old plugin: GitFerry doesn't read or delete another plugin's data.
 
 ## Quick start
 
@@ -56,7 +56,6 @@ This section covers the disclosures Obsidian's developer policies require.
 - **Account required.** You need a GitHub account and an access token. The plugin is free; no payment.
 - **Network use.** The plugin only connects to GitHub, to read and write your repository:
   - `api.github.com`, always
-  - with *Install plugin code from official releases* on: `raw.githubusercontent.com` (Obsidian's community plugin list, read only when a plugin turned on elsewhere is missing or outdated here) and `github.com` (the plugin's release files, only after you confirm an install, served from `*.githubusercontent.com`)
   - with Sign in with GitHub (once GitFerry's GitHub App is available), also `github.com/login/device/code` and `github.com/login/oauth/access_token`
 - **No telemetry, no ads, no third-party services.** Nothing is sent anywhere except GitHub. The author runs no servers.
 - **Files.** The plugin lists and reads the files in your vault to sync them, and writes only inside your vault, including the vault's settings folder if you turn on settings sync. It keeps its own state in its plugin folder.

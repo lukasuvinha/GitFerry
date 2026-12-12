@@ -29,7 +29,9 @@ On a device that already syncs, choose **Add another device** (status panel, set
 
 ## Coming from Vault Sync for Git
 
-Turn the old plugin off on every device first: GitFerry pauses while it is on. Then set GitFerry up with the same repository and paste a token. If the vault is end-to-end encrypted, type the same passphrase: the repository format is the same, so nothing is re-uploaded. Settings, tokens and keys from the old plugin are not carried over. Repositories that use Git LFS are not supported: GitFerry stops with a message instead of writing LFS pointer files into the vault.
+Turn the old plugin off on every device first: GitFerry pauses while it is on. Then set GitFerry up with the same repository and paste a token. If the vault is end-to-end encrypted, type the same passphrase: the repository format is the same, so nothing is re-uploaded. Settings, tokens and keys from the old plugin are not carried over. Repositories that use Git LFS are not supported: GitFerry stops with a message instead of writing LFS pointer files into the vault. When everything works, revoke the old plugin's token on GitHub and uninstall the old plugin: GitFerry doesn't read or delete another plugin's data.
+
+On each device, GitFerry asks you to **confirm the sync destination** the first time (and again if its settings file changes it from outside). Plugins turned on through the repository also wait for your confirmation on each device; see [Security](SECURITY.md).
 
 ## Requirements
 
