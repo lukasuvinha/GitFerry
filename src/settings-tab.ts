@@ -120,7 +120,7 @@ export class VaultSyncSettingTab extends PluginSettingTab {
 					if (redraw) this.refresh();
 				}),
 			);
-		const cfgToggle = (key: "appearance" | "snippets" | "hotkeys" | "core" | "pluginList" | "pluginCode" | "pluginSettings" | "installFromReleases") => (st: Setting): unknown =>
+		const cfgToggle = (key: "appearance" | "snippets" | "hotkeys" | "core" | "pluginList" | "pluginSettings") => (st: Setting): unknown =>
 			st.addToggle((c) =>
 				c.setValue(s.configSync[key]).onChange(async (v) => {
 					s.configSync = { ...s.configSync, [key]: v };
@@ -134,8 +134,6 @@ export class VaultSyncSettingTab extends PluginSettingTab {
 					{ name: t("s.cfgHotkeys"), cls: "vsg-indent", render: cfgToggle("hotkeys") },
 					{ name: t("s.cfgCore"), desc: t("s.cfgCoreDesc"), cls: "vsg-indent", render: cfgToggle("core") },
 					{ name: t("s.cfgPluginList"), desc: t("s.cfgPluginListDesc"), cls: "vsg-indent", render: cfgToggle("pluginList") },
-					{ name: t("s.cfgPluginCode"), desc: t("s.cfgPluginCodeDesc"), cls: "vsg-indent", render: cfgToggle("pluginCode") },
-					{ name: t("s.cfgInstall"), desc: t("s.cfgInstallDesc"), cls: "vsg-indent", render: cfgToggle("installFromReleases") },
 					{ name: t("s.cfgPluginSettings"), desc: t("s.cfgPluginSettingsDesc"), cls: "vsg-indent", render: cfgToggle("pluginSettings") },
 					{
 						name: t("s.cfgPerPlugin"),
@@ -866,6 +864,8 @@ class PluginSyncModal extends Modal {
 		if (!folders.length) contentEl.createEl("p", { text: t("s.cfgNoPlugins") });
 		const s = this.plugin.settings;
 		for (const id of folders) {
+			// A pasta do GitFerry nunca sincroniza (regra fixa): não há o que escolher para ela.
+			if (id.toLowerCase() === this.plugin.manifest.id.toLowerCase()) continue;
 			let name = id;
 			try {
 				name = (JSON.parse(await adapter.read(`${dir}/${id}/manifest.json`)) as { name?: string }).name || id;
@@ -874,10 +874,10 @@ class PluginSyncModal extends Modal {
 			}
 			new Setting(contentEl)
 				.setName(name)
-				.setDesc(id === this.plugin.manifest.id ? `${id} · ${t("s.cfgThisPlugin")}` : id)
+				.setDesc(id)
 				.addDropdown((d) =>
 					d
-						.addOptions({ default: t("s.cfgFollow"), all: t("s.cfgAll"), code: t("s.cfgCodeOnly"), settings: t("s.cfgSettingsOnly"), none: t("s.cfgNone") })
+						.addOptions({ default: t("s.cfgFollow"), settings: t("s.cfgSettingsOnly"), none: t("s.cfgNone") })
 						.setValue(s.configSync.plugins[id] ?? "default")
 						.onChange(async (v) => {
 							const plugins = { ...s.configSync.plugins };

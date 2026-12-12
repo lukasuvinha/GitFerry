@@ -4,7 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { SELF_PLUGIN_ID } from "../src/io.ts";
-import { SELF_ID } from "../src/pluginsync.ts";
+import { SELF_FOLDER as SELF_ID } from "../src/config-guard.ts";
 import { buildSetupLink, parseSetupPayload, SETUP_ACTION } from "../src/setuplink.ts";
 import { SYNC_DONE_EVENT, SYNC_START_EVENT } from "../src/events.ts";
 import { GITHUB_APP } from "../src/ghapp.ts";

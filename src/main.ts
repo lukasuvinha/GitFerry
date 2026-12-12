@@ -68,7 +68,6 @@ import { SharedFolderModal } from "./shared-ui.ts";
 import { conflictResolver } from "./conflict-editor.ts";
 import { ChangeMarkers } from "./change-markers.ts";
 import { dropRemovedHosts, mainSyncBlocked, removedHostNotice, syncableSharedFolders } from "./removed-hosts.ts";
-import { fetchRegistry, findPluginNeeds, installPlugin, obsidianFetch } from "./pluginsync.ts";
 import { localizeError, skippedLines, syncProblems } from "./errors.ts";
 import type { SyncOutcome } from "./errors.ts";
 import { asText, conflictCopyOriginal, errMsg, portableNameProblem, redactSecrets, restoredCopyPath, sleep, stamp, tokenLooksLike } from "./util.ts";
@@ -906,74 +905,6 @@ export default class VaultSyncPlugin extends Plugin implements SyncHost {
 		await this.shared?.loaded;
 		return hosts;
 	}
-	/**
-	 * Settings-folder sync with "install plugins from official releases": plugins turned on (or updated)
-	 * on another device are installed here from the community registry, after asking. A declined
-	 * version isn't offered again.
-	 */
-	private offeringPlugins = false;
-	private async offerPluginInstalls() {
-		if (this.offeringPlugins) return;
-		this.offeringPlugins = true;
-		try {
-			await this.offerPluginInstallsNow();
-		} finally {
-			this.offeringPlugins = false;
-		}
-	}
-	private async offerPluginInstallsNow() {
-		const cs = this.settings.configSync;
-		if (!this.settings.syncConfigDir || !cs.installFromReleases || !cs.pluginCode || !cs.pluginList) return;
-		const a = this.app.vault.adapter;
-		const cfg = this.app.vault.configDir;
-		const declined = new Set((this.localGet("declinedInstalls") ?? "").split("\n").filter(Boolean));
-		// The community list is only downloaded when a plugin still needs installing and wasn't declined.
-		const { needs } = await findPluginNeeds(
-			{
-				exists: (p) => a.exists(p),
-				read: async (p) => {
-					const text = await a.read(p);
-					if (!p.endsWith("/manifest.json")) return text;
-					try {
-						const m = JSON.parse(text) as { id?: string; version?: string };
-						if (declined.has(`${m.id}@${m.version}`)) throw new Error("declined");
-					} catch (e) {
-						if (e instanceof Error && e.message === "declined") return "{}";
-					}
-					return text;
-				},
-			},
-			cfg,
-			() => fetchRegistry(),
-			new Set((this.localGet("pluginUpdatesPending") ?? "").split("\n").filter(Boolean)),
-		);
-		const offer = needs.filter((n) => !declined.has(`${n.id}@${n.version}`));
-		if (!offer.length) return;
-		const items = offer.map((n) => `${n.name} ${n.version} (${n.repo})`);
-		const ok = await confirmPlan(this.app, t("pi.title"), t("pi.body"), [{ title: t("pi.list"), items }], t("pi.install"));
-		if (!ok) {
-			for (const n of offer) declined.add(`${n.id}@${n.version}`);
-			this.localSet("declinedInstalls", [...declined].join("\n"));
-			return;
-		}
-		const done: string[] = [];
-		for (const n of offer) {
-			try {
-				await installPlugin(n, { transport: obsidianFetch, write: (p, d) => a.writeBinary(p, d), mkdir: async (p) => {
-					if (!(await a.exists(p))) await a.mkdir(p);
-				} }, cfg);
-				done.push(n.name);
-			} catch (e) {
-				this.log(`Installing ${n.id} ${n.version} failed: ${errMsg(e)}`);
-				new Notice(t("pi.failed", { name: n.name, error: this.errorText(e) }), 8000);
-			}
-		}
-		if (done.length) new Notice(t("pi.done", { list: done.join(", ") }), 12000);
-		// Installed (or declined above): no longer pending.
-		const pending = (this.localGet("pluginUpdatesPending") ?? "").split("\n").filter((id) => id && !offer.some((n) => n.id === id && done.includes(n.name)));
-		this.localSet("pluginUpdatesPending", pending.join("\n") || null);
-	}
-
 	private async syncShared(mode: SyncMode): Promise<string[]> {
 		const errors: string[] = [];
 		for (const h of await this.sharedHosts()) {
@@ -1510,15 +1441,6 @@ export default class VaultSyncPlugin extends Plugin implements SyncHost {
 			if (sharedErrors.length) this.notify(`${t("m.sharedFailed")}\n${sharedErrors.join("\n")}`, true);
 			const problems = syncProblems({ errors: r.errors, sharedErrors });
 			this.syncOutcome = { seq: ++this.syncOutcomeSeq, ok: !problems.length, problems };
-			// A plugin's manifest.json arriving through sync means it was updated on another device.
-			const cfgDir = this.app.vault.configDir;
-			const updated = r.downloaded.map((p) => new RegExp(`^${cfgDir.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}/plugins/([^/]+)/manifest\\.json$`).exec(p)?.[1]).filter((x): x is string => !!x);
-			if (updated.length) {
-				const pend = new Set((this.localGet("pluginUpdatesPending") ?? "").split("\n").filter(Boolean));
-				for (const id of updated) pend.add(id);
-				this.localSet("pluginUpdatesPending", [...pend].join("\n"));
-			}
-			if (r.downloaded.length || trigger === "startup" || trigger === "manual") void this.offerPluginInstalls().catch((e: unknown) => this.log(`Plugin check failed: ${errMsg(e)}`));
 			written = new Set([...r.downloaded, ...r.merged, ...r.conflictCopies, ...r.deletedLocal]);
 			// Files the sync moved here (renames from another device, a folder renamed by letter case):
 			// their rename events are the sync's own, not edits on this device.

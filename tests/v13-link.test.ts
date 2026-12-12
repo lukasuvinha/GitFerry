@@ -18,7 +18,7 @@ test("setup link: round trip with an encrypted token; the code is never in the l
 		repo: "vault",
 		branch: "main",
 		syncConfigDir: true,
-		configSync: { ...DEFAULT_CONFIG_SYNC, pluginCode: false, plugins: { dataview: "none" } },
+		configSync: { ...DEFAULT_CONFIG_SYNC, pluginSettings: false, plugins: { dataview: "none" } },
 		token: await encryptToken("secret-token-123", code),
 	};
 	const link = buildSetupLink(payload);
@@ -45,6 +45,11 @@ test("setup link: anything malformed or dangerous is rejected", () => {
 	const junk = parseSetupPayload(b64url({ ...ok, syncConfigDir: "yes", configSync: { plugins: { "../x": "all" } }, extra: 1 }));
 	assert.equal(junk?.syncConfigDir, undefined, "wrong types are dropped");
 	assert.deepEqual(junk?.configSync?.plugins, {});
+	// Fase 2: um link antigo (ou forjado) não traz de volta as opções de código de plugin.
+	const legacy = parseSetupPayload(b64url({ ...ok, configSync: { pluginCode: true, installFromReleases: true, plugins: { dataview: "all", calendar: "code" } } }));
+	assert.equal("pluginCode" in (legacy?.configSync ?? {}), false);
+	assert.equal("installFromReleases" in (legacy?.configSync ?? {}), false);
+	assert.deepEqual(legacy?.configSync?.plugins, { dataview: "settings", calendar: "none" }, "'all' keeps only settings, 'code' syncs nothing");
 	assert.equal((junk as Record<string, unknown>).extra, undefined, "unknown fields are dropped");
 });
 

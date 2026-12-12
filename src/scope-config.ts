@@ -1,7 +1,12 @@
 // What parts of the settings folder ({config}, usually .obsidian) are synced. Turned into exclude
 // patterns that run before the user's own patterns, so the user's excludes always win. Pure module.
+//
+// Código de plugin (main.js, manifest.json, styles.css e qualquer outro arquivo de uma pasta de
+// plugin) nunca sincroniza, nem a pasta do GitFerry: isso é regra fixa em config-guard.ts, não opção
+// daqui. O data.json de plugins só sincroniza com criptografia (também em config-guard.ts).
 
-export type PluginSyncMode = "all" | "code" | "settings" | "none";
+/** Por plugin: sincronizar as configurações (data.json) ou nada. */
+export type PluginSyncMode = "settings" | "none";
 
 export interface ConfigSync {
 	/** appearance.json and themes/ */
@@ -14,17 +19,10 @@ export interface ConfigSync {
 	core: boolean;
 	/** community-plugins.json: which community plugins are turned on */
 	pluginList: boolean;
-	/** Plugin code: main.js, manifest.json, styles.css */
-	pluginCode: boolean;
-	/** Plugin settings: data.json */
+	/** Plugin settings: data.json (only with encryption, see config-guard.ts) */
 	pluginSettings: boolean;
 	/** Per-plugin overrides by plugin id (folder name). */
 	plugins: Record<string, PluginSyncMode>;
-	/**
-	 * Install plugin code from the official community releases instead of syncing it: main.js and
-	 * styles.css stay local, manifest.json (the version) syncs, and each device installs that version.
-	 */
-	installFromReleases: boolean;
 }
 
 export const DEFAULT_CONFIG_SYNC: ConfigSync = {
@@ -33,19 +31,26 @@ export const DEFAULT_CONFIG_SYNC: ConfigSync = {
 	hotkeys: true,
 	core: true,
 	pluginList: true,
-	pluginCode: true,
 	pluginSettings: true,
 	plugins: {},
-	installFromReleases: false,
 };
 
-const CODE = ["main.js", "manifest.json", "styles.css"];
+const BOOL_KEYS = ["appearance", "snippets", "hotkeys", "core", "pluginList", "pluginSettings"] as const;
 
-/** Fills in missing fields (older data.json, or a partial object from another version). */
-export function normalizeConfigSync(c: Partial<ConfigSync> | undefined): ConfigSync {
-	const out: ConfigSync = { ...DEFAULT_CONFIG_SYNC, ...(c ?? {}), plugins: {} };
-	for (const [id, mode] of Object.entries(c?.plugins ?? {})) {
-		if (/^[\w.-]+$/.test(id) && (mode === "all" || mode === "code" || mode === "settings" || mode === "none")) out.plugins[id] = mode;
+/**
+ * Fills in missing fields (older data.json, a setup link, another version) and keeps only known ones:
+ * valores antigos como pluginCode/installFromReleases somem. Modos antigos por plugin: "all" vira
+ * "settings" (o código não sincroniza mais) e "code" vira "none".
+ */
+export function normalizeConfigSync(input: object | undefined): ConfigSync {
+	const c = input as Partial<Record<string, unknown>> | undefined;
+	const out: ConfigSync = { ...DEFAULT_CONFIG_SYNC, plugins: {} };
+	for (const k of BOOL_KEYS) if (typeof c?.[k] === "boolean") out[k] = c[k];
+	const plugins = c?.plugins && typeof c.plugins === "object" ? (c.plugins as Record<string, unknown>) : {};
+	for (const [id, mode] of Object.entries(plugins)) {
+		if (!/^[\w.-]+$/.test(id)) continue;
+		if (mode === "settings" || mode === "all") out.plugins[id] = "settings";
+		else if (mode === "none" || mode === "code") out.plugins[id] = "none";
 	}
 	return out;
 }
@@ -66,19 +71,10 @@ export function configPatterns(input: Partial<ConfigSync> | undefined): string[]
 	if (!c.snippets) out.push(cfg("snippets/"));
 	if (!c.hotkeys) out.push(cfg("hotkeys.json"));
 	if (!c.pluginList) out.push(cfg("community-plugins.json"));
-	if (!c.pluginCode) out.push(...CODE.map((f) => cfg(`plugins/*/${f}`)));
-	else if (c.installFromReleases) out.push(cfg("plugins/*/main.js"), cfg("plugins/*/styles.css"));
 	if (!c.pluginSettings) out.push(cfg("plugins/*/data.json"));
 	// Per-plugin choices come last among these, so they override the switches above.
 	for (const [id, mode] of Object.entries(c.plugins).sort(([a], [b]) => a.localeCompare(b))) {
-		const p = (f: string) => cfg(`plugins/${id}/${f}`);
-		if (mode === "none") out.push(cfg(`plugins/${id}/`));
-		else {
-			const code = mode === "all" || mode === "code";
-			const settings = mode === "all" || mode === "settings";
-			out.push(...CODE.map((f) => (code ? "!" : "") + p(f)));
-			out.push((settings ? "!" : "") + p("data.json"));
-		}
+		out.push((mode === "settings" ? "!" : "") + cfg(`plugins/${id}/data.json`));
 	}
 	return out;
 }

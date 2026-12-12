@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { configPatterns, normalizeConfigSync } from "../src/scope-config.ts";
 import { compileGlobs } from "../src/glob.ts";
+import { configPathAllowed } from "../src/config-guard.ts";
 import { DEFAULT_CONFIG_SYNC } from "../src/scope-config.ts";
 import { FakeGitHub, device } from "./support/fakes.ts";
 
@@ -12,30 +13,31 @@ test("settings-folder categories become exclude patterns", () => {
 	const all = matcher(DEFAULT_CONFIG_SYNC);
 	assert.equal(all(".obsidian/app.json"), false, "everything syncs by default");
 
-	const m = matcher({ ...DEFAULT_CONFIG_SYNC, core: false, appearance: false, pluginCode: false });
+	const m = matcher({ ...DEFAULT_CONFIG_SYNC, core: false, appearance: false });
 	assert.equal(m(".obsidian/app.json"), true, "core settings stay local");
 	assert.equal(m(".obsidian/graph.json"), true);
 	assert.equal(m(".obsidian/hotkeys.json"), false, "hotkeys still sync (own switch)");
 	assert.equal(m(".obsidian/community-plugins.json"), false, "plugin list still syncs");
 	assert.equal(m(".obsidian/appearance.json"), true);
 	assert.equal(m(".obsidian/themes/Minimal/theme.css"), true);
-	assert.equal(m(".obsidian/plugins/dataview/main.js"), true, "plugin code stays local");
-	assert.equal(m(".obsidian/plugins/dataview/data.json"), false, "plugin settings sync");
-	assert.equal(m(".obsidian/plugins/dataview/sub/x.json"), false, "not top-level settings");
+	assert.equal(m(".obsidian/plugins/dataview/data.json"), false, "plugin settings follow their switch (the encryption rule is in config-guard)");
+	assert.equal(matcher({ ...DEFAULT_CONFIG_SYNC, pluginSettings: false })(".obsidian/plugins/dataview/data.json"), true, "switch off: stays local");
+	// Plugin code is not an option any more: config-guard refuses it whatever these patterns say.
+	for (const p of [".obsidian/plugins/dataview/main.js", ".obsidian/plugins/dataview/sub/x.json"]) {
+		assert.equal(configPathAllowed(p, ".obsidian", { pluginSettings: true }), false, p);
+	}
 });
 
 test("per-plugin choices override the plugin switches; the user's patterns still win", () => {
-	const c = { ...DEFAULT_CONFIG_SYNC, pluginCode: false, plugins: { calendar: "all" as const, dataview: "none" as const, templater: "settings" as const, excalidraw: "code" as const } };
+	const c = { ...DEFAULT_CONFIG_SYNC, pluginSettings: false, plugins: { calendar: "settings" as const, dataview: "none" as const, templater: "settings" as const } };
 	const m = matcher(c, ["/.obsidian/plugins/calendar/data.json"]);
-	assert.equal(m(".obsidian/plugins/calendar/main.js"), false, "'all' brings code back");
-	assert.equal(m(".obsidian/plugins/calendar/data.json"), true, "but the user's own exclude wins");
-	assert.equal(m(".obsidian/plugins/dataview/main.js"), true);
-	assert.equal(m(".obsidian/plugins/dataview/data.json"), true, "'none' keeps the whole plugin local");
-	assert.equal(m(".obsidian/plugins/templater/main.js"), true);
-	assert.equal(m(".obsidian/plugins/templater/data.json"), false, "'settings' syncs data.json only");
-	assert.equal(m(".obsidian/plugins/excalidraw/main.js"), false, "'code' syncs code");
-	assert.equal(m(".obsidian/plugins/excalidraw/data.json"), true, "but not settings");
+	assert.equal(m(".obsidian/plugins/calendar/data.json"), true, "the user's own exclude wins");
+	assert.equal(m(".obsidian/plugins/dataview/data.json"), true, "'none' keeps the plugin's settings local");
+	assert.equal(m(".obsidian/plugins/templater/data.json"), false, "'settings' brings data.json back over the switch");
+	assert.equal(m(".obsidian/plugins/other/data.json"), true, "others follow the switch");
 	assert.deepEqual(normalizeConfigSync({ plugins: { "bad id/..": "all", ok: "nope" } as never }).plugins, {}, "junk is dropped");
+	assert.deepEqual(normalizeConfigSync({ plugins: { a: "all", b: "code" } } as never).plugins, { a: "settings", b: "none" }, "old modes never keep code");
+	assert.equal("pluginCode" in normalizeConfigSync({ pluginCode: true } as never), false, "old switches are dropped");
 });
 
 test("sync: settings-folder categories, hidden files and .gitignore", async () => {
