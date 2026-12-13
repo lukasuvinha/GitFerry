@@ -15,7 +15,9 @@ Since May 2026, plugins are listed through the **Obsidian Community directory** 
 
    **Betas** carry a suffix in the version (`0.1.1-beta.1`, `1.0.0-rc.1`), the same in `manifest.json`, `versions.json` and the tag. The workflow publishes any version with a `-` as a **pre-release** from the start, so it is never shown as *Latest*. A version without a suffix (`0.1.1`) is published as a normal release, so a beta always needs the suffix.
 
-   **Small steps.** Versions go up by the last number: after `0.1.0` the next beta is `0.1.1-beta.1`, then `0.1.1-beta.2`, and so on; the minor number (`0.2.0`) is not used for the next beta. A beta must sort **after** the last release: `0.1.1-beta.1` comes after `0.1.0`, but `0.1.0-beta.1` comes before it (semantic versioning puts a suffixed version before the same version without one), so BRAT would not offer it.
+   **Beta numbering.** While a beta has not become a normal release and the work is still on the same changes, **only the beta number goes up**: `0.1.1-beta.1`, `0.1.1-beta.2`, `0.1.1-beta.3`... until the final `0.1.1`. The numbers before the suffix change only when a normal release ships (then the next betas are `0.1.2-beta.1`, `0.1.2-beta.2`...); the minor number (`0.2.0`) is not used for the next beta. **If it is not clear which number to use, ask the maintainer before publishing.** Published tags and releases are never renamed.
+
+   Why the betas are `0.1.1-beta.N` and not `0.1.0-beta.N`: `0.1.0` was published without a suffix, and semantic versioning puts a suffixed version *before* the same version without one (`0.1.0-beta.2` < `0.1.0`), so BRAT would see it as older and not offer it. A beta must always sort after the last release.
 
 4. The **Release** workflow checks the tag against the manifest, then builds, lints and tests. On a public repository it also attests build provenance. It then publishes a GitHub release with `main.js`, `manifest.json`, `styles.css` and `SHA256SUMS`, using the changelog section as notes.
 

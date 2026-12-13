@@ -19,7 +19,7 @@ Your vault lives in a GitHub repository you own. Every device syncs through that
 
 ## Install
 
-> **Beta.** Every GitFerry release so far is a **pre-release** for testing, marked *Pre-release* on GitHub. Keep a backup of your vault, try it on a test vault first, and expect changes before 1.0. Windows is not tested yet. Versions go up in small steps: `0.1.0`, then `0.1.1-beta.1`, `0.1.1-beta.2`...
+> **Beta.** Every GitFerry release so far is a **pre-release** for testing, marked *Pre-release* on GitHub. Keep a backup of your vault, try it on a test vault first, and expect changes before 1.0. Windows is not tested yet. Until `0.1.1` ships, updates only raise the beta number: `0.1.1-beta.1`, `0.1.1-beta.2`, `0.1.1-beta.3`...
 
 GitFerry is not in the community plugin list yet. The current version is the **0.1.1-beta.1 pre-release**: [all releases](https://github.com/lukasuvinha/GitFerry/releases) · [0.1.1-beta.1](https://github.com/lukasuvinha/GitFerry/releases/tag/0.1.1-beta.1). Each release has `main.js`, `manifest.json`, `styles.css` and `SHA256SUMS`, built and tested by the release workflow with a build provenance attestation. The plugin id is `gitferry`, so it installs next to Vault Sync for Git (`vault-sync-git`) without replacing it.
 
