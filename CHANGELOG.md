@@ -1,6 +1,10 @@
 # Changelog
 
-## 0.1.1-beta.1 (unreleased)
+## 0.1.1-beta.1 (2026-12-13)
+
+> **Beta (pre-release).** Keep a backup of your vault and try it on a test vault first.
+
+> **Token.** In our Android tests a **fine-grained** token did not sync, and a **classic** token worked well. With a fine-grained token, check **Repository access** (your vault repository selected) and **Contents: Read and write**. With a classic token, use only the `repo` scope and a short expiration, and revoke it when you stop testing.
 
 **Fixed**
 - A token that can read the repository but not write to it (a fine-grained token without *Contents: Read and write*, or a public repository not selected in the token) now fails with its own message, which names the missing permission: in the notice, the status panel and the log. Before, it showed a generic "access refused".
