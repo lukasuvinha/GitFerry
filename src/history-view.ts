@@ -10,7 +10,7 @@ import { clickable } from "./diffview.ts";
 import { t } from "./i18n.ts";
 import type { Key } from "./i18n.ts";
 
-export const HISTORY_VIEW = "vault-sync-history";
+export const HISTORY_VIEW = "gitferry-history";
 
 export interface CommitFiles {
 	parent: string | null;

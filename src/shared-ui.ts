@@ -1,8 +1,7 @@
 // Add a shared folder (a folder synced to its own repository).
 
 import { AbstractInputSuggest, App, Modal, Notice, Setting, TFolder } from "obsidian";
-import { HOSTS, makeRemote } from "./hosts.ts";
-import type { HostKind } from "./hosts.ts";
+import { makeRemote } from "./hosts.ts";
 import type VaultSyncPlugin from "./main.ts";
 import type { SharedFolder } from "./types.ts";
 import { localizeError } from "./errors.ts";
@@ -33,7 +32,7 @@ export class SharedFolderModal extends Modal {
 	private token = "";
 	constructor(app: App, private plugin: VaultSyncPlugin, private done: () => void, folder = "") {
 		super(app);
-		this.def = { id: Math.random().toString(36).slice(2, 10), folder, provider: plugin.settings.provider, owner: "", repo: "", branch: "main", enabled: true };
+		this.def = { id: Math.random().toString(36).slice(2, 10), folder, provider: "github", owner: "", repo: "", branch: "main", enabled: true };
 	}
 	onOpen() {
 		const { contentEl } = this;
@@ -48,10 +47,6 @@ export class SharedFolderModal extends Modal {
 				.onChange((v) => (this.def.folder = v.trim().replace(/^\/+|\/+$/g, "")));
 			new FolderInputSuggest(this.app, t.inputEl, (f) => (this.def.folder = f));
 		});
-		new Setting(contentEl).setName(tr("s.host")).addDropdown((d) => {
-			for (const [k, h] of Object.entries(HOSTS)) d.addOption(k, h.label);
-			d.setValue(this.def.provider).onChange((v) => (this.def.provider = v as HostKind));
-		});
 		new Setting(contentEl).setName(tr("s.owner")).setDesc(tr("sh.ownerDesc")).addText((t) => t.onChange((v) => (this.def.owner = v.trim())));
 		new Setting(contentEl).setName(tr("s.repo")).addText((t) => t.onChange((v) => (this.def.repo = v.trim())));
 		new Setting(contentEl).setName(tr("s.branch")).addText((t) => t.setValue("main").onChange((v) => (this.def.branch = v.trim() || "main")));
@@ -59,15 +54,6 @@ export class SharedFolderModal extends Modal {
 			.setName(tr("sh.subdir"))
 			.setDesc(tr("sh.subdirDesc"))
 			.addText((t) => t.onChange((v) => (this.def.subdir = v.trim().replace(/^\/+|\/+$/g, "") || undefined)));
-		new Setting(contentEl)
-			.setName(tr("sh.conflicts"))
-			.setDesc(tr("sh.conflictsDesc"))
-			.addDropdown((d) =>
-				d
-					.addOptions({ copy: tr("sh.conflictsCopy"), pr: tr("sh.conflictsPr") })
-					.setValue(this.def.conflicts ?? "copy")
-					.onChange((v) => (this.def.conflicts = v === "pr" ? "pr" : undefined)),
-			);
 		new Setting(contentEl)
 			.setName(tr("sh.ghFormat"))
 			.setDesc(tr("sh.ghFormatDesc"))

@@ -21,6 +21,8 @@ test("a device that turned the plugin off can't turn it off on the others; the l
 	const b = device("B", gh, opts);
 	a.fs.put(".obsidian/community-plugins.json", JSON.stringify(["dataview", SELF_PLUGIN_ID]));
 	await a.sync();
+	// Fase 2 (P4): um plugin que chega ligado do repositório fica retido até confirmação; aqui B já o usa.
+	b.fs.put(".obsidian/community-plugins.json", JSON.stringify(["dataview", SELF_PLUGIN_ID]));
 	await b.sync();
 	// Device A uploads a list without this plugin (it was turned off there, or the file was stale).
 	a.fs.put(".obsidian/community-plugins.json", JSON.stringify(["dataview"]));

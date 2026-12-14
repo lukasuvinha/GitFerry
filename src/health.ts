@@ -6,7 +6,7 @@ import type VaultSyncPlugin from "./main.ts";
 import { t } from "./i18n.ts";
 import { friendlyError, localizeError, skippedLines } from "./errors.ts";
 
-export const HEALTH_VIEW = "vault-sync-health";
+export const HEALTH_VIEW = "gitferry-health";
 
 export { friendlyError } from "./errors.ts";
 export type { FriendlyError } from "./errors.ts";
@@ -273,7 +273,7 @@ export class HealthView extends ItemView {
 			for (const h of shared) {
 				const row = s.createDiv({ cls: "vsg-h-row" });
 				row.createDiv({ text: `${h.def.folder} → ${h.def.owner}/${h.def.repo}`, cls: "vsg-h-path" });
-				const status = !h.activeOnThisDevice() ? t("h.notOnDevice") : h.lastError ? `⚠ ${h.lastError}` : t("health.lastSynced", { ago: ago(h.lastSync || h.state.lastSync) });
+				const status = !h.activeOnThisDevice() ? t("h.notOnDevice") : !p.dest.sharingEnabled() ? t("h.sharingOff") : !p.dest.sharedConfirmed(h.def) ? `⚠ ${t("h.sharedUnconfirmed")}` : h.lastError ? `⚠ ${h.lastError}` : t("health.lastSynced", { ago: ago(h.lastSync || h.state.lastSync) });
 				row.createDiv({ cls: h.lastError ? "vsg-h-accent" : "vsg-muted", text: status });
 			}
 		}
@@ -323,20 +323,13 @@ export class HealthView extends ItemView {
 
 		// ---- GitHub ----
 		const gh = this.section(p.hostLabel(), "server");
-		if (p.settings.provider === "github") gh.createDiv({ cls: "vsg-muted", text: t("h.budget", { budget: this.remoteInfo?.budget ?? "…" }) });
+		gh.createDiv({ cls: "vsg-muted", text: t("h.budget", { budget: this.remoteInfo?.budget ?? "…" }) });
 		const expires = p.tokenExpiryDays();
 		if (expires !== null && expires <= 14) {
 			gh.createDiv({ cls: "vsg-h-accent", text: expires <= 0 ? t("h.tokenExpiresToday") : t("h.tokenExpires", { days: expires }) });
 			this.button(gh, t("h.newToken"), () => p.openTokenPage(), true);
 		}
 		if (this.remoteInfo?.error) gh.createDiv({ cls: "vsg-muted", text: t("h.checkFailed", { host: p.hostLabel(), error: this.remoteInfo.error }) });
-		const mirror = p.mirrorStatus();
-		if (mirror) {
-			gh.createDiv({
-				cls: mirror.lastError ? "vsg-h-accent" : "vsg-muted",
-				text: mirror.lastError ? t("h.mirrorFailed", { target: mirror.label, error: mirror.lastError }) : t("h.mirror", { target: mirror.label, ago: ago(mirror.lastSync) }),
-			});
-		}
 
 		// ---- tools ----
 		const tools = this.section(t("health.tools"), "wrench");

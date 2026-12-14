@@ -4,7 +4,7 @@ import { arrayBufferToBase64 } from "obsidian";
 import type { App } from "obsidian";
 import { Codec, PLAIN, RepoSubdirLayer } from "./codec.ts";
 import { renderCommitTemplate, templateFor } from "./commit-template.ts";
-import { MARKER_PATH, markerPathFor, pickMarker } from "./crypto.ts";
+import { EncryptionLayer, MARKER_PATH, markerPathFor, pickMarker } from "./crypto.ts";
 
 /** Repository file listing the vault's empty folders (git can't store empty folders). */
 export const FOLDERS_PATH = ".vault-sync/folders.json";
@@ -12,6 +12,7 @@ import { NotFastForward } from "./remote.ts";
 import type { BlobHint, Remote, TreeEntry, Upsert } from "./remote.ts";
 import { compileGlobs } from "./glob.ts";
 import { VaultIO } from "./io.ts";
+import { heldStoreIn } from "./plugin-list.ts";
 import { merge3 } from "./merge.ts";
 import { decide, detectRenames, detectSimilarRenames } from "./plan.ts";
 import { smartMerge } from "./smartmerge.ts";
@@ -27,8 +28,9 @@ import type {
 	VaultSyncSettings,
 } from "./types.ts";
 import { asText, conflictCopyPath, encodeText, errMsg, gitBlobSha, isHiddenPath, pool, portableNameProblem, sleep } from "./util.ts";
-import { parsePointer } from "./lfs.ts";
+import { parsePointer } from "./lfs-guard.ts";
 import { configPatterns } from "./scope-config.ts";
+import { configPathAllowed } from "./config-guard.ts";
 import { t } from "./i18n.ts";
 import { addSkip, localizeError, SyncError } from "./errors.ts";
 import type { ErrCode, ErrParams, SkipCode, SkipNote, SkipSink } from "./errors.ts";
@@ -58,15 +60,8 @@ export interface SyncHost {
 	isUnloaded?(): boolean;
 	/** True on Windows: remote names Windows can't store are skipped instead of failing. */
 	windows?: boolean;
-	/** On a conflict, push this device's version to a branch and open a pull request (instead of a copy). */
-	conflictsAsPullRequest?(): boolean;
 	/** This plugin's version, written into commit trailers. */
 	pluginVersion?: string;
-	/**
-	 * True for a backup mirror: in push mode its copy simply follows this device, and edits made in the
-	 * mirror repository are never brought into the vault as conflict copies.
-	 */
-	backupMirror?: boolean;
 	/** Lines of the vault's .gitignore (read by the host before each sync). */
 	gitignorePatterns?(): string[];
 	/** Path/content transforms (encryption, folder mapping, LFS). Defaults to none. */
@@ -136,9 +131,7 @@ export interface SyncReport {
 	skipNotes?: SkipNote[];
 	errors: string[];
 	commit: string | null;
-	/** Pull/merge requests opened for conflicts (shared folders set to "pull request"). */
-	pullRequests?: string[];
-	/** Deletions the user chose to skip at the delete guard (the mirror must not apply them either). */
+	/** Deletions the user chose to skip at the delete guard. */
 	guardKept?: string[];
 }
 
@@ -216,12 +209,11 @@ export class SyncEngine {
 	private acceptRewind = false;
 	private pinnedRemote: Remote | null = null;
 	/** Conflicts waiting to be sent as a pull request at the end of this run. */
-	private prConflicts: { path: string; local: ArrayBuffer; remote: ArrayBuffer; remoteSha: string }[] = [];
 	/** Repository metadata files (not vault files) and their blob shas at the head last listed. */
 	private metaShas = new Map<string, string>();
 	/**
 	 * Every file entry of the listed repository tree, including ones this vault leaves out (symlinks,
-	 * other folders): hosts that create-or-update per file (GitLab, Gitea) must update, not create, them.
+	 * other folders): hosts that create-or-update per file must update, not create, them (kept from the multi-host engine; harmless on GitHub).
 	 */
 	private treePaths = new Map<string, string>();
 	/** The codec a running sync uses: toggling encryption mid-sync must not switch it under that sync. */
@@ -229,7 +221,8 @@ export class SyncEngine {
 
 	constructor(host: SyncHost) {
 		this.host = host;
-		this.io = new VaultIO(host.app);
+		// Retidos (P4) dentro do estado do sync: host.state é lido a cada vez porque o host pode trocá-lo.
+		this.io = new VaultIO(host.app, heldStoreIn(() => host.state));
 	}
 
 	// Settings are snapshotted for the duration of a sync, so edits in the settings tab can't switch
@@ -298,7 +291,7 @@ export class SyncEngine {
 
 	/**
 	 * Downloads a stored blob and checks it against its git object id, so a truncated or empty
-	 * response (e.g. Gitea's blob size limit, a proxy cutting the body) is never written to the vault.
+	 * response (e.g. a proxy cutting the body) is never written to the vault.
 	 */
 	/**
 	 * Applies folder renames by letter case (see the caller). Returns the file renames still to do:
@@ -416,7 +409,10 @@ export class SyncEngine {
 		const included = includes.length ? compileGlobs(includes.map(sub)) : null;
 		// Notes marked `sync: false` stay on this device: never uploaded, and their repository copy is left alone.
 		const fmOut = device ? this.host.frontmatterScope?.()?.out : undefined;
+		// Regra fixa (A1/P6): vale antes de tudo e nenhum padrão do usuário a desfaz.
+		const guard = { pluginSettings: this.codec.layers.some((l) => l instanceof EncryptionLayer) };
 		return (p: string) => {
+			if (!configPathAllowed(p, cfg, guard)) return false;
 			if (excluded(p)) return false;
 			if (fmOut?.has(p)) return false;
 			if (prefix && !p.startsWith(prefix)) return false;
@@ -434,7 +430,7 @@ export class SyncEngine {
 		this.loadCodec();
 		const ctx = await this.gather(false, {}, true, { mode });
 		for (const [from, to] of ctx.caseRenames) this.rekey(ctx, from, to);
-		const plan = decide(ctx.base, ctx.localShas, ctx.remoteShas, mode, ctx.scope, { pushKeepsRemote: !this.host.backupMirror });
+		const plan = decide(ctx.base, ctx.localShas, ctx.remoteShas, mode, ctx.scope, { pushKeepsRemote: true });
 		let decisions = await this.similarRenames(detectRenames(plan.decisions, ctx.base, ctx.localShas, ctx.remoteShas), ctx.base, ctx.localShas, ctx.remoteShas, { cache: ctx.cacheNext, remote: ctx.remote });
 		decisions = await this.keepMovedOutOfScope(decisions, ctx.base, ctx, () => {});
 		return { decisions, skipped: ctx.skipped, skipNotes: ctx.skipNotes, localShas: ctx.localShas, remoteShas: ctx.remoteShas, base: ctx.base };
@@ -709,63 +705,6 @@ export class SyncEngine {
 		// Names this device skips (Windows) never exist here, so they stay out of its baseline too.
 		const here = (f: string) => scope(f) && !(this.host.windows && portableNameProblem(f));
 		return { upload: mode !== "pull" && changed ? JSON.stringify(nextList, null, 1) + "\n" : null, base: newBase.filter(here) };
-	}
-
-	/**
-	 * Pushes this device's side of each conflict to a new branch and opens a pull request; only then is
-	 * the note replaced by the repository's version (the edits live on the branch). If anything fails,
-	 * falls back to a conflict copy, so nothing is ever lost.
-	 */
-	private async sendConflictsAsPullRequest(
-		head: string,
-		remote: Map<string, RemoteEntry>,
-		device: string,
-		next: Record<string, string>,
-		report: SyncReport,
-		recordWrite: (path: string, sha: string, data?: ArrayBuffer) => Promise<void>,
-	): Promise<void> {
-		const items = this.prConflicts;
-		this.prConflicts = [];
-		const gh = this.gh;
-		const d = new Date();
-		const p2 = (n: number) => String(n).padStart(2, "0");
-		const slug = device.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "device";
-		const branch = `vault-sync/conflict-${slug}-${d.getFullYear()}${p2(d.getMonth() + 1)}${p2(d.getDate())}-${p2(d.getHours())}${p2(d.getMinutes())}${p2(d.getSeconds())}`;
-		let prUrl: string | null = null;
-		try {
-			await gh.createRef(`refs/heads/${branch}`, head);
-			const tree = await gh.getCommitTree(head);
-			const upserts: Upsert[] = [];
-			for (const c of items) {
-				const raw = remote.get(c.path)?.raw ?? (await this.codec.encodePath(c.path));
-				upserts.push({ path: raw, mode: remote.get(c.path)?.mode ?? "100644", load: () => this.codec.encode(c.path, c.local) });
-			}
-			const list = this.hidesNames ? `${items.length} encrypted file(s)` : items.map((c) => `- ${c.path}`).join("\n");
-			await gh.commit({ author: this.author(), branch, parent: head, parentTree: tree, message: `${device}: conflicting edits (${items.length})\n\n${list}\n\n${this.trailer(device)}`, upserts, deletes: [] });
-			prUrl = (await gh.createPullRequest!(branch, this.s.branch, `Conflicting edits from ${device}`, `${device} and another device changed the same lines. This branch holds ${device}'s version; review and merge what you need.\n\n${list}`)).url;
-		} catch (e) {
-			this.host.log(`Pull request for conflicts failed (${errMsg(e)}); keeping both versions as copies instead.`);
-		}
-		for (const c of items) {
-			try {
-				await this.assertUnchanged(c.path);
-				if (!prUrl) {
-					// Fallback: the classic conflict copy (uploaded on the next sync).
-					const copy = await this.freeCopyPath(c.path, device);
-					await this.io.write(copy, c.local);
-					report.conflictCopies.push(copy);
-				}
-				await this.io.write(c.path, c.remote);
-				await recordWrite(c.path, c.remoteSha, c.remote);
-				next[c.path] = c.remoteSha;
-			} catch (e) {
-				addSkip(report, c.path, "conflictKept", { error: localizeError(e, this.gh.label) }, { error: errMsg(e) });
-			}
-		}
-		if (prUrl) {
-			(report.pullRequests ??= []).push(prUrl);
-			this.host.log(`Conflicts sent as a pull request: ${prUrl}`);
-		}
 	}
 
 	/** Commit trailer: the device, and this plugin's version (the status panel warns about mixed versions). */
@@ -1085,7 +1024,7 @@ export class SyncEngine {
 				}
 				seenLower.set(lower, e.path);
 				remote.set(e.path, { sha: e.sha, mode: e.mode, raw: raw.path, size: e.size });
-				// Where the blob lives, for hosts that can't send big files through their blob API (Gitea).
+				// Where the blob lives, for hosts that can't send big files through their blob API.
 				if (head) this.blobHints.set(e.sha, { path: raw.path, ref: head });
 				remoteShas.set(e.path, e.sha);
 			}
@@ -1136,7 +1075,7 @@ export class SyncEngine {
 			await this.gh.createRef(`refs/heads/${this.s.branch}`, otherHead);
 			this.host.log(`Created branch ${this.s.branch} from ${repo.default_branch}.`);
 		} else {
-			const content = "# Managed by Vault Sync for Git. Keeps git clients from rewriting line endings.\n* -text\n";
+			const content = "# Managed by GitFerry. Keeps git clients from rewriting line endings.\n* -text\n";
 			await this.gh.putFile(".gitattributes", "Initialise vault repository", arrayBufferToBase64(encodeText(content)), this.s.branch);
 			this.host.log("Initialised empty repository.");
 		}
@@ -1148,7 +1087,6 @@ export class SyncEngine {
 	private async runOnce(mode: SyncMode, opts: SyncOptions): Promise<SyncReport> {
 		const host = this.host;
 		const state = host.state;
-		this.prConflicts = [];
 		this.opts = opts;
 		this.loadCodec();
 		this.markerToAdd = null;
@@ -1222,7 +1160,7 @@ export class SyncEngine {
 			}
 		}
 
-		const plan = decide(ctx.base, ctx.localShas, ctx.remoteShas, mode, ctx.scope, { pushKeepsRemote: !this.host.backupMirror });
+		const plan = decide(ctx.base, ctx.localShas, ctx.remoteShas, mode, ctx.scope, { pushKeepsRemote: true });
 		let decisions = await this.similarRenames(detectRenames(plan.decisions, ctx.base, ctx.localShas, ctx.remoteShas), ctx.base, ctx.localShas, ctx.remoteShas, { cache: cacheNext, remote });
 
 		// Paths skipped for size/case keep their old base so they are not seen as deleted later. The base
@@ -1461,7 +1399,6 @@ export class SyncEngine {
 		}
 
 		// ---- conflicts sent as a pull request (team shared folders) ----
-		if (this.prConflicts.length && newHead) await this.sendConflictsAsPullRequest(newHead, remote, device, next, report, recordWrite);
 
 		// Anything whose new baseline isn't what the repository holds (e.g. remote edits kept out in push
 		// mode) still has to be synced: never let the "nothing changed" fast path hide it.
@@ -1626,14 +1563,6 @@ export class SyncEngine {
 		};
 		const keepBoth = async (uploadCopy: boolean) => {
 			await this.assertUnchanged(d.path);
-			// Team flow: this device's version goes to a branch with a pull request after the main push;
-			// the note is only replaced once that branch holds it (see sendConflictsAsPullRequest).
-			if (uploadCopy && this.gh.createPullRequest && this.host.conflictsAsPullRequest?.()) {
-				this.prConflicts.push({ path: d.path, local: localData, remote: remoteData, remoteSha: d.remote });
-				// The base of this comparison (empty after a rewritten history: then no baseline is kept).
-				if (d.base) next[d.path] = d.base;
-				return;
-			}
 			const copy = await this.freeCopyPath(d.path, device);
 			await this.io.write(copy, localData);
 			// Recorded like any scanned file (see renameMerge), so the copy never reads as deleted later.
@@ -1790,7 +1719,7 @@ export class SyncEngine {
 			message: this.commitMessage(uploads, deletes, device, renames),
 			upserts,
 			deletes: rawDeletes,
-			// Metadata files too: hosts that create-or-update per file (GitLab, Gitea) must update them.
+			// Metadata files too: hosts that create-or-update per file must update them (multi-host legacy; harmless on GitHub).
 			existing: new Map([...this.treePaths, ...[...remote.values()].map((e): [string, string] => [e.raw, e.sha]), ...this.metaShas]),
 			progress: (done, total) => this.host.progress?.(t("p.uploading", { done, total })),
 		});

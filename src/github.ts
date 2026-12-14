@@ -258,6 +258,13 @@ export class GitHub implements Remote {
 				}
 				throw codedRemoteError((m, st, i) => new GitHubError(m, st, i), "badToken", 401, "GitHub");
 			}
+			// Uma gravação no repositório recusada com 403 (o limite de requisições já foi tratado acima) ou
+			// 404 quer dizer token que lê mas não grava: fine-grained sem "Contents: Read and write", ou
+			// repositório público que não foi marcado no token. O genérico "acesso recusado" não dizia isso.
+			// A mensagem é nossa: o texto da resposta não entra, então nada que o servidor ecoe vai para o log.
+			if ((res.status === 403 || res.status === 404) && !/^(GET|HEAD)$/i.test(method) && path.startsWith(`${this.repoPath}/`)) {
+				throw codedRemoteError((m, st, i) => new GitHubError(m, st, i), "noWriteAccess", res.status, "GitHub", { repo: `${c.owner}/${c.repo}`, status: res.status });
+			}
 			throw new GitHubError(`${msg} (${method} ${path.split("?")[0]})`, res.status, { host: "GitHub" });
 		}
 		if (lastErr instanceof RemoteError) throw lastErr;
@@ -318,7 +325,7 @@ export class GitHub implements Remote {
 			name,
 			private: true,
 			auto_init: false,
-			description: "Obsidian vault (synced by Vault Sync for Git)",
+			description: "Obsidian vault (synced by GitFerry)",
 		});
 	}
 
@@ -452,11 +459,6 @@ export class GitHub implements Remote {
 		if (kind === "repo") return repo;
 		const tail = path ? `/${encPath(path)}` : "";
 		return `${repo}/${kind === "file" ? "blob" : "commits"}/${encPath(ref)}${tail}`;
-	}
-
-	async createPullRequest(head: string, base: string, title: string, body: string): Promise<{ url: string }> {
-		const pr = await this.json<{ html_url: string }>("POST", `${this.repoPath}/pulls`, { title, head, base, body });
-		return { url: pr.html_url };
 	}
 
 	// ---- history ----

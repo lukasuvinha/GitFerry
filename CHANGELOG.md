@@ -1,5 +1,37 @@
 # Changelog
 
+## 0.1.1-beta.1 (2026-12-13)
+
+> **Beta (pre-release).** Keep a backup of your vault and try it on a test vault first.
+
+> **Token.** In our Android tests a **fine-grained** token did not sync, and a **classic** token worked well. With a fine-grained token, check **Repository access** (your vault repository selected) and **Contents: Read and write**. With a classic token, use only the `repo` scope and a short expiration, and revoke it when you stop testing.
+
+**Fixed**
+- A token that can read the repository but not write to it (a fine-grained token without *Contents: Read and write*, or a public repository not selected in the token) now fails with its own message, which names the missing permission: in the notice, the status panel and the log. Before, it showed a generic "access refused".
+- A manual sync always shows its result. On phones, a manual sync with nothing to send used to end without any notice.
+
+## 0.1.0 (unreleased)
+
+First GitFerry version: a continuation of Vault Sync for Git 1.8.0 (MIT), reduced to GitHub only.
+
+**Changed**
+- New identity: plugin id `gitferry`, name GitFerry. Settings, tokens and encryption keys saved by Vault Sync for Git are not carried over; the repository format is unchanged, so an existing repository (encrypted or not) keeps working with the same passphrase.
+- GitHub only. The API address is fixed to `api.github.com`: settings, setup links or old values can't send the token to another server. Settings that name another host pause sync with a notice.
+- While Vault Sync for Git is turned on in the same vault, GitFerry doesn't sync (two plugins would push to the same branch).
+- Sign in with GitHub is hidden until GitFerry's own GitHub App is registered; the original plugin's app is no longer used. Paste a fine-grained token meanwhile.
+- **Plugin code never syncs** (fixed rule): in a plugin's folder only `data.json` can sync, and only with end-to-end encryption; GitFerry's own folder never syncs. The old exclusion missed other spellings (`MAIN.JS`), helper files and could be undone by an exclude pattern.
+- **The sync destination is confirmed on each device;** a destination or shared folder changed through the settings file pauses until confirmed.
+- **Plugins turned on through the repository wait for confirmation** on each device; turning one off elsewhere still applies. The waiting list is kept with the sync state.
+- **Names shaped like Windows 8.3 short names** (`PLUGIN~1`, `Plan~1.md`) don't sync: on Windows they can lead into `.obsidian` or `.git` under another name.
+- **Shared folders are off by default,** turned on per device.
+
+**Removed**
+- GitLab (and Sign in with GitLab), Gitea / Forgejo / Codeberg, Bitbucket, GitHub Enterprise and custom API addresses.
+- *Install plugin code from official releases* and the *plugin code* switches.
+- Backup mirror, conflicts as pull requests, and Git LFS. A repository with LFS pointer files now stops the sync with a message instead of writing pointer text into the vault.
+
+The entries below are the history of Vault Sync for Git, kept for reference.
+
 ## 1.8.0 (2026-10-15)
 
 **New**

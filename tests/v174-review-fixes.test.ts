@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { FakeGitHub, device } from "./support/fakes.ts";
 import { nestedHiddenIndex } from "../src/io.ts";
 import { mergeJson } from "../src/smartmerge.ts";
-import { parsePointer } from "../src/lfs.ts";
+import { parsePointer } from "../src/lfs-guard.ts";
 
 // Bugs found in the 1.7.4 review, each reproduced first (these failed before the fixes).
 

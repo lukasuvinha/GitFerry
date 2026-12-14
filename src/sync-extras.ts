@@ -15,8 +15,8 @@ import { closeVerdict } from "./errors.ts";
 
 // ---------------- events for other plugins ----------------
 
-export const SYNC_START_EVENT = "vault-sync-git:sync-start";
-export const SYNC_DONE_EVENT = "vault-sync-git:sync-done";
+import { SYNC_DONE_EVENT, SYNC_START_EVENT } from "./events.ts";
+export { SYNC_DONE_EVENT, SYNC_START_EVENT };
 
 /** Tells other plugins about a sync. A listener that throws never breaks the sync. */
 export function emitSyncEvent(app: App, name: typeof SYNC_START_EVENT, data: { trigger: string; mode: string }): void;
@@ -25,7 +25,7 @@ export function emitSyncEvent(app: App, name: string, data: unknown): void {
 	try {
 		app.workspace.trigger(name, data);
 	} catch (e) {
-		console.error(`Vault Sync for Git: a ${name} listener failed`, e);
+		console.error(`GitFerry: a ${name} listener failed`, e);
 	}
 }
 
@@ -254,7 +254,7 @@ export async function syncAndClose(plugin: VaultSyncPlugin) {
 		const before = plugin.syncOutcome?.seq ?? 0;
 		await plugin.sync("close");
 		await waitIdle(plugin, 5 * 60_000);
-		// Only a fully successful sync closes Obsidian: a failed shared folder, backup mirror or file keeps it open.
+		// Only a fully successful sync closes Obsidian: a failed shared folder or file keeps it open.
 		const verdict = closeVerdict(before, plugin.syncOutcome, plugin.lastError);
 		if (!verdict.quit) return void new Notice(verdict.message, 15000);
 	} catch (e) {
