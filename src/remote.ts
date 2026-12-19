@@ -81,7 +81,9 @@ export interface Remote {
 	readonly label: string;
 
 	getUser(): Promise<{ login: string }>;
-	getRepo(): Promise<{ private: boolean; default_branch: string; html_url: string; size: number } | null>;
+	getRepo(): Promise<{ private: boolean; archived?: boolean; default_branch: string; html_url: string; size: number } | null>;
+	/** Grava um blob vazio para provar que o token tem escrita (não muda nenhum branch). */
+	checkWrite(): Promise<void>;
 	createRepo(name: string, org?: string): Promise<{ html_url: string }>;
 	listRepos(maxPages?: number): Promise<{ owner: string; name: string; private: boolean; updated: string; defaultBranch: string }[]>;
 

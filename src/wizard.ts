@@ -1,6 +1,7 @@
 // First-run setup: connect to a Git host, pick or create a repo, decide how this vault relates to it,
 // then run the first sync with live progress.
 
+import { checkAccess } from "./access-check.ts";
 import { App, Modal, Notice, Platform, Setting } from "obsidian";
 import { HOSTS } from "./hosts.ts";
 import { confirmPlan } from "./ui.ts";
@@ -331,6 +332,24 @@ export class SetupWizard extends Modal {
 			return;
 		}
 		if (gen !== this.generation) return;
+		// 018, proposta 3: ler deu certo; confere se o token também grava, antes do primeiro sync. O teste
+		// cria só um blob vazio (sem commit nem branch). Arquivado ou sem escrita: para aqui, com a causa.
+		try {
+			const r = await checkAccess(p.gh, true);
+			if (gen !== this.generation) return;
+			const name = `${p.settings.owner}/${p.settings.repo}`;
+			const problem = r.write === "archived" ? tr("s.testArchived", { repo: name }) : r.write === "denied" ? localizeError(r.error) : r.write === "error" ? tr("s.testWriteFailed", { repo: name, error: localizeError(r.error) }) : null;
+			if (problem) {
+				info.setText(problem);
+				new Setting(this.contentEl).addButton((b) => b.setButtonText(tr("w.back")).onClick(() => this.go("repo")));
+				return;
+			}
+		} catch (e) {
+			if (gen !== this.generation) return;
+			info.setText(tr("w.readFailed", { error: localizeError(e) }));
+			new Setting(this.contentEl).addButton((b) => b.setButtonText(tr("w.back")).onClick(() => this.go("repo")));
+			return;
+		}
 		const localCount = this.app.vault.getFiles().length;
 		info.setText(tr("w.counts", { local: localCount, remote: remoteCount }));
 

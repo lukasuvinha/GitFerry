@@ -55,7 +55,7 @@ function header(res: RequestUrlResponse, name: string): string | undefined {
 }
 
 // Shapes of the GitHub REST responses this client reads (only the fields used).
-interface GhRepo { private: boolean; default_branch: string; html_url: string; size: number }
+interface GhRepo { private: boolean; archived?: boolean; default_branch: string; html_url: string; size: number }
 interface GhRepoListItem { owner: { login: string }; name: string; private: boolean; updated_at: string; default_branch: string }
 interface GhRef { object: { sha: string } }
 interface GhSha { sha: string }
@@ -282,7 +282,7 @@ export class GitHub implements Remote {
 		return this.json<{ login: string }>("GET", "/user");
 	}
 
-	async getRepo(): Promise<{ private: boolean; default_branch: string; html_url: string; size: number } | null> {
+	async getRepo(): Promise<{ private: boolean; archived?: boolean; default_branch: string; html_url: string; size: number } | null> {
 		const res = await this.request("GET", this.repoPath, undefined, { okStatuses: [404] });
 		return res.status === 404 ? null : (res.json as GhRepo);
 	}
@@ -404,6 +404,14 @@ export class GitHub implements Remote {
 			accept: "application/vnd.github.raw+json",
 		});
 		return res.arrayBuffer;
+	}
+
+	/**
+	 * Teste de gravação (018, proposta 3): cria o blob vazio, que só existe solto (sem commit nem branch).
+	 * 403/404 aqui vira "noWriteAccess" pela regra de request().
+	 */
+	async checkWrite(): Promise<void> {
+		await this.createBlob("");
 	}
 
 	async createBlob(base64: string): Promise<string> {

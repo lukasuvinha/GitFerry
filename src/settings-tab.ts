@@ -1,3 +1,4 @@
+import { checkAccess } from "./access-check.ts";
 import { App, Modal, Notice, Platform, PluginSettingTab, requireApiVersion, Setting, TextComponent } from "obsidian";
 import type { SettingDefinitionItem } from "obsidian";
 import type VaultSyncPlugin from "./main.ts";
@@ -332,10 +333,19 @@ export class VaultSyncSettingTab extends PluginSettingTab {
 												await save();
 												this.refresh();
 											}
-											const repo = s.repo ? await p.gh.getRepo() : null;
-											if (!s.repo) new Notice(t("s.testNoRepo", { user: user.login }));
-											else if (!repo) new Notice(t("s.testNotFound", { user: user.login, repo: `${s.owner}/${s.repo}` }));
-											else new Notice(t(repo.private ? "s.testOkPrivate" : "s.testOkPublic", { repo: `${s.owner}/${s.repo}` }));
+											// 018, proposta 3: além de ler, grava um blob vazio (não muda branch nem histórico).
+											const r = await checkAccess(p.gh, !!s.repo);
+											const name = `${s.owner}/${s.repo}`;
+											if (r.repo === "none") new Notice(t("s.testNoRepo", { user: user.login }));
+											else if (r.repo === "missing") new Notice(t("s.testNotFound", { user: user.login, repo: name }));
+											else {
+												const lines = [t(r.repo === "private" ? "s.testOkPrivate" : "s.testOkPublic", { repo: name })];
+												if (r.write === "ok") lines.push(t("s.testWriteOk", { repo: name }));
+												else if (r.write === "archived") lines.push(t("s.testArchived", { repo: name }));
+												else if (r.write === "denied") lines.push(localizeError(r.error));
+												else lines.push(t("s.testWriteFailed", { repo: name, error: localizeError(r.error) }));
+												new Notice(lines.join("\n"), r.write === "ok" ? 6000 : 12000);
+											}
 										} catch (e) {
 											new Notice(t("s.testFailed", { error: localizeError(e) }));
 										}
