@@ -306,6 +306,13 @@ export const zh: Partial<Record<keyof typeof en, string>> = {
 	"sh.checking": "正在检查访问权限…",
 	"sh.noAccess": "无法访问 {repo}：{error}",
 	"sh.added": "已添加共享文件夹：{folder} ↔ {repo}",
+	"sh.badgeOpen": "未加密",
+	"sh.badgeOpenTip": "此文件夹以明文发送到其仓库，没有端到端加密。",
+	"sh.openTitle": "不加密共享此文件夹？",
+	"sh.openWarn": "{folder} 中的 {n} 个文件将以明文发送到 {repo}，没有端到端加密。任何能访问该仓库的人都能读取。",
+	"sh.openWarnEnc": "你的库已加密，但此文件夹不会加密：{folder} 中的 {n} 个文件将以明文发送到 {repo}。任何能访问该仓库的人都能读取。",
+	"sh.typeName": "此仓库是公开的，或无法确认其可见性。请输入文件夹名称（{folder}）以确认。",
+	"sh.openConfirm": "不加密共享",
 	// dialogs
 	"u.andMore": "…还有 {n} 项",
 	"u.binaryDiff": "二进制文件：无文本差异。{a}：{as} 字节 · {b}：{bs} 字节。",

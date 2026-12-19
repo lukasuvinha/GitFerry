@@ -311,6 +311,13 @@ export const ko: Partial<Record<keyof typeof en, string>> = {
 	"sh.checking": "접근 권한 확인 중…",
 	"sh.noAccess": "{repo}에 접근할 수 없습니다: {error}",
 	"sh.added": "공유 폴더 추가됨: {folder} ↔ {repo}",
+	"sh.badgeOpen": "암호화 안 됨",
+	"sh.badgeOpenTip": "이 폴더는 종단 간 암호화 없이 평문으로 저장소에 전송됩니다.",
+	"sh.openTitle": "이 폴더를 암호화 없이 공유할까요?",
+	"sh.openWarn": "{folder}의 파일 {n}개가 종단 간 암호화 없이 평문으로 {repo}에 전송됩니다. 그 저장소에 접근할 수 있는 사람은 누구나 읽을 수 있습니다.",
+	"sh.openWarnEnc": "보관소는 암호화되어 있지만 이 폴더는 암호화되지 않습니다: {folder}의 파일 {n}개가 평문으로 {repo}에 전송됩니다. 그 저장소에 접근할 수 있는 사람은 누구나 읽을 수 있습니다.",
+	"sh.typeName": "이 저장소는 공개되어 있거나 공개 여부를 확인할 수 없습니다. 확인하려면 폴더 이름({folder})을 입력하세요.",
+	"sh.openConfirm": "암호화 없이 공유",
 	// dialogs
 	"u.andMore": "…외 {n}개",
 	"u.binaryDiff": "바이너리 파일: 텍스트 차이를 표시할 수 없습니다. {a}: {as}바이트 · {b}: {bs}바이트.",

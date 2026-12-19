@@ -311,6 +311,13 @@ export const de: Partial<Record<keyof typeof en, string>> = {
 	"sh.checking": "Zugriff wird geprüft…",
 	"sh.noAccess": "Kein Zugriff auf {repo}: {error}",
 	"sh.added": "Geteilter Ordner hinzugefügt: {folder} ↔ {repo}",
+	"sh.badgeOpen": "unverschlüsselt",
+	"sh.badgeOpenTip": "Dieser Ordner geht als Klartext in sein Repository, ohne Ende-zu-Ende-Verschlüsselung.",
+	"sh.openTitle": "Diesen Ordner ohne Verschlüsselung teilen?",
+	"sh.openWarn": "{n} Datei(en) in {folder} gehen als Klartext nach {repo}, ohne Ende-zu-Ende-Verschlüsselung. Jeder mit Zugriff auf dieses Repository kann sie lesen.",
+	"sh.openWarnEnc": "Dein Tresor ist verschlüsselt, dieser Ordner aber nicht: {n} Datei(en) in {folder} gehen als Klartext nach {repo}. Jeder mit Zugriff auf dieses Repository kann sie lesen.",
+	"sh.typeName": "Dieses Repository ist öffentlich, oder seine Sichtbarkeit ließ sich nicht prüfen. Gib zur Bestätigung den Ordnernamen ({folder}) ein.",
+	"sh.openConfirm": "Ohne Verschlüsselung teilen",
 	// dialogs
 	"u.andMore": "…und {n} weitere",
 	"u.binaryDiff": "Binärdatei: kein Text-Diff. {a}: {as} Bytes · {b}: {bs} Bytes.",

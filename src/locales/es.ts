@@ -311,6 +311,13 @@ export const es: Partial<Record<keyof typeof en, string>> = {
 	"sh.checking": "Comprobando el acceso…",
 	"sh.noAccess": "No se puede acceder a {repo}: {error}",
 	"sh.added": "Carpeta compartida añadida: {folder} ↔ {repo}",
+	"sh.badgeOpen": "sin cifrado",
+	"sh.badgeOpenTip": "Esta carpeta va a su repositorio en texto plano, sin cifrado de extremo a extremo.",
+	"sh.openTitle": "¿Compartir esta carpeta sin cifrado?",
+	"sh.openWarn": "{n} archivo(s) de {folder} irán a {repo} en texto plano, sin cifrado de extremo a extremo. Cualquier persona con acceso a ese repositorio puede leerlos.",
+	"sh.openWarnEnc": "Tu bóveda está cifrada, pero esta carpeta no lo estará: {n} archivo(s) de {folder} irán a {repo} en texto plano. Cualquier persona con acceso a ese repositorio puede leerlos.",
+	"sh.typeName": "Este repositorio es público, o no se pudo comprobar su visibilidad. Escribe el nombre de la carpeta ({folder}) para confirmar.",
+	"sh.openConfirm": "Compartir sin cifrado",
 	// dialogs
 	"u.andMore": "…y {n} más",
 	"u.binaryDiff": "Archivo binario: sin diferencias de texto. {a}: {as} bytes · {b}: {bs} bytes.",

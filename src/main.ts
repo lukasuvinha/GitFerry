@@ -68,7 +68,8 @@ import type { SetupPayload } from "./setuplink.ts";
 import { ApplySetupLinkModal, CreateSetupLinkModal } from "./setuplink-ui.ts";
 import { detectOtherSync, originalPluginEnabled } from "./othersync.ts";
 import { DestinationGuard } from "./destination.ts";
-import { SharedFolderModal } from "./shared-ui.ts";
+import { confirmOpenShare, SharedFolderModal } from "./shared-ui.ts";
+import type { RepoVisibility } from "./shared-open.ts";
 import { conflictResolver } from "./conflict-editor.ts";
 import { ChangeMarkers } from "./change-markers.ts";
 import { dropRemovedHosts, mainSyncBlocked, removedHostNotice, syncableSharedFolders } from "./removed-hosts.ts";
@@ -934,8 +935,19 @@ export default class VaultSyncPlugin extends Plugin implements SyncHost {
 	/** Confirma uma pasta compartilhada que chegou pelo data.json (F1-5). */
 	async confirmSharedFolder(f: SharedFolder): Promise<boolean> {
 		const ok = await confirmPlan(this.app, t("dest.sharedTitle"), t("dest.sharedBody"), [{ title: t("dest.where"), items: [`${f.folder} ↔ ${f.owner}/${f.repo} (${f.branch})`] }], t("dest.confirm"), true);
-		if (ok) this.dest.confirmShared(f);
-		return ok;
+		if (!ok) return false;
+		// Pasta aberta (021 §1): a mesma confirmação de quando ela é adicionada. Se não der para ler o
+		// repositório, a visibilidade fica "desconhecida" e o nome da pasta precisa ser digitado.
+		let visibility: RepoVisibility = "unknown";
+		try {
+			const info = await this.sharedHostsCached().find((h) => h.def.id === f.id)?.gh.getRepo();
+			if (info) visibility = info.private ? "private" : "public";
+		} catch {
+			/* fica "unknown" */
+		}
+		if (!(await confirmOpenShare(this.app, { folder: f.folder, repo: `${f.owner}/${f.repo}`, vaultEncrypted: this.isEncrypted(), visibility }))) return false;
+		this.dest.confirmShared(f);
+		return true;
 	}
 
 	private async syncShared(mode: SyncMode): Promise<string[]> {

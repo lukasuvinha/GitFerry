@@ -272,7 +272,9 @@ export class HealthView extends ItemView {
 			const s = this.section(t("health.shared"), "folder-sync");
 			for (const h of shared) {
 				const row = s.createDiv({ cls: "vsg-h-row" });
-				row.createDiv({ text: `${h.def.folder} → ${h.def.owner}/${h.def.repo}`, cls: "vsg-h-path" });
+				const name = row.createDiv({ text: `${h.def.folder} → ${h.def.owner}/${h.def.repo} `, cls: "vsg-h-path" });
+				// Selo "sem criptografia" (021 §1): visível também no painel, não só nas configurações.
+				name.createSpan({ cls: "vsg-badge vsg-badge-warn", text: t("sh.badgeOpen"), attr: { title: t("sh.badgeOpenTip"), "aria-label": t("sh.badgeOpenTip") } });
 				const status = !h.activeOnThisDevice() ? t("h.notOnDevice") : !p.dest.sharingEnabled() ? t("h.sharingOff") : !p.dest.sharedConfirmed(h.def) ? `⚠ ${t("h.sharedUnconfirmed")}` : h.lastError ? `⚠ ${h.lastError}` : t("health.lastSynced", { ago: ago(h.lastSync || h.state.lastSync) });
 				row.createDiv({ cls: h.lastError ? "vsg-h-accent" : "vsg-muted", text: status });
 			}

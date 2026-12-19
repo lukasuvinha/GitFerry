@@ -309,6 +309,13 @@ export const en = {
 	"sh.checking": "Checking access…",
 	"sh.noAccess": "Can't access {repo}: {error}",
 	"sh.added": "Shared folder added: {folder} ↔ {repo}",
+	"sh.badgeOpen": "unencrypted",
+	"sh.badgeOpenTip": "This folder goes to its repository as plain text, without end-to-end encryption.",
+	"sh.openTitle": "Share this folder without encryption?",
+	"sh.openWarn": "{n} file(s) in {folder} will go to {repo} as plain text, without end-to-end encryption. Anyone with access to that repository can read them.",
+	"sh.openWarnEnc": "Your vault is encrypted, but this folder will not be: {n} file(s) in {folder} will go to {repo} as plain text. Anyone with access to that repository can read them.",
+	"sh.typeName": "This repository is public, or its visibility could not be checked. Type the folder name ({folder}) to confirm.",
+	"sh.openConfirm": "Share without encryption",
 	// dialogs
 	"u.andMore": "…and {n} more",
 	"u.binaryDiff": "Binary file: no text diff. {a}: {as} bytes · {b}: {bs} bytes.",
