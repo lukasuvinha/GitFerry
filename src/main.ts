@@ -76,6 +76,7 @@ import { dropRemovedHosts, mainSyncBlocked, removedHostNotice, syncableSharedFol
 import { localizeError, skippedLines, syncProblems } from "./errors.ts";
 import { noticeVisible } from "./notice-level.ts";
 import { type ConfigIssue, type IssueAction, SkipReporter } from "./skip-notice.ts";
+import { PersistentLog } from "./sync-log.ts";
 import type { SyncOutcome } from "./errors.ts";
 import { asText, conflictCopyOriginal, errMsg, portableNameProblem, redactSecrets, restoredCopyPath, sleep, stamp, tokenLooksLike } from "./util.ts";
 
@@ -116,6 +117,17 @@ export default class VaultSyncPlugin extends Plugin implements SyncHost {
 	private lastFailed = false;
 	private queued: { mode: SyncMode; opts: SyncOptions; manual: boolean } | null = null;
 	private logLines: string[] = [];
+	/** Log gravado em sync-log.json, na pasta do plugin, que nunca sincroniza (018, proposta 2). */
+	readonly plog = new PersistentLog(
+		{
+			exists: (p) => this.app.vault.adapter.exists(p),
+			read: (p) => this.app.vault.adapter.read(p),
+			write: (p, text) => this.app.vault.adapter.write(p, text),
+			remove: (p) => this.app.vault.adapter.remove(p),
+		},
+		`${this.manifest.dir ?? `${this.app.vault.configDir}/plugins/${this.manifest.id}`}/sync-log.json`,
+		() => this.logSecrets(),
+	);
 	/** Causa do último sync automático pulado por configuração e a regra do aviso (018, proposta 4). */
 	readonly skips = new SkipReporter();
 	private onChangeDebounced: Debouncer<[], void> | null = null;
@@ -147,6 +159,9 @@ export default class VaultSyncPlugin extends Plugin implements SyncHost {
 
 	async onload() {
 		await this.loadSettings();
+		// 018, proposta 2: o log da sessão anterior volta (o Android costuma fechar o app sem aviso).
+		await this.plog.load();
+		this.logLines = [...this.plog.lines];
 		await this.loadState();
 		this.engine = new SyncEngine(this);
 		this.io = new VaultIO(this.app, this.heldPluginsStore);
@@ -294,6 +309,7 @@ export default class VaultSyncPlugin extends Plugin implements SyncHost {
 
 	onunload() {
 		this.unloaded = true;
+		void this.plog.flush();
 		this.badgeTimer?.cancel();
 		this.pendingTimer?.cancel();
 		this.badges?.destroy();
@@ -1334,7 +1350,8 @@ export default class VaultSyncPlugin extends Plugin implements SyncHost {
 	// ---------------- logging / UI ----------------
 
 	log(msg: string) {
-		const line = `${stamp()}  ${msg}`;
+		// A linha já sai limpa (sem token, sem quebra de linha) para a memória e para o disco (A15).
+		const line = this.plog.add(`${stamp()}  ${msg}`);
 		this.logLines.push(line);
 		if (this.logLines.length > 300) this.logLines.shift();
 	}
@@ -1472,6 +1489,24 @@ export default class VaultSyncPlugin extends Plugin implements SyncHost {
 		setting?.open();
 		setting?.openTabById(this.manifest.id);
 	}
+	/** Segredos que nunca podem ir para o log, pelo texto exato (pega formatos de token desconhecidos). */
+	private logSecrets(): string[] {
+		const out: string[] = [];
+		try {
+			out.push(this.getToken());
+			for (const f of this.settings?.sharedFolders ?? []) out.push(this.sharedToken(f));
+		} catch {
+			/* antes de carregar as configurações: fica só a lista de formatos conhecidos */
+		}
+		return out.filter((x) => !!x);
+	}
+
+	/** Botão "Apagar log": memória e arquivo. */
+	async clearLog() {
+		await this.plog.clear();
+		this.logLines = [];
+	}
+
 	openLog() {
 		new LogModal(this.app, this.logLines).open();
 	}
@@ -1626,6 +1661,8 @@ export default class VaultSyncPlugin extends Plugin implements SyncHost {
 		} finally {
 			this.syncing = false;
 			this.syncContext = { trigger: "manual", message: null };
+			// Uma gravação pequena por sync (só se houve linha nova): o log sobrevive ao app ser fechado.
+			void this.plog.flush();
 			emitSyncEvent(this.app, SYNC_DONE_EVENT, event);
 			this.updateStatusExtras();
 			this.changeMarkers?.refresh();

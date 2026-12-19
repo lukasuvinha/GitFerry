@@ -828,6 +828,20 @@ export class VaultSyncSettingTab extends PluginSettingTab {
 								}),
 							),
 					},
+					// 018, proposta 2: o log fica gravado neste aparelho; aqui dá para ver e apagar.
+					{
+						name: t("s.syncLog"),
+						desc: t("s.syncLogDesc"),
+						render: (st) =>
+							st
+								.addButton((b) => b.setButtonText(t("s.syncLogOpen")).onClick(() => p.openLog()))
+								.addButton((b) =>
+									b.setButtonText(t("s.syncLogClear")).onClick(async () => {
+										await p.clearLog();
+										new Notice(t("s.syncLogCleared"));
+									}),
+								),
+					},
 				],
 			},
 		];
