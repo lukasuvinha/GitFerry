@@ -674,6 +674,7 @@ export const en = {
 	"dest.sharedBody": "This shared folder wasn't set up on this device. Its notes go to the repository below without end-to-end encryption. Confirm only if you set it up yourself.",
 	"h.sharingOff": "Sharing is off on this device",
 	"h.sharedUnconfirmed": "waiting for confirmation on this device",
+	"h.openPlugins": "Open community plugins",
 	"s.sharingOn": "Turn on sharing on this device",
 	"s.sharingOnDesc": "Off by default. Shared folders are not end-to-end encrypted yet: anyone with access to their repository reads them. Encrypted sharing (GitFerry users only) is planned.",
 	"sh.subdir": "Folder in the repository (optional)",

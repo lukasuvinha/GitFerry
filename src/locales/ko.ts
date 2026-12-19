@@ -676,6 +676,7 @@ export const ko: Partial<Record<keyof typeof en, string>> = {
 	"dest.sharedBody": "이 공유 폴더는 이 기기에서 설정되지 않았습니다. 노트는 종단 간 암호화 없이 아래 저장소로 갑니다. 직접 설정한 경우에만 확인하세요.",
 	"h.sharingOff": "이 기기에서 공유가 꺼져 있음",
 	"h.sharedUnconfirmed": "이 기기에서 확인 대기 중",
+	"h.openPlugins": "커뮤니티 플러그인 열기",
 	"s.sharingOn": "이 기기에서 공유 켜기",
 	"s.sharingOnDesc": "기본값은 꺼짐. 공유 폴더는 아직 종단 간 암호화되지 않아 저장소에 접근할 수 있는 누구나 읽을 수 있습니다. 암호화된 공유(GitFerry 사용자 간)는 계획 중입니다.",
 	"sh.subdir": "저장소 안의 폴더 (선택 사항)",

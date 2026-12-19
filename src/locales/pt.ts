@@ -665,6 +665,7 @@ export const pt: Partial<Record<keyof typeof en, string>> = {
 	"dest.sharedBody": "Esta pasta compartilhada não foi configurada neste aparelho. As notas dela vão para o repositório abaixo sem criptografia de ponta a ponta. Confirme só se foi você quem configurou.",
 	"h.sharingOff": "Compartilhamento desligado neste aparelho",
 	"h.sharedUnconfirmed": "aguardando confirmação neste aparelho",
+	"h.openPlugins": "Abrir plugins da comunidade",
 	"s.sharingOn": "Ativar compartilhamento neste aparelho",
 	"s.sharingOnDesc": "Desligado por padrão. As pastas compartilhadas ainda não têm criptografia de ponta a ponta: quem tem acesso ao repositório delas lê tudo. O compartilhamento cifrado (só entre usuários do GitFerry) está planejado.",
 	"sh.subdir": "Pasta no repositório (opcional)",

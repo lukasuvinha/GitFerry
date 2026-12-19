@@ -1,5 +1,6 @@
 // Sync health panel: what's going on, what's pending, what needs attention, and how to fix it.
 
+import { issueAction } from "./skip-notice.ts";
 import { ItemView, Notice, setIcon, TFile, WorkspaceLeaf } from "obsidian";
 import { confirmPlan } from "./ui.ts";
 import type VaultSyncPlugin from "./main.ts";
@@ -202,8 +203,14 @@ export class HealthView extends ItemView {
 			text: `${t("h.lastSync", { ago: ago(p.state.lastSync) })} · ${p.settings.owner || "?"}/${p.settings.repo || "?"} (${p.settings.branch}) · ${p.settings.mode === "sync" ? t("s.modeSync") : p.settings.mode === "push" ? t("s.modePush") : t("s.modePull")}${p.isEncrypted() ? ` · 🔒 ${t("health.encrypted")}` : ""}`,
 		});
 		const acts = el.createDiv({ cls: "vsg-h-actions" });
-		if (!p.isConfigured()) this.button(acts, t("health.wizard"), () => p.openWizard(), true);
-		else this.button(acts, t("health.syncNow"), () => p.sync("manual"), true);
+		const issue = p.configIssue();
+		if (issue) {
+			// 018, proposta 4: a causa exata e o botão que a corrige (antes era sempre o assistente).
+			text.createDiv({ cls: "vsg-h-accent", text: issue.text });
+			const action = issueAction(issue.code);
+			const label = action === "confirmDest" ? t("dest.confirm") : action === "plugins" ? t("h.openPlugins") : action === "settings" ? t("health.openSettings") : t("health.wizard");
+			this.button(acts, label, () => void p.fixConfigIssue(action), true);
+		} else this.button(acts, t("health.syncNow"), () => p.sync("manual"), true);
 		if (p.isConfigured()) {
 			if (p.isPaused()) this.button(acts, t("h.resume"), () => {
 				p.resumeSync();

@@ -75,11 +75,12 @@ import { ChangeMarkers } from "./change-markers.ts";
 import { dropRemovedHosts, mainSyncBlocked, removedHostNotice, syncableSharedFolders } from "./removed-hosts.ts";
 import { localizeError, skippedLines, syncProblems } from "./errors.ts";
 import { noticeVisible } from "./notice-level.ts";
+import { type ConfigIssue, type IssueAction, SkipReporter } from "./skip-notice.ts";
 import type { SyncOutcome } from "./errors.ts";
 import { asText, conflictCopyOriginal, errMsg, portableNameProblem, redactSecrets, restoredCopyPath, sleep, stamp, tokenLooksLike } from "./util.ts";
 
 type Trigger = "manual" | "startup" | "change" | "interval" | "resume" | "background" | "open" | "close";
-type Status = "idle" | "syncing" | "ok" | "error" | "offline" | "conflict" | "paused";
+type Status = "idle" | "syncing" | "ok" | "error" | "offline" | "conflict" | "paused" | "attention";
 
 export default class VaultSyncPlugin extends Plugin implements SyncHost {
 	settings!: VaultSyncSettings;
@@ -115,6 +116,8 @@ export default class VaultSyncPlugin extends Plugin implements SyncHost {
 	private lastFailed = false;
 	private queued: { mode: SyncMode; opts: SyncOptions; manual: boolean } | null = null;
 	private logLines: string[] = [];
+	/** Causa do último sync automático pulado por configuração e a regra do aviso (018, proposta 4). */
+	readonly skips = new SkipReporter();
 	private onChangeDebounced: Debouncer<[], void> | null = null;
 	private intervalId: number | null = null;
 	private nextIntervalAt = 0;
@@ -1371,6 +1374,7 @@ export default class VaultSyncPlugin extends Plugin implements SyncHost {
 			offline: "wifi-off",
 			conflict: "alert-triangle",
 			paused: "pause-circle",
+			attention: "alert-circle",
 		};
 		const last = this.state?.lastSync ? t("h.lastSync", { ago: new Date(this.state.lastSync).toLocaleTimeString() }) : t("health.notSynced");
 		const title = detail || (status === "syncing" ? t("health.syncing") : last);
@@ -1482,15 +1486,35 @@ export default class VaultSyncPlugin extends Plugin implements SyncHost {
 	// ---------------- sync ----------------
 
 	private configProblem(): string | null {
+		return this.configIssue()?.text ?? null;
+	}
+
+	/** O problema de configuração com a causa (para o painel escolher o botão certo), ou null. */
+	configIssue(): { code: ConfigIssue; text: string } | null {
 		// Settings that name another host: nothing syncs until a GitHub repository is set.
-		if (mainSyncBlocked(this.settings)) return t("m.hostRemoved");
+		if (mainSyncBlocked(this.settings)) return { code: "hostRemoved", text: t("m.hostRemoved") };
 		// O plugin original ligado neste vault: os dois enviariam para o mesmo branch (corridas, cópias de conflito).
-		if (originalPluginEnabled(this.app)) return t("m.originalPluginOn");
-		if (!this.getToken()) return t("m.needToken");
-		if (!this.settings.owner || !this.settings.repo) return t("m.needRepo");
+		if (originalPluginEnabled(this.app)) return { code: "originalPluginOn", text: t("m.originalPluginOn") };
+		if (!this.getToken()) return { code: "needToken", text: t("m.needToken") };
+		if (!this.settings.owner || !this.settings.repo) return { code: "needRepo", text: t("m.needRepo") };
 		const d = this.dest.check(this.settings);
-		if (d !== "ok") return t(d === "changed" ? "m.destChanged" : "m.destUnconfirmed", { repo: `${this.settings.owner}/${this.settings.repo}` });
+		if (d !== "ok") {
+			const code = d === "changed" ? "destChanged" : "destUnconfirmed";
+			return { code, text: t(d === "changed" ? "m.destChanged" : "m.destUnconfirmed", { repo: `${this.settings.owner}/${this.settings.repo}` }) };
+		}
 		return null;
+	}
+
+	/** Botão ao lado do problema de configuração (painel de status): leva à correção certa para cada causa. */
+	async fixConfigIssue(action: IssueAction) {
+		if (action === "confirmDest") {
+			if (await this.confirmDestination()) void this.sync("manual");
+		} else if (action === "plugins") {
+			const setting = (this.app as unknown as { setting?: { open(): void; openTabById(id: string): void } }).setting;
+			setting?.open();
+			setting?.openTabById("community-plugins");
+		} else if (action === "settings") this.openSettings();
+		else this.openWizard();
 	}
 
 	/** True while the setup wizard is open: its choices (encryption, first-sync side) aren't applied yet. */
@@ -1507,11 +1531,20 @@ export default class VaultSyncPlugin extends Plugin implements SyncHost {
 		if (this.batterySaver() && (trigger === "change" || trigger === "interval" || trigger === "open" || trigger === "background")) return;
 		if (this.usingSignIn() && navigator.onLine) await this.ensureFreshToken();
 		await this.repairSelfEnabled();
-		const problem = this.configProblem();
-		if (problem) {
-			if (trigger === "manual" || trigger === "close") new Notice(problem);
+		const issue = this.configIssue();
+		if (issue) {
+			if (trigger === "manual" || trigger === "close") new Notice(issue.text);
+			// 018, proposta 4: o sync automático pulado não fica mais mudo. A barra e o painel mostram a
+			// causa; o aviso aparece uma vez por causa (ver skip-notice.ts) e respeita o nível "silencioso".
+			else {
+				// Registra no log só quando a causa muda: um sync pulado a cada edição empurraria as linhas úteis para fora.
+				if (this.skips.isNew(issue.code)) this.log(`Automatic sync skipped (${trigger}): ${issue.code}`);
+				if (this.skips.skipped(issue.code, this.settings.noticeLevel, Platform.isMobile)) new Notice(issue.text, 8000);
+			}
+			this.setStatus("attention", issue.text);
 			return;
 		}
+		if (this.skips.current) this.skips.resolved();
 		if (trigger === "manual" && this.settings.reviewBeforeManualSync && !Object.keys(opts).length && mode === this.settings.mode) {
 			return this.openReview();
 		}

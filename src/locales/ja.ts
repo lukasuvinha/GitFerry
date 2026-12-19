@@ -665,6 +665,7 @@ export const ja: Partial<Record<keyof typeof en, string>> = {
 	"dest.sharedBody": "この共有フォルダーはこのデバイスで設定されたものではありません。ノートはエンドツーエンド暗号化なしで下のリポジトリに送られます。ご自身で設定した場合のみ確認してください。",
 	"h.sharingOff": "このデバイスでは共有がオフです",
 	"h.sharedUnconfirmed": "このデバイスでの確認待ち",
+	"h.openPlugins": "コミュニティプラグインを開く",
 	"s.sharingOn": "このデバイスで共有をオンにする",
 	"s.sharingOnDesc": "既定ではオフ。共有フォルダーはまだエンドツーエンド暗号化されておらず、リポジトリにアクセスできる人は誰でも読めます。暗号化された共有（GitFerry ユーザー間のみ）を予定しています。",
 	"sh.subdir": "リポジトリ内のフォルダ（任意）",

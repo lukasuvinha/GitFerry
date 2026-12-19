@@ -676,6 +676,7 @@ export const de: Partial<Record<keyof typeof en, string>> = {
 	"dest.sharedBody": "Dieser geteilte Ordner wurde nicht auf diesem Gerät eingerichtet. Seine Notizen gehen ohne Ende-zu-Ende-Verschlüsselung in das Repository unten. Bestätige nur, wenn du ihn selbst eingerichtet hast.",
 	"h.sharingOff": "Teilen ist auf diesem Gerät aus",
 	"h.sharedUnconfirmed": "wartet auf Bestätigung auf diesem Gerät",
+	"h.openPlugins": "Community-Plugins öffnen",
 	"s.sharingOn": "Teilen auf diesem Gerät aktivieren",
 	"s.sharingOnDesc": "Standardmäßig aus. Geteilte Ordner sind noch nicht Ende-zu-Ende-verschlüsselt: Wer Zugriff auf ihr Repository hat, kann sie lesen. Verschlüsseltes Teilen (nur zwischen GitFerry-Nutzern) ist geplant.",
 	"sh.subdir": "Ordner im Repository (optional)",

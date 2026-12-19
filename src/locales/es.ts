@@ -676,6 +676,7 @@ export const es: Partial<Record<keyof typeof en, string>> = {
 	"dest.sharedBody": "Esta carpeta compartida no se configuró en este dispositivo. Sus notas van al repositorio de abajo sin cifrado de extremo a extremo. Confirma solo si la configuraste tú.",
 	"h.sharingOff": "Compartir está desactivado en este dispositivo",
 	"h.sharedUnconfirmed": "esperando confirmación en este dispositivo",
+	"h.openPlugins": "Abrir complementos de la comunidad",
 	"s.sharingOn": "Activar el uso compartido en este dispositivo",
 	"s.sharingOnDesc": "Desactivado por defecto. Las carpetas compartidas aún no tienen cifrado de extremo a extremo: cualquiera con acceso a su repositorio las lee. El uso compartido cifrado (solo entre usuarios de GitFerry) está previsto.",
 	"sh.subdir": "Carpeta en el repositorio (opcional)",

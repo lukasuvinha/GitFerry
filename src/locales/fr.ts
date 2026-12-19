@@ -665,6 +665,7 @@ export const fr: Partial<Record<keyof typeof en, string>> = {
 	"dest.sharedBody": "Ce dossier partagé n'a pas été configuré sur cet appareil. Ses notes vont vers le dépôt ci-dessous sans chiffrement de bout en bout. Ne confirmez que si vous l'avez configuré vous-même.",
 	"h.sharingOff": "Le partage est désactivé sur cet appareil",
 	"h.sharedUnconfirmed": "en attente de confirmation sur cet appareil",
+	"h.openPlugins": "Ouvrir les plugins communautaires",
 	"s.sharingOn": "Activer le partage sur cet appareil",
 	"s.sharingOnDesc": "Désactivé par défaut. Les dossiers partagés ne sont pas encore chiffrés de bout en bout : toute personne ayant accès à leur dépôt les lit. Le partage chiffré (entre utilisateurs de GitFerry) est prévu.",
 	"sh.subdir": "Dossier dans le dépôt (facultatif)",

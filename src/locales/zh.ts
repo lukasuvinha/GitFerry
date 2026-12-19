@@ -671,6 +671,7 @@ export const zh: Partial<Record<keyof typeof en, string>> = {
 	"dest.sharedBody": "此共享文件夹不是在此设备上设置的。其中的笔记会在没有端到端加密的情况下发送到下面的存储库。只有在你自己设置时才确认。",
 	"h.sharingOff": "此设备上已关闭共享",
 	"h.sharedUnconfirmed": "等待在此设备上确认",
+	"h.openPlugins": "打开社区插件",
 	"s.sharingOn": "在此设备上开启共享",
 	"s.sharingOnDesc": "默认关闭。共享文件夹尚未端到端加密：任何能访问其存储库的人都能读取。计划提供加密共享（仅限 GitFerry 用户之间）。",
 	"sh.subdir": "仓库中的文件夹（可选）",
