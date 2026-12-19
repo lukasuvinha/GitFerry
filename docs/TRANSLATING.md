@@ -1,14 +1,16 @@
-# Translating
+# Traduzir a interface
 
-The interface follows Obsidian's language setting (*Settings → General → Language*). Every screen is translatable: settings, setup wizard, dialogs, status panel and notifications.
+A interface segue o idioma configurado no Obsidian (*Configurações → Geral → Idioma*). Toda tela pode ser traduzida: configurações, assistente de configuração, diálogos, painel de status e notificações.
 
-1. Copy `src/locales/zh.ts` to `src/locales/<code>.ts`, using Obsidian's language code (for example `it`, `ru`, `zh-tw`, lower case). `src/locales/en.ts` is the source of truth.
-2. Translate the values. Keep every `{placeholder}` exactly as it is; a test checks this.
-3. Register the catalog in `src/i18n.ts` (`const catalogs = { zh, de, … }`).
-4. Run `npm test`, then open a pull request.
+Este guia é sobre os textos da interface do plugin. A documentação do projeto (README, `docs/`, histórico de versões, issues) é escrita em português; veja [CONTRIBUTING.md](../CONTRIBUTING.md#idioma-da-documentação).
 
-At runtime a missing key falls back to English, but `npm test` requires every key (with the same `{placeholders}`), so a new language needs the whole file.
+1. Copie `src/locales/zh.ts` para `src/locales/<código>.ts`, usando o código de idioma do Obsidian (por exemplo `it`, `ru`, `zh-tw`, em minúsculas). O `src/locales/en.ts` é a referência.
+2. Traduza os valores. Mantenha cada `{placeholder}` exatamente como está; um teste confere isso.
+3. Registre o catálogo em `src/i18n.ts` (`const catalogs = { zh, de, … }`).
+4. Rode `npm test` e depois abra um pull request.
 
-Available (all complete): English, Simplified Chinese (`zh`), German (`de`), Spanish (`es`), French (`fr`), Japanese (`ja`), Korean (`ko`) and Brazilian Portuguese (`pt`). German, Spanish, French, Japanese, Korean and Portuguese were machine-assisted in 1.2.0; corrections from native speakers are very welcome. A catalog is looked up by the full language code first, then by its first part, so `pt-BR` uses `pt` and `zh-TW` falls back to `zh`.
+Em tempo de execução, uma chave que falta volta para o inglês, mas o `npm test` exige todas as chaves (com os mesmos `{placeholders}`), então um idioma novo precisa do arquivo inteiro.
 
-`npm test` checks that every catalog has every key with the same `{placeholders}`.
+Disponíveis (todos completos): inglês, chinês simplificado (`zh`), alemão (`de`), espanhol (`es`), francês (`fr`), japonês (`ja`), coreano (`ko`) e português do Brasil (`pt`). Alemão, espanhol, francês, japonês, coreano e português foram feitos com ajuda de tradução automática na 1.2.0; correções de falantes nativos são muito bem-vindas. Um catálogo é procurado primeiro pelo código completo do idioma e depois pela primeira parte, então `pt-BR` usa `pt` e `zh-TW` cai no `zh`.
+
+O `npm test` confere se todo catálogo tem todas as chaves, com os mesmos `{placeholders}`.
