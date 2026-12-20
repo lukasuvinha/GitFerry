@@ -163,3 +163,49 @@ export function urlHost(url: string): string | null {
  */
 export const SHA_RE = /^[A-Za-z0-9]{1,64}$/;
 export const isShaLike = (v: unknown): v is string => typeof v === "string" && SHA_RE.test(v);
+
+/** Uma requisição que não respondeu dentro do tempo limite (ver withTimeout). */
+export class TimedOut extends Error {
+	ms: number;
+	constructor(ms: number) {
+		super(`timed out after ${ms} ms`);
+		this.ms = ms;
+	}
+}
+
+type Clock = { set: (f: () => void, ms: number) => unknown; clear: (h: unknown) => void };
+// window.* como o sleep acima: timers que continuam valendo em janelas destacadas (popout).
+const realClock: Clock = { set: (f, ms) => window.setTimeout(f, ms), clear: (h) => window.clearTimeout(h as number) };
+
+/**
+ * Corrida entre `p` e um relógio de `ms`. O requestUrl do Obsidian não pode ser cancelado: quando o
+ * relógio vence, a requisição continua em segundo plano e a resposta dela é ignorada (o catch abaixo
+ * evita um "unhandled rejection" se ela falhar depois). Limite inválido (0, negativo, NaN, infinito)
+ * não corta nada: quem calcula o limite (GitHub.timeoutFor) nunca produz um valor assim, e cortar na
+ * hora por erro de conta seria pior do que esperar.
+ */
+export function withTimeout<T>(p: Promise<T>, ms: number, clock: Clock = realClock): Promise<T> {
+	if (!Number.isFinite(ms) || ms <= 0) return p;
+	return new Promise<T>((resolve, reject) => {
+		let done = false;
+		const h = clock.set(() => {
+			if (done) return;
+			done = true;
+			reject(new TimedOut(ms));
+		}, ms);
+		p.then(
+			(v) => {
+				if (done) return;
+				done = true;
+				clock.clear(h);
+				resolve(v);
+			},
+			(e: unknown) => {
+				if (done) return;
+				done = true;
+				clock.clear(h);
+				reject(e instanceof Error ? e : new Error(String(e)));
+			},
+		);
+	});
+}

@@ -739,6 +739,7 @@ export const es: Partial<Record<keyof typeof en, string>> = {
 	// error messages and skipped-file reasons (see errors.ts)
 	"err.someHost": "el servidor del repositorio",
 	"err.network": "Error de red al comunicarse con {host}",
+	"err.noResponse": "{host} no respondió en {sec} s. No se perdió nada; inténtalo de nuevo.",
 	"err.badToken": "El token de {host} no es válido o ha caducado.",
 	"err.forbidden": "{host} denegó el acceso (HTTP {status}). Comprueba que el token puede leer y escribir en este repositorio.",
 	"err.noWriteAccess": "El token puede leer {repo}, pero no tiene permiso de escritura ({host} respondió HTTP {status}). Un token fine-grained necesita \"Contents: Read and write\" con este repositorio seleccionado; un token clásico necesita el ámbito \"repo\".",

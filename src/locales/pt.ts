@@ -728,6 +728,7 @@ export const pt: Partial<Record<keyof typeof en, string>> = {
 	// error messages and skipped-file reasons (see errors.ts)
 	"err.someHost": "o servidor do repositório",
 	"err.network": "Erro de rede ao se comunicar com o {host}",
+	"err.noResponse": "O {host} não respondeu em {sec} s. Nada foi perdido; tente de novo.",
 	"err.badToken": "O token do {host} é inválido ou expirou.",
 	"err.forbidden": "O {host} recusou o acesso (HTTP {status}). Verifique se o token pode ler e gravar neste repositório.",
 	"err.noWriteAccess": "O token lê {repo}, mas não tem permissão de escrita nele (o {host} respondeu HTTP {status}). No token fine-grained, dê \"Contents: Read and write\" e marque este repositório; um token clássico precisa do escopo \"repo\".",

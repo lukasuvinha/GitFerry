@@ -9,7 +9,7 @@ import { EncryptionLayer, MARKER_PATH, markerPathFor, pickMarker } from "./crypt
 /** Repository file listing the vault's empty folders (git can't store empty folders). */
 export const FOLDERS_PATH = ".vault-sync/folders.json";
 import { NotFastForward } from "./remote.ts";
-import type { BlobHint, Remote, TreeEntry, Upsert } from "./remote.ts";
+import type { BlobHint, CommitRequest, CommitResult, Remote, TreeEntry, Upsert } from "./remote.ts";
 import { compileGlobs } from "./glob.ts";
 import { VaultIO } from "./io.ts";
 import { heldStoreIn } from "./plugin-list.ts";
@@ -199,6 +199,9 @@ function safePath(p: string): boolean {
 	return !p.split("/").some((seg) => seg === "" || seg === "." || seg === "..");
 }
 
+
+/** AUD-7: quantos registros de envios cortados ficam guardados à espera de um PATCH atrasado. */
+const MAX_ORPHANS = 3;
 
 /**
  * Issue #2: o registro pendente vem do arquivo de estado, que pode estar corrompido ou adulterado. Só
@@ -811,7 +814,7 @@ export class SyncEngine {
 		}
 		// Antes de tudo (inclusive da leitura local, que usa a base): resolver um envio anterior cuja
 		// resposta se perdeu.
-		if (state.pending !== undefined) await this.settlePending();
+		if (state.pending !== undefined || state.orphans !== undefined) await this.settlePending();
 		const baseScope = this.buildScope();
 		const maxBytes = this.s.maxFileSizeMB * 1024 * 1024;
 		const skipped: string[] = [];
@@ -1054,7 +1057,7 @@ export class SyncEngine {
 				seenLower.set(lower, e.path);
 				remote.set(e.path, { sha: e.sha, mode: e.mode, raw: raw.path, size: e.size });
 				// Where the blob lives, for hosts that can't send big files through their blob API.
-				if (head) this.blobHints.set(e.sha, { path: raw.path, ref: head });
+				if (head) this.blobHints.set(e.sha, { path: raw.path, ref: head, size: e.size });
 				remoteShas.set(e.path, e.sha);
 			}
 		}
@@ -1100,32 +1103,108 @@ export class SyncEngine {
 	 * Issue #2 (commit fantasma). O sync anterior gravou `pending` antes de mover o branch e não chegou a
 	 * terminar. Se o branch está no commit pendente, ou num commit que o contém (outro aparelho publicou
 	 * em cima), aquele envio chegou ao GitHub: a base dele passa a valer. Se não está, o envio não chegou
-	 * e o registro é descartado (as mudanças serão enviadas de novo pela base antiga). Se o GitHub não
-	 * responde, o erro sobe e o registro fica para o próximo sync: falhar ao conferir não é motivo para
-	 * esquecer.
+	 * e o registro sai de `pending`. Se o GitHub não responde, o erro sobe e nada muda: falhar ao conferir
+	 * não é motivo para esquecer.
+	 *
+	 * AUD-7: um registro que não chegou, com o branch ainda no ponto de partida (`parent`), pode ter o
+	 * PATCH em voo (cortado pelo tempo limite, a requisição continua na rede). Ele vira "órfão possível"
+	 * em `orphans` e é conferido nos syncs seguintes, inclusive na repetição depois de um PATCH recusado,
+	 * que é quando um órfão atrasado aparece. Um órfão só pode chegar enquanto o branch está no `parent`
+	 * dele (senão o GitHub recusa o PATCH, que não é forçado) e só vale na mesma base (`from`).
 	 */
 	private async settlePending(): Promise<void> {
 		const state = this.host.state;
 		const p: unknown = state.pending;
-		if (!isPendingPush(p) || p.from !== state.head) {
-			this.host.log("Ignored a record of an unfinished sync that doesn't match this device's last sync.");
+		let current: PendingPush | null = null;
+		if (p !== undefined) {
+			if (isPendingPush(p) && p.from === state.head) current = p;
+			else this.host.log("Ignored a record of an unfinished sync that doesn't match this device's last sync.");
+		}
+		// Só órfãos bem formados (shas e caminhos validados antes de qualquer requisição) e da base atual.
+		let orphans = (Array.isArray(state.orphans) ? (state.orphans as unknown[]) : []).filter((o): o is PendingPush => isPendingPush(o) && o.from === state.head).slice(-MAX_ORPHANS);
+		if (!current && !orphans.length) {
 			delete state.pending;
+			delete state.orphans;
 			return;
 		}
 		const head = await this.gh.getRef(this.s.branch);
-		let landed = head === p.commit;
-		if (!landed && head && head !== p.parent) landed = (await this.gh.compare(p.commit, head)) === "ahead";
-		if (landed) {
-			state.head = p.commit;
-			state.base = { ...p.base };
-			if (p.baseFolders) state.baseFolders = [...p.baseFolders];
+		// O registro atual primeiro, depois os órfãos do mais novo para o mais velho.
+		for (const rec of [...(current ? [current] : []), ...[...orphans].reverse()]) {
+			if (!(await this.contains(head, rec.commit, rec.parent))) continue;
+			state.head = rec.commit;
+			state.base = { ...rec.base };
+			if (rec.baseFolders) state.baseFolders = [...rec.baseFolders];
 			// Compara tudo uma vez (o atalho "nada mudou" não vale para uma base adotada).
 			state.dirty = true;
-			this.host.log(`The previous sync reached ${this.gh.label} although its answer was lost (commit ${p.commit.slice(0, 7)}). Continuing from it.`);
-		} else {
-			this.host.log(`The previous sync didn't reach ${this.gh.label}; its changes will be sent again.`);
+			this.host.log(
+				rec === current
+					? `The previous sync reached ${this.gh.label} although its answer was lost (commit ${rec.commit.slice(0, 7)}). Continuing from it.`
+					: `An earlier sync whose answer timed out reached ${this.gh.label} late (commit ${rec.commit.slice(0, 7)}). Continuing from it.`,
+			);
+			delete state.pending;
+			delete state.orphans;
+			return;
 		}
+		if (current) this.host.log(`The previous sync didn't reach ${this.gh.label}; its changes will be sent again.`);
+		// Só pode chegar ainda quem parte do commit em que o branch está agora.
+		orphans = [...orphans, ...(current ? [current] : [])].filter((o) => o.parent === head).slice(-MAX_ORPHANS);
 		delete state.pending;
+		if (orphans.length) state.orphans = orphans;
+		else delete state.orphans;
+	}
+
+	/** Órfãos que não valem mais porque o aparelho mudou de base (fim de um sync que terminou). */
+	private pruneOrphans(): void {
+		const state = this.host.state;
+		const kept = Array.isArray(state.orphans) ? state.orphans.filter((o) => isPendingPush(o) && o.from === state.head) : [];
+		if (kept.length) state.orphans = kept.slice(-MAX_ORPHANS);
+		else delete state.orphans;
+	}
+
+	/**
+	 * O branch está em `commit`, ou num commit que o contém (outro aparelho publicou em cima)? Usado
+	 * depois de uma resposta perdida: no registro pendente (028) e nas operações fora do sync (AUD-3).
+	 * Branch ainda em `parent`: o movimento não aconteceu. Erro do GitHub ao conferir: sobe.
+	 */
+	private async reached(commit: string, parent: string): Promise<boolean> {
+		return this.contains(await this.gh.getRef(this.s.branch), commit, parent);
+	}
+
+	private async contains(head: string | null, commit: string, parent: string): Promise<boolean> {
+		if (head === commit) return true;
+		if (!head || head === parent) return false;
+		return (await this.gh.compare(commit, head)) === "ahead";
+	}
+
+	/**
+	 * AUD-3 (028): restaurar versão, atualizar a criptografia e remover arquivos sem criptografia movem o
+	 * branch fora do sync, sem registro pendente. Se a resposta do PATCH se perde (rede ou tempo limite)
+	 * depois de o commit novo existir, confere no GitHub antes de mostrar erro: se o branch chegou ao
+	 * commit, a operação deu certo e é tratada como tal (na atualização da criptografia isso importa: o
+	 * aparelho só troca de formato se o GitHub trocou). Recusa por outro aparelho ter publicado antes
+	 * (NotFastForward) não é resposta perdida e sobe como está. Se a conferência também falha, vale o
+	 * erro original.
+	 */
+	private async commitConfirmingMove(req: CommitRequest): Promise<CommitResult> {
+		// O sha só é conhecido dentro do beforeMove (o commit novo já existe, o branch ainda não se moveu).
+		const box: { sha: string | null } = { sha: null };
+		const before = req.beforeMove;
+		try {
+			return await this.gh.commit({
+				...req,
+				beforeMove: async (sha) => {
+					await before?.(sha);
+					box.sha = sha;
+				},
+			});
+		} catch (e) {
+			const sha = box.sha;
+			if (sha === null || e instanceof NotFastForward) throw e;
+			const landed = await this.reached(sha, req.parent).catch(() => false);
+			if (!landed) throw e;
+			this.host.log(`The answer to moving the branch was lost, but ${this.gh.label} applied it (commit ${sha.slice(0, 7)}).`);
+			return { sha, fastForward: true };
+		}
 	}
 
 	private async initRemote(): Promise<string> {
@@ -1176,6 +1255,7 @@ export class SyncEngine {
 		if (ctx.upToDate) {
 			report.upToDate = true;
 			delete state.pending;
+			this.pruneOrphans();
 			state.cache = cacheNext;
 			state.codecFingerprint = this.codec.fingerprint;
 			state.lastSync = Date.now();
@@ -1489,6 +1569,7 @@ export class SyncEngine {
 		state.head = newHead;
 		state.base = next;
 		delete state.pending;
+		this.pruneOrphans();
 		if (foldersUpdate) state.baseFolders = foldersUpdate.base;
 		state.remoteOnly = ctx.remoteOnly;
 		state.scopeSig = ctx.scopeSig;
@@ -1836,7 +1917,7 @@ export class SyncEngine {
 		upserts.push({ path: this.markerPath, mode: "100644", load: async () => encodeText(markerJson), text: () => markerJson });
 		const device = this.host.deviceName();
 		const n = upserts.length - 1;
-		await gh.commit({
+		await this.commitConfirmingMove({
 			author: this.author(),
 			branch: this.s.branch,
 			parent: head,
@@ -1869,7 +1950,7 @@ export class SyncEngine {
 		if (!foreign.length) return [];
 		if (!(await confirm(foreign))) throw new SyncCancelled();
 		const device = this.host.deviceName();
-		await gh.commit({
+		await this.commitConfirmingMove({
 			author: this.author(),
 			branch: this.s.branch,
 			parent: head,
@@ -1993,6 +2074,7 @@ export class SyncEngine {
 		state.head = head;
 		state.base = base;
 		delete state.pending;
+		delete state.orphans;
 		state.baseNorm = {};
 		for (const [p, sha] of Object.entries(base)) if (cacheNext[p]?.h === sha && cacheNext[p].n) state.baseNorm[p] = cacheNext[p].n!;
 		state.cache = cacheNext;
@@ -2048,6 +2130,7 @@ export class SyncEngine {
 		state.head = newHead;
 		state.base = newBase();
 		delete state.pending;
+		delete state.orphans;
 		state.cache = ctx.cacheNext;
 		state.lastSync = Date.now();
 		state.dirty = true; // compare fully once more, to settle line-ending and encoding details
@@ -2099,7 +2182,7 @@ export class SyncEngine {
 		const message = `${this.host.deviceName()}: restore ${what} to ${commit.slice(0, 7)}\n\n${plan.changed.length} restored, ${plan.added.length} brought back, ${plan.removed.length} removed\n\n${this.trailer(this.host.deviceName())}`;
 		let newCommit: string;
 		try {
-			newCommit = (await gh.commit({ author: this.author(), branch: this.s.branch, parent: head, parentTree: headTree, message, upserts, deletes })).sha;
+			newCommit = (await this.commitConfirmingMove({ author: this.author(), branch: this.s.branch, parent: head, parentTree: headTree, message, upserts, deletes })).sha;
 		} catch (e) {
 			if (e instanceof NotFastForward) throw new SyncError("restoreRaced");
 			throw e;

@@ -728,6 +728,7 @@ export const fr: Partial<Record<keyof typeof en, string>> = {
 	// error messages and skipped-file reasons (see errors.ts)
 	"err.someHost": "l'hébergeur du dépôt",
 	"err.network": "Erreur réseau lors de la communication avec {host}",
+	"err.noResponse": "{host} n'a pas répondu en {sec} s. Rien n'a été perdu ; réessayez.",
 	"err.badToken": "Le jeton {host} est invalide ou expiré.",
 	"err.forbidden": "{host} a refusé l'accès (HTTP {status}). Vérifiez que le jeton peut lire et écrire dans ce dépôt.",
 	"err.noWriteAccess": "Le jeton peut lire {repo} mais pas y écrire ({host} a répondu HTTP {status}). Un jeton fine-grained a besoin de \"Contents: Read and write\" avec ce dépôt sélectionné ; un jeton classique a besoin de la portée \"repo\".",

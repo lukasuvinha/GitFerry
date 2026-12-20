@@ -737,6 +737,7 @@ export const en = {
 	// error messages and skipped-file reasons (see errors.ts)
 	"err.someHost": "the repository host",
 	"err.network": "Network error talking to {host}",
+	"err.noResponse": "{host} did not respond within {sec} s. Nothing was lost; try again.",
 	"err.badToken": "{host} token is invalid or expired.",
 	"err.forbidden": "{host} refused access (HTTP {status}). Check that the token can read and write this repository.",
 	"err.noWriteAccess": "The token can read {repo} but can't write to it ({host} answered HTTP {status}). A fine-grained token needs \"Contents: Read and write\" with this repository selected; a classic token needs the \"repo\" scope.",
