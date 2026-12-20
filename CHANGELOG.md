@@ -1,5 +1,33 @@
 # Changelog
 
+## 0.1.1-beta.2 (2026-12-20)
+
+> **Beta (pre-release).** Keep a backup of your vault and try it on a test vault first.
+
+> **Token.** In our Android tests a **fine-grained** token did not sync, and a **classic** token worked well. With a fine-grained token, check **Repository access** (your vault repository selected) and **Contents: Read and write**. With a classic token, use only the `repo` scope and a short expiration, and revoke it when you stop testing.
+
+**Fixed**
+- **An edit made right after an interrupted sync no longer becomes a conflict copy** ("phantom commit", [#2](https://github.com/lukasuvinha/GitFerry/issues/2), inherited from Vault Sync for Git). When GitHub applied a sync but its answer was lost (network drop, or the app closed at that moment), the next sync treated your own upload as someone else's change. The device now records the commit it is publishing before moving the branch, and the next sync recognizes it.
+- **A sync can no longer stay "in progress" forever.** Every GitHub request now has a time limit (30 s for reads, longer for big files, growing with their size). When GitHub doesn't answer in time, the sync stops with "GitHub did not respond within N s. Nothing was lost; try again." and the next sync tries again.
+- **Restore, Upgrade encryption and Remove unencrypted files** no longer report an error when GitHub applied the change but its answer was lost; they check the branch first. After an encryption upgrade, the device only switches format if GitHub did.
+- A sync that was cut by the time limit and whose answer reaches GitHub late is recognized too, instead of turning an edit made in between into a conflict copy.
+- A sync state file edited outside the plugin can no longer make it call other GitHub API addresses with your token: saved commit and file ids are checked, and a state that fails the check starts from a fresh baseline (nothing is deleted).
+
+**New**
+- **Automatic syncs that are skipped say why:** an attention icon in the status bar, one notice per cause (following the notification level), and the status panel names the cause with the button that fixes it.
+- **Test the token checks writing too:** the Test button and the setup wizard create an empty blob to prove write permission; nothing from the vault leaves the device. An archived repository is shown as archived, not as a token error.
+- **The sync log survives restarts:** the last 200 lines are kept in the plugin's folder (which never syncs), with the token removed from each line. *View log* and *Clear log* in the settings.
+- **Shared folders without encryption** get a red badge in the settings and the status panel, and sharing one asks for confirmation (in a public repository, you type the folder name).
+
+**Docs**
+- The documentation is in English with a Portuguese (Brazil) version alongside.
+
+**Testing on Android** (a test vault, not your real one)
+1. Install this pre-release with BRAT (or copy `main.js`, `manifest.json` and `styles.css` into `.obsidian/plugins/gitferry/`), on an empty test vault and a new private test repository.
+2. Sync a few notes, then switch between Wi-Fi and mobile data during a sync, and send Obsidian to the background while it syncs.
+3. What to look for: the sync icon never spins forever; if the network stalls you see "GitHub did not respond within N s"; edit a note right after an interrupted sync and sync again: no "(conflict …)" copy appears.
+4. Settings → *View log* shows what happened, with times. Copy it into an issue if something looks wrong (the token is already removed).
+
 ## 0.1.1-beta.1 (2026-12-13)
 
 > **Beta (pre-release).** Keep a backup of your vault and try it on a test vault first.
