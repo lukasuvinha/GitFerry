@@ -200,6 +200,9 @@ function safePath(p: string): boolean {
 }
 
 
+/** AUD-7: quantos registros de envios cortados ficam guardados à espera de um PATCH atrasado. */
+const MAX_ORPHANS = 3;
+
 /**
  * Issue #2: o registro pendente vem do arquivo de estado, que pode estar corrompido ou adulterado. Só
  * vale com a forma exata; qualquer outra coisa é descartada (cai no comportamento antigo, que não perde
@@ -811,7 +814,7 @@ export class SyncEngine {
 		}
 		// Antes de tudo (inclusive da leitura local, que usa a base): resolver um envio anterior cuja
 		// resposta se perdeu.
-		if (state.pending !== undefined) await this.settlePending();
+		if (state.pending !== undefined || state.orphans !== undefined) await this.settlePending();
 		const baseScope = this.buildScope();
 		const maxBytes = this.s.maxFileSizeMB * 1024 * 1024;
 		const skipped: string[] = [];
@@ -1100,29 +1103,62 @@ export class SyncEngine {
 	 * Issue #2 (commit fantasma). O sync anterior gravou `pending` antes de mover o branch e não chegou a
 	 * terminar. Se o branch está no commit pendente, ou num commit que o contém (outro aparelho publicou
 	 * em cima), aquele envio chegou ao GitHub: a base dele passa a valer. Se não está, o envio não chegou
-	 * e o registro é descartado (as mudanças serão enviadas de novo pela base antiga). Se o GitHub não
-	 * responde, o erro sobe e o registro fica para o próximo sync: falhar ao conferir não é motivo para
-	 * esquecer.
+	 * e o registro sai de `pending`. Se o GitHub não responde, o erro sobe e nada muda: falhar ao conferir
+	 * não é motivo para esquecer.
+	 *
+	 * AUD-7: um registro que não chegou, com o branch ainda no ponto de partida (`parent`), pode ter o
+	 * PATCH em voo (cortado pelo tempo limite, a requisição continua na rede). Ele vira "órfão possível"
+	 * em `orphans` e é conferido nos syncs seguintes, inclusive na repetição depois de um PATCH recusado,
+	 * que é quando um órfão atrasado aparece. Um órfão só pode chegar enquanto o branch está no `parent`
+	 * dele (senão o GitHub recusa o PATCH, que não é forçado) e só vale na mesma base (`from`).
 	 */
 	private async settlePending(): Promise<void> {
 		const state = this.host.state;
 		const p: unknown = state.pending;
-		if (!isPendingPush(p) || p.from !== state.head) {
-			this.host.log("Ignored a record of an unfinished sync that doesn't match this device's last sync.");
+		let current: PendingPush | null = null;
+		if (p !== undefined) {
+			if (isPendingPush(p) && p.from === state.head) current = p;
+			else this.host.log("Ignored a record of an unfinished sync that doesn't match this device's last sync.");
+		}
+		// Só órfãos bem formados (shas e caminhos validados antes de qualquer requisição) e da base atual.
+		let orphans = (Array.isArray(state.orphans) ? (state.orphans as unknown[]) : []).filter((o): o is PendingPush => isPendingPush(o) && o.from === state.head).slice(-MAX_ORPHANS);
+		if (!current && !orphans.length) {
 			delete state.pending;
+			delete state.orphans;
 			return;
 		}
-		if (await this.reached(p.commit, p.parent)) {
-			state.head = p.commit;
-			state.base = { ...p.base };
-			if (p.baseFolders) state.baseFolders = [...p.baseFolders];
+		const head = await this.gh.getRef(this.s.branch);
+		// O registro atual primeiro, depois os órfãos do mais novo para o mais velho.
+		for (const rec of [...(current ? [current] : []), ...[...orphans].reverse()]) {
+			if (!(await this.contains(head, rec.commit, rec.parent))) continue;
+			state.head = rec.commit;
+			state.base = { ...rec.base };
+			if (rec.baseFolders) state.baseFolders = [...rec.baseFolders];
 			// Compara tudo uma vez (o atalho "nada mudou" não vale para uma base adotada).
 			state.dirty = true;
-			this.host.log(`The previous sync reached ${this.gh.label} although its answer was lost (commit ${p.commit.slice(0, 7)}). Continuing from it.`);
-		} else {
-			this.host.log(`The previous sync didn't reach ${this.gh.label}; its changes will be sent again.`);
+			this.host.log(
+				rec === current
+					? `The previous sync reached ${this.gh.label} although its answer was lost (commit ${rec.commit.slice(0, 7)}). Continuing from it.`
+					: `An earlier sync whose answer timed out reached ${this.gh.label} late (commit ${rec.commit.slice(0, 7)}). Continuing from it.`,
+			);
+			delete state.pending;
+			delete state.orphans;
+			return;
 		}
+		if (current) this.host.log(`The previous sync didn't reach ${this.gh.label}; its changes will be sent again.`);
+		// Só pode chegar ainda quem parte do commit em que o branch está agora.
+		orphans = [...orphans, ...(current ? [current] : [])].filter((o) => o.parent === head).slice(-MAX_ORPHANS);
 		delete state.pending;
+		if (orphans.length) state.orphans = orphans;
+		else delete state.orphans;
+	}
+
+	/** Órfãos que não valem mais porque o aparelho mudou de base (fim de um sync que terminou). */
+	private pruneOrphans(): void {
+		const state = this.host.state;
+		const kept = Array.isArray(state.orphans) ? state.orphans.filter((o) => isPendingPush(o) && o.from === state.head) : [];
+		if (kept.length) state.orphans = kept.slice(-MAX_ORPHANS);
+		else delete state.orphans;
 	}
 
 	/**
@@ -1131,7 +1167,10 @@ export class SyncEngine {
 	 * Branch ainda em `parent`: o movimento não aconteceu. Erro do GitHub ao conferir: sobe.
 	 */
 	private async reached(commit: string, parent: string): Promise<boolean> {
-		const head = await this.gh.getRef(this.s.branch);
+		return this.contains(await this.gh.getRef(this.s.branch), commit, parent);
+	}
+
+	private async contains(head: string | null, commit: string, parent: string): Promise<boolean> {
 		if (head === commit) return true;
 		if (!head || head === parent) return false;
 		return (await this.gh.compare(commit, head)) === "ahead";
@@ -1216,6 +1255,7 @@ export class SyncEngine {
 		if (ctx.upToDate) {
 			report.upToDate = true;
 			delete state.pending;
+			this.pruneOrphans();
 			state.cache = cacheNext;
 			state.codecFingerprint = this.codec.fingerprint;
 			state.lastSync = Date.now();
@@ -1529,6 +1569,7 @@ export class SyncEngine {
 		state.head = newHead;
 		state.base = next;
 		delete state.pending;
+		this.pruneOrphans();
 		if (foldersUpdate) state.baseFolders = foldersUpdate.base;
 		state.remoteOnly = ctx.remoteOnly;
 		state.scopeSig = ctx.scopeSig;
@@ -2033,6 +2074,7 @@ export class SyncEngine {
 		state.head = head;
 		state.base = base;
 		delete state.pending;
+		delete state.orphans;
 		state.baseNorm = {};
 		for (const [p, sha] of Object.entries(base)) if (cacheNext[p]?.h === sha && cacheNext[p].n) state.baseNorm[p] = cacheNext[p].n!;
 		state.cache = cacheNext;
@@ -2088,6 +2130,7 @@ export class SyncEngine {
 		state.head = newHead;
 		state.base = newBase();
 		delete state.pending;
+		delete state.orphans;
 		state.cache = ctx.cacheNext;
 		state.lastSync = Date.now();
 		state.dirty = true; // compare fully once more, to settle line-ending and encoding details

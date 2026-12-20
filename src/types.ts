@@ -201,6 +201,12 @@ export interface SyncState {
 	 * branch chegou nesse commit e, se chegou, adota esta base em vez da antiga. Some quando o sync termina.
 	 */
 	pending?: PendingPush;
+	/**
+	 * AUD-7: registros que não chegaram com o branch ainda no ponto de partida. O PATCH deles pode estar em
+	 * voo (cortado pelo tempo limite, sem cancelamento) e chegar ao GitHub depois. No máximo 3; valem só
+	 * enquanto o aparelho continua na mesma base (`from`).
+	 */
+	orphans?: PendingPush[];
 }
 
 /** O que valeria como base se a publicação de `commit` (feita a partir de `parent`) tivesse dado certo. */
