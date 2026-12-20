@@ -28,7 +28,7 @@ import type {
 	SyncState,
 	VaultSyncSettings,
 } from "./types.ts";
-import { asText, conflictCopyPath, encodeText, errMsg, gitBlobSha, isHiddenPath, pool, portableNameProblem, sleep } from "./util.ts";
+import { asText, conflictCopyPath, encodeText, errMsg, gitBlobSha, isHiddenPath, isShaLike, pool, portableNameProblem, sleep, SHA_RE } from "./util.ts";
 import { parsePointer } from "./lfs-guard.ts";
 import { configPatterns } from "./scope-config.ts";
 import { configPathAllowed } from "./config-guard.ts";
@@ -199,8 +199,6 @@ function safePath(p: string): boolean {
 	return !p.split("/").some((seg) => seg === "" || seg === "." || seg === "..");
 }
 
-// Shas vão direto para URLs da API (compare/<base>...<head>): só letras e números, tamanho de sha.
-const SHA_RE = /^[A-Za-z0-9]{1,64}$/;
 
 /**
  * Issue #2: o registro pendente vem do arquivo de estado, que pode estar corrompido ou adulterado. Só
@@ -802,6 +800,13 @@ export class SyncEngine {
 		const state = this.host.state;
 		if (state.repoKey !== this.repoKey) {
 			this.host.log(`Repository changed to ${this.repoKey}. Starting from a fresh baseline (no deletions).`);
+			Object.assign(state, emptyState(this.repoKey));
+		}
+		// AUD-1: o head salvo vai para a URL do compare. O readState já recusa um head fora do formato,
+		// mas o estado pode chegar à memória por outro caminho; aqui é a segunda camada. Recomeçar do
+		// zero é o mesmo caminho seguro da troca de repositório: nada é apagado.
+		if (state.head != null && !isShaLike(state.head)) {
+			this.host.log("The saved sync state has an invalid commit id. Starting from a fresh baseline (no deletions).");
 			Object.assign(state, emptyState(this.repoKey));
 		}
 		// Antes de tudo (inclusive da leitura local, que usa a base): resolver um envio anterior cuja
