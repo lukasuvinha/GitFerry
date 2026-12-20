@@ -232,12 +232,16 @@ test("pure converter matches what the encoder writes", () => {
 
 test("large and pathological inputs stay fast", () => {
 	const big = ("Line with [[Link]] and ==mark== and `code` ".repeat(20) + "\n").repeat(2000);
-	let t0 = Date.now();
+	// Mede o tempo de processador gasto por este processo (usuário + sistema), não o relógio: outros
+	// programas na máquina, ou outros arquivos da suíte rodando em paralelo, não contam. O limite
+	// continua 8 s; um algoritmo quadrático levaria muito mais que isso (F2-6, decisão do Lukas).
+	const t0 = process.cpuUsage();
 	roundTrip(big);
 	const ticks = "`a ``b ```c ".repeat(20000);
 	roundTrip(ticks);
 	roundTrip("<!--vsg".repeat(20000));
 	roundTrip("[[".repeat(20000) + "==".repeat(20000));
-	assert.ok(Date.now() - t0 < 8000, `took ${Date.now() - t0}ms`);
-	t0 = Date.now();
+	const used = process.cpuUsage(t0);
+	const ms = (used.user + used.system) / 1000;
+	assert.ok(ms < 8000, `took ${Math.round(ms)}ms of CPU time`);
 });

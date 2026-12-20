@@ -12,8 +12,13 @@ export interface AppConfig {
 	slug: string;
 }
 
-/** Vault Sync for Git's GitHub App on github.com. Sign-in is offered only when this is set. */
-export const GITHUB_APP: AppConfig = { clientId: "Iv23liCUx3SAwwfdSnPg", slug: "vault-sync-for-github" };
+/**
+ * O GitHub App do GitFerry em github.com (Contents read/write + Metadata, device flow, sem client secret).
+ * Vazio até o App ser registrado: com clientId vazio o login por App fica escondido e só o token
+ * fine-grained funciona. O App do Vault Sync for Git original foi removido (não é nosso; achado A12).
+ * Client ID e slug são públicos (não são segredo).
+ */
+export const GITHUB_APP: AppConfig = { clientId: "", slug: "" };
 
 export interface AppTokens {
 	access: string;

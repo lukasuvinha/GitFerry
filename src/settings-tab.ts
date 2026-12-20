@@ -1,3 +1,4 @@
+import { checkAccess } from "./access-check.ts";
 import { App, Modal, Notice, Platform, PluginSettingTab, requireApiVersion, Setting, TextComponent } from "obsidian";
 import type { SettingDefinitionItem } from "obsidian";
 import type VaultSyncPlugin from "./main.ts";
@@ -5,12 +6,10 @@ import type { ConflictStrategy, NoticeLevel } from "./types.ts";
 import type { SyncMode } from "./plan.ts";
 import { localizeError } from "./errors.ts";
 import { HOSTS } from "./hosts.ts";
-import type { HostKind } from "./hosts.ts";
 import { SharedFolderModal } from "./shared-ui.ts";
 import { confirmPlan, destructive, RepoSuggestModal } from "./ui.ts";
 import { t } from "./i18n.ts";
 import { DeviceSignInModal } from "./ghapp-ui.ts";
-import { GITLAB_APP } from "./gitlabapp.ts";
 import type { PluginSyncMode } from "./scope-config.ts";
 import { normalizeSubdir } from "./codec.ts";
 import { previewCommitMessage } from "./commit-template.ts";
@@ -51,71 +50,6 @@ export class VaultSyncSettingTab extends PluginSettingTab {
 
 	private openGroups = new Set<string>();
 
-	/** Backup mirror: a second repository every sync also uploads to (push only). */
-	private mirrorItems(): Item[] {
-		const p = this.plugin;
-		const s = p.settings;
-		const m = s.mirror ?? { enabled: false, provider: s.provider, owner: "", repo: "", branch: "main" };
-		// Merge into the current value: fields save without redrawing, so `m` may be stale.
-		const save = async (patch: Partial<typeof m>) => {
-			s.mirror = { ...(s.mirror ?? m), ...patch };
-			await p.saveSettings();
-		};
-		const def = { id: "mirror", provider: m.provider, folder: "", owner: m.owner, repo: m.repo, branch: m.branch, enabled: m.enabled };
-		const text = (get: () => string, set: (v: string) => Partial<typeof m>) => (st: Setting): unknown =>
-			st.addText((c) => onCommit(c.setValue(get()), async (v) => save(set(v.trim()))));
-		return [
-			{ name: "", desc: t("s.mirrorIntro"), render: () => undefined, searchable: false },
-			{
-				name: t("s.mirrorOn"),
-				render: (st) =>
-					st.addToggle((c) =>
-						c.setValue(m.enabled).onChange(async (v) => {
-							await save({ enabled: v });
-							this.refresh();
-						}),
-					),
-			},
-			{
-				name: t("s.host"),
-				render: (st) =>
-					st.addDropdown((d) => {
-						for (const [k, h] of Object.entries(HOSTS)) d.addOption(k, h.label);
-						d.setValue(m.provider).onChange(async (v) => {
-							await save({ provider: v as HostKind });
-							this.refresh();
-						});
-					}),
-			},
-			{ name: t("s.owner"), render: text(() => m.owner, (v) => ({ owner: v })) },
-			{ name: t("s.repo"), render: text(() => m.repo, (v) => ({ repo: v })) },
-			{ name: t("s.branch"), render: text(() => m.branch, (v) => ({ branch: v || "main" })) },
-			{
-				name: t("s.mirrorToken"),
-				desc: t("s.mirrorTokenDesc"),
-				render: (st) =>
-					st
-						.addText((c) => {
-							c.inputEl.type = "password";
-							onCommit(c.setValue(p.mirrorToken(def)), async (v) => p.setSharedToken(def, v.trim()));
-						})
-						.addButton((b) =>
-							b.setButtonText(t("s.test")).onClick(async () => {
-								try {
-									const h = await p.mirror();
-									if (!h) return void new Notice(t("s.mirrorIncomplete"));
-									const repo = await h.gh.getRepo();
-									const cur = s.mirror ?? m;
-									new Notice(repo ? t("s.mirrorOk", { repo: `${cur.owner}/${cur.repo}` }) : t("s.testNotFound", { user: cur.owner, repo: `${cur.owner}/${cur.repo}` }));
-								} catch (e) {
-									new Notice(t("s.testFailed", { error: localizeError(e) }));
-								}
-							}),
-						),
-			},
-		];
-	}
-
 	/** Closing settings with a field still focused fires no change event: blur it first so it saves. */
 	hide(): void {
 		const active = this.containerEl.ownerDocument.activeElement;
@@ -154,7 +88,7 @@ export class VaultSyncSettingTab extends PluginSettingTab {
 		const p = this.plugin;
 		const s = p.settings;
 		const save = () => p.saveSettings();
-		const host = HOSTS[s.provider];
+		const host = HOSTS.github;
 		const ds = p.deviceScope();
 		const lines = (v: string) => v.split("\n").map((x) => x.trim()).filter(Boolean);
 		/** Number field saved when committed (blur/Enter), clamped, and the stored value written back. */
@@ -172,8 +106,8 @@ export class VaultSyncSettingTab extends PluginSettingTab {
 					opts.after?.();
 				});
 			});
-		/** GitHub refuses files over 100 MB without large file storage; other hosts (or LFS) allow up to 2000 MB here. */
-		const maxSizeCap = () => ((s.provider ?? "github") === "github" && !(s.lfsThresholdMB > 0) ? 100 : 2000);
+		/** O GitHub recusa arquivos acima de 100 MB (sem LFS, que o GitFerry não tem). */
+		const maxSizeCap = () => 100;
 
 		type ToggleKey = "syncOnStartup" | "syncOnChange" | "syncOnResume" | "syncOnBackground" | "syncConfigDir" | "reviewBeforeManualSync" | "ignoreLineEndingChanges" | "deleteGuardEnabled" | "dailySnapshot" | "syncHidden" | "useGitignore" | "syncOnOpen" | "explorerBadges" | "keepEmptyFolders" | "syncHiddenNested" | "respectFrontmatter" | "statusCountdown" | "statusBranch";
 		const toggle = (key: ToggleKey, reschedule = false, redraw = false) => (st: Setting): unknown =>
@@ -187,7 +121,7 @@ export class VaultSyncSettingTab extends PluginSettingTab {
 					if (redraw) this.refresh();
 				}),
 			);
-		const cfgToggle = (key: "appearance" | "snippets" | "hotkeys" | "core" | "pluginList" | "pluginCode" | "pluginSettings" | "installFromReleases") => (st: Setting): unknown =>
+		const cfgToggle = (key: "appearance" | "snippets" | "hotkeys" | "core" | "pluginList" | "pluginSettings") => (st: Setting): unknown =>
 			st.addToggle((c) =>
 				c.setValue(s.configSync[key]).onChange(async (v) => {
 					s.configSync = { ...s.configSync, [key]: v };
@@ -201,8 +135,6 @@ export class VaultSyncSettingTab extends PluginSettingTab {
 					{ name: t("s.cfgHotkeys"), cls: "vsg-indent", render: cfgToggle("hotkeys") },
 					{ name: t("s.cfgCore"), desc: t("s.cfgCoreDesc"), cls: "vsg-indent", render: cfgToggle("core") },
 					{ name: t("s.cfgPluginList"), desc: t("s.cfgPluginListDesc"), cls: "vsg-indent", render: cfgToggle("pluginList") },
-					{ name: t("s.cfgPluginCode"), desc: t("s.cfgPluginCodeDesc"), cls: "vsg-indent", render: cfgToggle("pluginCode") },
-					{ name: t("s.cfgInstall"), desc: t("s.cfgInstallDesc"), cls: "vsg-indent", render: cfgToggle("installFromReleases") },
 					{ name: t("s.cfgPluginSettings"), desc: t("s.cfgPluginSettingsDesc"), cls: "vsg-indent", render: cfgToggle("pluginSettings") },
 					{
 						name: t("s.cfgPerPlugin"),
@@ -221,29 +153,27 @@ export class VaultSyncSettingTab extends PluginSettingTab {
 				if (first.link) f.createEl("a", { text: first.link.label, href: first.link.href });
 			});
 
-		// GitHub / GitLab: sign in with the host's app when one is available, else (or instead) paste a token.
-		// Signed in only while the tokens exist and belong to this server (else offer sign-in / a token again).
+		// Login pelo GitHub App quando o App do GitFerry estiver registrado; senão (ou em vez disso), token.
+		// Conta como logado só enquanto os tokens existem e pertencem a este App.
 		const usingApp = p.signedInNow();
 		const auth: Item[] = [];
-		const signInKind = s.provider === "github" && p.githubApp() ? "github" : s.provider === "gitlab" && p.gitlabApp() ? "gitlab" : null;
 		if (usingApp) {
 			auth.push({
-				name: s.provider === "gitlab" ? t("app.signedInGitLab") : t("app.signedIn"),
-				desc: s.provider === "gitlab" ? t("app.signedInDescGitLab") : t("app.signedInDesc"),
+				name: t("app.signedIn"),
+				desc: t("app.signedInDesc"),
 				render: (st) =>
 					st.addButton((b) =>
 						b.setButtonText(t("app.signOut")).onClick(() => {
-							if (s.provider === "gitlab") p.signOutGitLab();
-							else p.signOutApp();
+							p.signOutApp();
 							this.refresh();
 						}),
 					),
 			});
-		} else if (signInKind) {
+		} else if (p.githubApp()) {
 			auth.push({
-				name: signInKind === "gitlab" ? t("app.signInGitLab") : t("app.signIn"),
-				desc: signInKind === "gitlab" ? t("app.signInDescGitLab") : t("app.signInDesc"),
-				render: (st) => st.addButton((b) => b.setButtonText(t("app.signInBtn")).setCta().onClick(() => new DeviceSignInModal(this.app, p.signInFlow(signInKind), () => this.refresh()).open())),
+				name: t("app.signIn"),
+				desc: t("app.signInDesc"),
+				render: (st) => st.addButton((b) => b.setButtonText(t("app.signInBtn")).setCta().onClick(() => new DeviceSignInModal(this.app, p.signInFlow(), () => this.refresh()).open())),
 			});
 		}
 		if (!usingApp) {
@@ -259,48 +189,6 @@ export class VaultSyncSettingTab extends PluginSettingTab {
 					}),
 			});
 		}
-		// GitHub Enterprise: sign-in needs the organisation's own GitHub App.
-		const enterpriseApp: Item[] =
-			s.provider === "github" && !/^https:\/\/api\.github\.com\/?$/i.test(p.getApiBase())
-				? [
-						{
-							name: t("app.clientId"),
-							desc: t("app.clientIdDesc"),
-							render: (st) =>
-								st.addText((c) =>
-									onCommit(c.setValue(p.customGitHubApp().clientId), async (v) => {
-										p.setCustomGitHubApp(v.trim(), p.customGitHubApp().slug);
-										this.refresh();
-									}),
-								),
-						},
-						{
-							name: t("app.slug"),
-							desc: t("app.slugDesc"),
-							render: (st) =>
-								st.addText((c) =>
-									onCommit(c.setValue(p.customGitHubApp().slug), async (v) => {
-										p.setCustomGitHubApp(p.customGitHubApp().clientId, v.trim());
-									}),
-								),
-						},
-					]
-				: [];
-		// GitLab sign-in needs an OAuth application: the built-in one (gitlab.com, when registered) or your own.
-		if (s.provider === "gitlab" && (!GITLAB_APP.clientId || !/^https:\/\/gitlab\.com\/api\/v4\/?$/i.test(p.getApiBase()))) {
-			enterpriseApp.push({
-				name: t("app.glClientId"),
-				desc: t("app.glClientIdDesc"),
-				render: (st) =>
-					st.addText((c) =>
-						onCommit(c.setValue(p.gitlabApp()?.clientId ?? ""), async (v) => {
-							p.setCustomGitLabApp(v.trim());
-							this.refresh();
-						}),
-					),
-			});
-		}
-
 		return [
 			{
 				items: [
@@ -314,23 +202,23 @@ export class VaultSyncSettingTab extends PluginSettingTab {
 			{
 				heading: t("s.hConnection"),
 				items: [
-					{
-						name: t("s.host"),
-						desc: t("s.hostDesc"),
-						render: (st) =>
-							st.addDropdown((d) => {
-								for (const [k, h] of Object.entries(HOSTS)) d.addOption(k, h.label + (h.beta ? ` (${t("s.beta")})` : ""));
-								d.setValue(s.provider).onChange(async (v) => {
-									s.provider = v as HostKind;
-									await save();
-									this.refresh();
-								});
-							}),
-					},
+					// A2: destino que chegou de fora (data.json) ou nunca foi escolhido aqui: o sync espera confirmação.
+					...(p.destinationPending()
+						? [
+								{
+									name: t("dest.pendingName"),
+									desc: t(p.destinationPending() === "changed" ? "m.destChanged" : "m.destUnconfirmed", { repo: `${s.owner}/${s.repo}` }),
+									cls: "mod-warning",
+									render: (st: Setting) => st.addButton((b) => b.setButtonText(t("dest.confirm")).setCta().onClick(async () => {
+										if (await p.confirmDestination()) this.refresh();
+									})),
+								} as Item,
+							]
+						: []),
 					...auth,
 					{
 						name: t("s.owner"),
-						desc: s.provider === "gitlab" ? t("s.ownerDescGitlab") : s.provider === "bitbucket" ? t("s.ownerDescBitbucket") : t("s.ownerDesc"),
+						desc: t("s.ownerDesc"),
 						render: (st) =>
 							st.addText((c) =>
 								onCommit(c.setPlaceholder(t("s.ownerPlaceholder")).setValue(s.owner), async (v) => {
@@ -445,10 +333,19 @@ export class VaultSyncSettingTab extends PluginSettingTab {
 												await save();
 												this.refresh();
 											}
-											const repo = s.repo ? await p.gh.getRepo() : null;
-											if (!s.repo) new Notice(t("s.testNoRepo", { user: user.login }));
-											else if (!repo) new Notice(t("s.testNotFound", { user: user.login, repo: `${s.owner}/${s.repo}` }));
-											else new Notice(t(repo.private ? "s.testOkPrivate" : "s.testOkPublic", { repo: `${s.owner}/${s.repo}` }));
+											// 018, proposta 3: além de ler, grava um blob vazio (não muda branch nem histórico).
+											const r = await checkAccess(p.gh, !!s.repo);
+											const name = `${s.owner}/${s.repo}`;
+											if (r.repo === "none") new Notice(t("s.testNoRepo", { user: user.login }));
+											else if (r.repo === "missing") new Notice(t("s.testNotFound", { user: user.login, repo: name }));
+											else {
+												const lines = [t(r.repo === "private" ? "s.testOkPrivate" : "s.testOkPublic", { repo: name })];
+												if (r.write === "ok") lines.push(t("s.testWriteOk", { repo: name }));
+												else if (r.write === "archived") lines.push(t("s.testArchived", { repo: name }));
+												else if (r.write === "denied") lines.push(localizeError(r.error));
+												else lines.push(t("s.testWriteFailed", { repo: name, error: localizeError(r.error) }));
+												new Notice(lines.join("\n"), r.write === "ok" ? 6000 : 12000);
+											}
 										} catch (e) {
 											new Notice(t("s.testFailed", { error: localizeError(e) }));
 										}
@@ -475,26 +372,6 @@ export class VaultSyncSettingTab extends PluginSettingTab {
 						desc: t("link.addDeviceDesc"),
 						render: (st) => st.addButton((b) => b.setButtonText(t("link.createBtn")).onClick(() => p.openSetupLink())),
 					},
-					{
-						name: t("s.apiBase"),
-						desc: t("s.apiBaseDesc", { hint: host.apiHint }),
-						render: (st) =>
-							st.addText((c) =>
-								onCommit(c.setValue(p.getApiBase()), async (v) => {
-									const url = v.trim().replace(/\/+$/, "") || host.defaultApi;
-									// The token travels to this address: only https (http only for a local test server).
-									if (!/^https:\/\/[^\s/?#]+/i.test(url) && !/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?(\/|$)/i.test(url)) {
-										new Notice(t("s.apiBaseInvalid"));
-										c.setValue(p.getApiBase());
-										return;
-									}
-									p.setApiBase(url);
-									p.rebindToken();
-									this.refresh();
-								}),
-							),
-					},
-					...enterpriseApp,
 					{
 						name: t("s.device"),
 						desc: t("s.deviceDesc"),
@@ -602,22 +479,6 @@ export class VaultSyncSettingTab extends PluginSettingTab {
 						desc: t("s.maxSizeDesc"),
 						render: numberField(() => s.maxFileSizeMB, (n) => (s.maxFileSizeMB = Math.min(maxSizeCap(), n)), { min: 1, max: 2000, fallback: 50 }),
 					},
-					{
-						name: t("s.lfs"),
-						desc: t("s.lfsDesc"),
-						render: numberField(() => s.lfsThresholdMB, (n) => (s.lfsThresholdMB = n), {
-							min: 0,
-							max: 2000,
-							fallback: 0,
-							after: () => {
-								// The size cap depends on large file storage: re-apply it, and warn when LFS can never apply.
-								s.maxFileSizeMB = Math.min(maxSizeCap(), s.maxFileSizeMB);
-								void save();
-								if (s.lfsThresholdMB > 0 && s.lfsThresholdMB >= s.maxFileSizeMB) new Notice(t("s.lfsAboveMax", { max: s.maxFileSizeMB }), 8000);
-								this.refresh();
-							},
-						}),
-					},
 				],
 			},
 			{
@@ -654,12 +515,34 @@ export class VaultSyncSettingTab extends PluginSettingTab {
 				collapsed: true,
 				items: [
 					{ name: "", desc: t("s.sharedIntro"), render: () => undefined, searchable: false },
+					// P5: o interruptor fica neste aparelho (não no data.json) e vem desligado.
+					{
+						name: t("s.sharingOn"),
+						desc: t("s.sharingOnDesc"),
+						render: (st) =>
+							st.addToggle((c) =>
+								c.setValue(p.dest.sharingEnabled()).onChange((v) => {
+									p.dest.setSharingEnabled(v);
+									this.refresh();
+								}),
+							),
+					},
 					...(s.sharedFolders ?? []).map(
 						(f): Item => ({
 							name: `${f.folder} ↔ ${f.owner}/${f.repo}`,
-							desc: t("s.sharedRowDesc", { host: HOSTS[f.provider]?.label ?? f.provider, branch: f.branch }) + (f.githubFormat ? ` · ${t("sh.ghFormat")}` : ""),
-							render: (st) =>
-								st
+							desc:
+								t("s.sharedRowDesc", { host: HOSTS[f.provider]?.label ?? f.provider, branch: f.branch }) +
+								(f.githubFormat ? ` · ${t("sh.ghFormat")}` : "") +
+								(p.dest.sharedConfirmed(f) ? "" : ` · ${t("h.sharedUnconfirmed")}`),
+							render: (st) => {
+								// Selo "sem criptografia" (021 §1): toda pasta compartilhada hoje vai em texto puro.
+								st.nameEl.createSpan({ cls: "vsg-badge vsg-badge-warn", text: t("sh.badgeOpen"), attr: { title: t("sh.badgeOpenTip"), "aria-label": t("sh.badgeOpenTip") } });
+								return (p.dest.sharedConfirmed(f)
+									? st
+									: st.addButton((b) => b.setButtonText(t("dest.confirm")).onClick(async () => {
+											if (await p.confirmSharedFolder(f)) this.refresh();
+										}))
+								)
 									.addToggle((c) =>
 										c.setValue(f.enabled).onChange(async (v) => {
 											f.enabled = v;
@@ -676,19 +559,19 @@ export class VaultSyncSettingTab extends PluginSettingTab {
 												await save();
 												this.refresh();
 											}),
-									),
+									);
+							},
 						}),
 					),
-					{
-						name: t("s.sharedAdd"),
-						render: (st) => st.addButton((b) => b.setButtonText(t("s.sharedAddBtn")).onClick(() => new SharedFolderModal(this.app, p, () => this.refresh()).open())),
-					},
+					...(p.dest.sharingEnabled()
+						? [
+								{
+									name: t("s.sharedAdd"),
+									render: (st: Setting) => st.addButton((b) => b.setButtonText(t("s.sharedAddBtn")).onClick(() => new SharedFolderModal(this.app, p, () => this.refresh()).open())),
+								} as Item,
+							]
+						: []),
 				],
-			},
-			{
-				heading: t("s.hMirror"),
-				collapsed: true,
-				items: this.mirrorItems(),
 			},
 			{
 				heading: t("s.hDevice"),
@@ -945,6 +828,20 @@ export class VaultSyncSettingTab extends PluginSettingTab {
 								}),
 							),
 					},
+					// 018, proposta 2: o log fica gravado neste aparelho; aqui dá para ver e apagar.
+					{
+						name: t("s.syncLog"),
+						desc: t("s.syncLogDesc"),
+						render: (st) =>
+							st
+								.addButton((b) => b.setButtonText(t("s.syncLogOpen")).onClick(() => p.openLog()))
+								.addButton((b) =>
+									b.setButtonText(t("s.syncLogClear")).onClick(async () => {
+										await p.clearLog();
+										new Notice(t("s.syncLogCleared"));
+									}),
+								),
+					},
 				],
 			},
 		];
@@ -1031,6 +928,8 @@ class PluginSyncModal extends Modal {
 		if (!folders.length) contentEl.createEl("p", { text: t("s.cfgNoPlugins") });
 		const s = this.plugin.settings;
 		for (const id of folders) {
+			// A pasta do GitFerry nunca sincroniza (regra fixa): não há o que escolher para ela.
+			if (id.toLowerCase() === this.plugin.manifest.id.toLowerCase()) continue;
 			let name = id;
 			try {
 				name = (JSON.parse(await adapter.read(`${dir}/${id}/manifest.json`)) as { name?: string }).name || id;
@@ -1039,10 +938,10 @@ class PluginSyncModal extends Modal {
 			}
 			new Setting(contentEl)
 				.setName(name)
-				.setDesc(id === this.plugin.manifest.id ? `${id} · ${t("s.cfgThisPlugin")}` : id)
+				.setDesc(id)
 				.addDropdown((d) =>
 					d
-						.addOptions({ default: t("s.cfgFollow"), all: t("s.cfgAll"), code: t("s.cfgCodeOnly"), settings: t("s.cfgSettingsOnly"), none: t("s.cfgNone") })
+						.addOptions({ default: t("s.cfgFollow"), settings: t("s.cfgSettingsOnly"), none: t("s.cfgNone") })
 						.setValue(s.configSync.plugins[id] ?? "default")
 						.onChange(async (v) => {
 							const plugins = { ...s.configSync.plugins };

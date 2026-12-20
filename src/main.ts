@@ -1,13 +1,15 @@
 import { apiVersion, debounce, Debouncer, normalizePath, Notice, Platform, Plugin, setIcon, TAbstractFile, TFile, TFolder } from "obsidian";
-import { HOSTS, makeRemote } from "./hosts.ts";
+import { GITHUB_API, HOSTS, makeRemote } from "./hosts.ts";
 import type { Remote } from "./remote.ts";
-import type { BlobCache, BlobCacheStore } from "./bitbucket.ts";
 import { HEALTH_VIEW, HealthView } from "./health.ts";
 import { HISTORY_VIEW, HistoryView } from "./history-view.ts";
 import type { HistoryHost } from "./history-view.ts";
 import { decodeCommitFiles, followRenames, HISTORY_PAGE, parentPathOf, replaceWithRepositoryVersion } from "./history.ts";
 import type { PathCommit } from "./history.ts";
 import { nestedHiddenIndex, VaultIO, keepSelfEnabled } from "./io.ts";
+import type { HeldPluginsStore } from "./io.ts";
+import { acceptHeld, heldStoreIn } from "./plugin-list.ts";
+import type { HeldPlugins } from "./plugin-list.ts";
 import type { Decision, SyncMode } from "./plan.ts";
 import { VaultSyncSettingTab } from "./settings-tab.ts";
 import { SyncCancelled, SyncEngine } from "./sync.ts";
@@ -21,7 +23,7 @@ import type { Layer } from "./codec.ts";
 import { b64, EncryptionLayer, unb64 } from "./crypto.ts";
 import type { EncryptionMeta } from "./crypto.ts";
 import { EncryptionUpgraded, encryptionGuard } from "./encryption.ts";
-import { LfsLayer, lfsPatternsForSubdir, lfsPatternsFrom } from "./lfs.ts";
+import { LfsGuardLayer } from "./lfs-guard.ts";
 import type { EncryptionRecord } from "./encryption.ts";
 import { EncryptionModal, readRemoteMarker } from "./encryption-ui.ts";
 import { DEFAULT_SETTINGS, emptyState } from "./types.ts";
@@ -54,17 +56,6 @@ import {
 import { t } from "./i18n.ts";
 import { DeviceFlowError, GITHUB_APP, needsRefresh, parseTokens, pollDeviceFlow, refreshAppToken, startDeviceFlow } from "./ghapp.ts";
 import type { DeviceCode } from "./ghapp.ts";
-import {
-	DeviceFlowError as GitLabFlowError,
-	GITLAB_APP,
-	needsRefresh as gitlabNeedsRefresh,
-	parseTokens as parseGitLabTokens,
-	pollDeviceFlow as pollGitLabDeviceFlow,
-	refreshAppToken as refreshGitLabToken,
-	startDeviceFlow as startGitLabDeviceFlow,
-	webBaseFromApi,
-} from "./gitlabapp.ts";
-import type { DeviceCode as GitLabDeviceCode } from "./gitlabapp.ts";
 import type { SignInFlow } from "./ghapp-ui.ts";
 import type { AppConfig, AppTokens } from "./ghapp.ts";
 import { webBase } from "./auth.ts";
@@ -75,19 +66,22 @@ import { addScopeMenuItems, emitSyncEvent, frontmatterScope, installSyncExtras, 
 import { parseSetupPayload, SETUP_ACTION } from "./setuplink.ts";
 import type { SetupPayload } from "./setuplink.ts";
 import { ApplySetupLinkModal, CreateSetupLinkModal } from "./setuplink-ui.ts";
-import { detectOtherSync } from "./othersync.ts";
-import { SharedFolderModal } from "./shared-ui.ts";
+import { detectOtherSync, originalPluginEnabled } from "./othersync.ts";
+import { DestinationGuard } from "./destination.ts";
+import { confirmOpenShare, SharedFolderModal } from "./shared-ui.ts";
+import type { RepoVisibility } from "./shared-open.ts";
 import { conflictResolver } from "./conflict-editor.ts";
 import { ChangeMarkers } from "./change-markers.ts";
-import { MirrorHost } from "./mirror.ts";
-import { dropRemovedHosts, isKnownProvider, mainSyncBlocked, removedHostNotice, syncableMirror, syncableSharedFolders } from "./removed-hosts.ts";
-import { fetchRegistry, findPluginNeeds, installPlugin, obsidianFetch } from "./pluginsync.ts";
+import { dropRemovedHosts, mainSyncBlocked, removedHostNotice, syncableSharedFolders } from "./removed-hosts.ts";
 import { localizeError, skippedLines, syncProblems } from "./errors.ts";
+import { noticeVisible } from "./notice-level.ts";
+import { type ConfigIssue, type IssueAction, SkipReporter } from "./skip-notice.ts";
+import { PersistentLog } from "./sync-log.ts";
 import type { SyncOutcome } from "./errors.ts";
-import { asText, conflictCopyOriginal, errMsg, portableNameProblem, redactSecrets, restoredCopyPath, sleep, stamp, tokenLooksLike, urlHost } from "./util.ts";
+import { asText, conflictCopyOriginal, errMsg, portableNameProblem, redactSecrets, restoredCopyPath, sleep, stamp, tokenLooksLike } from "./util.ts";
 
 type Trigger = "manual" | "startup" | "change" | "interval" | "resume" | "background" | "open" | "close";
-type Status = "idle" | "syncing" | "ok" | "error" | "offline" | "conflict" | "paused";
+type Status = "idle" | "syncing" | "ok" | "error" | "offline" | "conflict" | "paused" | "attention";
 
 export default class VaultSyncPlugin extends Plugin implements SyncHost {
 	settings!: VaultSyncSettings;
@@ -108,7 +102,7 @@ export default class VaultSyncPlugin extends Plugin implements SyncHost {
 	onProgress: ((text: string) => void) | null = null;
 	/** English message of the last failure (log and diagnostics); see lastErrorCause for display. */
 	lastError: string | null = null;
-	/** How the last finished sync ended as a whole (main repository, shared folders, mirror, files). */
+	/** How the last finished sync ended as a whole (main repository, shared folders, files). */
 	syncOutcome: SyncOutcome | null = null;
 	private syncOutcomeSeq = 0;
 	/** The error behind lastError, for translated display (status panel). */
@@ -123,6 +117,19 @@ export default class VaultSyncPlugin extends Plugin implements SyncHost {
 	private lastFailed = false;
 	private queued: { mode: SyncMode; opts: SyncOptions; manual: boolean } | null = null;
 	private logLines: string[] = [];
+	/** Log gravado em sync-log.json, na pasta do plugin, que nunca sincroniza (018, proposta 2). */
+	readonly plog = new PersistentLog(
+		{
+			exists: (p) => this.app.vault.adapter.exists(p),
+			read: (p) => this.app.vault.adapter.read(p),
+			write: (p, text) => this.app.vault.adapter.write(p, text),
+			remove: (p) => this.app.vault.adapter.remove(p),
+		},
+		`${this.manifest.dir ?? `${this.app.vault.configDir}/plugins/${this.manifest.id}`}/sync-log.json`,
+		() => this.logSecrets(),
+	);
+	/** Causa do último sync automático pulado por configuração e a regra do aviso (018, proposta 4). */
+	readonly skips = new SkipReporter();
 	private onChangeDebounced: Debouncer<[], void> | null = null;
 	private intervalId: number | null = null;
 	private nextIntervalAt = 0;
@@ -152,9 +159,12 @@ export default class VaultSyncPlugin extends Plugin implements SyncHost {
 
 	async onload() {
 		await this.loadSettings();
+		// 018, proposta 2: o log da sessão anterior volta (o Android costuma fechar o app sem aviso).
+		await this.plog.load();
+		this.logLines = [...this.plog.lines];
 		await this.loadState();
 		this.engine = new SyncEngine(this);
-		this.io = new VaultIO(this.app);
+		this.io = new VaultIO(this.app, this.heldPluginsStore);
 		await this.loadEncryption();
 
 		this.registerView(HEALTH_VIEW, (leaf) => new HealthView(leaf, this));
@@ -299,6 +309,7 @@ export default class VaultSyncPlugin extends Plugin implements SyncHost {
 
 	onunload() {
 		this.unloaded = true;
+		void this.plog.flush();
 		this.badgeTimer?.cancel();
 		this.pendingTimer?.cancel();
 		this.badges?.destroy();
@@ -401,39 +412,6 @@ export default class VaultSyncPlugin extends Plugin implements SyncHost {
 		return this.otherSync;
 	}
 	private gitignoreLines: string[] = [];
-	/** `filter=lfs` patterns from .gitattributes (this vault's, else the repository's). */
-	private lfsPatterns: string[] = [];
-	private gitattributesHead: string | null = null;
-	/** Reads .gitattributes so files tracked with `git lfs track` go to LFS whatever their size. */
-	async loadGitattributes() {
-		try {
-			const a = this.app.vault.adapter;
-			let text = (await a.exists(".gitattributes")) ? await a.read(".gitattributes") : null;
-			if (text === null && this.isConfigured() && !this.isEncrypted()) {
-				// The repository's copy, read once per head (not on every sync).
-				const head = this.state.head;
-				const sub = normalizeSubdir(this.settings.repoSubdir);
-				const key = head ? `${sub}#${head}` : null;
-				if (key && this.gitattributesHead === key) return;
-				const read = async (p: string) => {
-					const data = head ? await this.gh.getFileAt(p, head) : null;
-					return data ? new TextDecoder().decode(data) : "";
-				};
-				// A vault in a folder of the repository: the root file's anchored patterns are relative to the
-				// repository root (matched here against vault paths), and the folder's own file applies too.
-				const patterns = lfsPatternsForSubdir(lfsPatternsFrom(await read(".gitattributes")), sub);
-				if (sub) patterns.push(...lfsPatternsFrom(await read(`${sub}/.gitattributes`)));
-				this.gitattributesHead = key;
-				this.lfsPatterns = patterns;
-				return;
-			}
-			// The engine rebuilds its layers from codec() on each run; the LFS fingerprint changes with the
-			// patterns, so cached hashes are recomputed once.
-			this.lfsPatterns = lfsPatternsFrom(text ?? "");
-		} catch {
-			/* keep the previous patterns */
-		}
-	}
 	private badgeTimer: Debouncer<[], void> | null = null;
 	gitignorePatterns(): string[] {
 		return this.gitignoreLines;
@@ -479,15 +457,15 @@ export default class VaultSyncPlugin extends Plugin implements SyncHost {
 
 	private localKey(name: string): string {
 		const id = (this.app as unknown as { appId?: string }).appId ?? this.app.vault.getName();
-		return `vault-sync-git:${id}:${name}`;
+		return `gitferry:${id}:${name}`;
 	}
 	/** Device-local, vault-scoped values (Obsidian's local storage API; never synced). */
 	private localGet(name: string): string | null {
-		const v = this.app.loadLocalStorage(`vault-sync-git:${name}`) as unknown;
+		const v = this.app.loadLocalStorage(`gitferry:${name}`) as unknown;
 		return typeof v === "string" ? v : null;
 	}
 	private localSet(name: string, value: string | null) {
-		this.app.saveLocalStorage(`vault-sync-git:${name}`, value);
+		this.app.saveLocalStorage(`gitferry:${name}`, value);
 	}
 	// Secrets go to Obsidian's SecretStorage (1.11.4+, encrypted by the OS keychain where available),
 	// falling back to the vault-scoped local storage on older versions.
@@ -531,7 +509,6 @@ export default class VaultSyncPlugin extends Plugin implements SyncHost {
 	}
 	getToken(): string {
 		if (this.usingGitHubApp()) return this.appTokens()?.access ?? "";
-		if (this.usingGitLabApp()) return this.gitlabTokens()?.access ?? "";
 		const token = this.getSecret("token");
 		if (!token) return "";
 		// A pasted token is only ever sent to the host and API URL it was entered for: a synced data.json,
@@ -548,18 +525,6 @@ export default class VaultSyncPlugin extends Plugin implements SyncHost {
 	private tokenTarget(): string {
 		return `${this.settings.provider ?? "github"}|${this.getApiBase().replace(/\/+$/, "")}`;
 	}
-	/** After the user changes the API URL in settings themselves, the token follows it. */
-	rebindToken() {
-		// Only within the same host (e.g. fixing a typo in a self-hosted URL): a token entered for another
-		// host stays hidden until a new one is pasted.
-		// Same provider and same server (host name and port), e.g. a changed path or http→https. An unbound
-		// token is left to getToken, which only adopts it when its format fits the host.
-		const bound = this.localGet("token:for");
-		const provider = this.settings.provider ?? "github";
-		if (!this.getSecret("token") || bound === null || !bound.startsWith(`${provider}|`)) return;
-		const oldHost = urlHost(bound.slice(provider.length + 1));
-		if (oldHost !== null && oldHost === urlHost(this.getApiBase())) this.localSet("token:for", this.tokenTarget());
-	}
 	/** A shared folder's own token, only for the host and API URL it was entered for (empty otherwise). */
 	sharedToken(def: SharedFolder): string {
 		const token = this.getSecret(`token-shared-${def.id}`);
@@ -569,10 +534,6 @@ export default class VaultSyncPlugin extends Plugin implements SyncHost {
 		if (bound === null) this.localSet(`token-shared-for:${def.id}`, target);
 		else if (bound !== target) return "";
 		return token;
-	}
-	/** The backup mirror's own token, bound to its host and API URL like the others. */
-	mirrorToken(def: { id: string; provider: HostKind }): string {
-		return this.sharedToken(def as SharedFolder);
 	}
 	setSharedToken(def: SharedFolder, token: string) {
 		this.setSecret(`token-shared-${def.id}`, token);
@@ -584,7 +545,6 @@ export default class VaultSyncPlugin extends Plugin implements SyncHost {
 		this.localSet("token:for", token ? this.tokenTarget() : null);
 		// Pasting a token switches this device back to token sign-in.
 		if (token && this.usingGitHubApp()) this.localSet("auth:github", null);
-		if (token && this.usingGitLabApp()) this.localSet("auth:gitlab", null);
 	}
 
 	// ---------------- Sign in with GitHub (GitHub App device flow) ----------------
@@ -611,19 +571,9 @@ export default class VaultSyncPlugin extends Plugin implements SyncHost {
 		new Notice(days <= 0 ? t("h.tokenExpiresToday") : t("h.tokenExpires", { days }), 15000);
 	}
 
-	/** The GitHub App to sign in with on this device: a custom one (Enterprise), else the built-in one on github.com. */
+	/** O GitHub App do GitFerry (só github.com). null enquanto o App não tiver Client ID: o login fica escondido. */
 	githubApp(): AppConfig | null {
-		const clientId = this.localGet("ghapp:clientId") ?? "";
-		if (clientId) return { clientId, slug: this.localGet("ghapp:slug") ?? "" };
-		const api = this.getApiBaseFor("github").replace(/\/+$/, "");
-		return GITHUB_APP.clientId && /^https:\/\/api\.github\.com$/i.test(api) ? GITHUB_APP : null;
-	}
-	setCustomGitHubApp(clientId: string, slug: string) {
-		this.localSet("ghapp:clientId", clientId || null);
-		this.localSet("ghapp:slug", slug || null);
-	}
-	customGitHubApp(): AppConfig {
-		return { clientId: this.localGet("ghapp:clientId") ?? "", slug: this.localGet("ghapp:slug") ?? "" };
+		return GITHUB_APP.clientId ? GITHUB_APP : null;
 	}
 	githubWeb(): string {
 		return webBase(this.getApiBaseFor("github"));
@@ -652,83 +602,26 @@ export default class VaultSyncPlugin extends Plugin implements SyncHost {
 		this.setSecret("ghapp", "");
 		this.localSet("auth:github", null);
 	}
-	// ---------------- Sign in with GitLab (OAuth device flow) ----------------
-
-	/** The GitLab application to sign in with: a custom one (self-managed), else the built-in one on gitlab.com. */
-	gitlabApp(): { clientId: string } | null {
-		const clientId = this.localGet("glapp:clientId") ?? "";
-		if (clientId) return { clientId };
-		const api = this.getApiBaseFor("gitlab").replace(/\/+$/, "");
-		return GITLAB_APP.clientId && /^https:\/\/gitlab\.com\/api\/v4$/i.test(api) ? GITLAB_APP : null;
-	}
-	setCustomGitLabApp(clientId: string) {
-		this.localSet("glapp:clientId", clientId || null);
-	}
-	gitlabWeb(): string {
-		return webBaseFromApi(this.getApiBaseFor("gitlab"));
-	}
-	usingGitLabApp(): boolean {
-		return this.settings.provider === "gitlab" && this.localGet("auth:gitlab") === "app";
-	}
-	/** Signed in through a host app (GitHub or GitLab) rather than a pasted token. */
+	/** Signed in through the GitHub App rather than a pasted token. */
 	usingSignIn(): boolean {
-		return this.usingGitHubApp() || this.usingGitLabApp();
-	}
-	/** GitLab sign-in tokens, only for the server and application that issued them. */
-	gitlabTokens(): AppTokens | null {
-		const tokens = parseGitLabTokens(this.getSecret("glapp"));
-		if (!tokens) return null;
-		const web = (tokens as { web?: string }).web;
-		const clientId = (tokens as { clientId?: string }).clientId;
-		// Tokens without a record of the server that issued them are never used (they could go anywhere).
-		if (!web || web !== this.gitlabWeb() || (clientId && clientId !== this.gitlabApp()?.clientId)) return null;
-		return tokens;
-	}
-	signedInWithGitLab(tokens: AppTokens, web = this.gitlabWeb(), clientId = this.gitlabApp()?.clientId) {
-		this.authGen++;
-		this.setSecret("glapp", JSON.stringify({ ...tokens, web, clientId }));
-		this.localSet("auth:gitlab", "app");
-		this.expiredNoticeShown = false;
-	}
-	signOutGitLab() {
-		this.authGen++;
-		this.setSecret("glapp", "");
-		this.localSet("auth:gitlab", null);
+		return this.usingGitHubApp();
 	}
 	/** Bumped on sign-out and when a token is pasted: a refresh or sign-in finishing later is dropped. */
 	authGen = 0;
-	/** Main-host credentials for a shared folder or mirror on the same host (never sent to another host). */
-	borrowedAuth(provider: string): { token: string; bearer: boolean; onUnauthorized: (failed: string) => Promise<boolean> } {
+	/** Main-host credentials for a shared folder on the same host (never sent to another host). */
+	borrowedAuth(provider: string): { token: string; onUnauthorized: (failed: string) => Promise<boolean> } {
 		const same = provider === this.settings.provider;
 		return {
 			token: same ? this.getToken() : "",
-			bearer: same && provider === "gitlab" && this.usingGitLabApp(),
 			onUnauthorized: (failed) => (same ? this.ensureFreshToken(true, failed) : Promise.resolve(false)),
 		};
 	}
-	/** True when signed in through a host app and its tokens are present and valid for this server. */
+	/** True when signed in through the GitHub App and its tokens are present and valid. */
 	signedInNow(): boolean {
-		return this.usingGitLabApp() ? !!this.gitlabTokens() : this.usingGitHubApp() ? !!this.appTokens() : false;
+		return this.usingGitHubApp() ? !!this.appTokens() : false;
 	}
 	/** The device-flow steps for the sign-in dialog. */
-	signInFlow(kind: "github" | "gitlab"): SignInFlow {
-		if (kind === "gitlab") {
-			let code: GitLabDeviceCode | null = null;
-			return {
-				title: t("app.signInGitLab"),
-				host: "GitLab",
-				available: () => !!this.gitlabApp(),
-				start: async () => (code = await startGitLabDeviceFlow(this.gitlabWeb(), this.gitlabApp()!.clientId)),
-				finish: async (isCancelled) => {
-					const web = this.gitlabWeb();
-					const clientId = this.gitlabApp()!.clientId;
-					const tokens = await pollGitLabDeviceFlow(web, clientId, code!, { isCancelled });
-					if (isCancelled()) return;
-					this.signedInWithGitLab(tokens, web, clientId);
-					this.settingTab?.redraw();
-				},
-			};
-		}
+	signInFlow(): SignInFlow {
 		let code: DeviceCode | null = null;
 		let web = "";
 		let clientId = "";
@@ -754,42 +647,31 @@ export default class VaultSyncPlugin extends Plugin implements SyncHost {
 
 	/**
 	 * Make sure the sign-in token is valid, refreshing it shortly before it expires (or right away
-	 * when `force`, after a 401). Only one refresh runs at a time: GitHub and GitLab rotate refresh
+	 * when `force`, after a 401). Only one refresh runs at a time: GitHub rotates refresh
 	 * tokens, so two concurrent refreshes would sign the device out. Returns true when a usable token exists.
 	 */
 	ensureFreshToken(force = false, failedToken?: string): Promise<boolean> {
 		// A pasted token can't be renewed: retrying a 401 with it would fail again.
 		if (!this.usingSignIn()) return Promise.resolve(!force && !!this.getToken());
 		if (this.refreshing) return this.refreshing;
-		const gitlab = this.usingGitLabApp();
-		const before = gitlab ? this.gitlabTokens() : this.appTokens();
+		const before = this.appTokens();
 		if (!before) {
 			// Signed in, but no usable sign-in here (for example one made with an app that no longer exists).
 			if (!this.expiredNoticeShown) {
 				this.expiredNoticeShown = true;
-				new Notice(t("app.expiredSession", { host: gitlab ? "GitLab" : "GitHub" }), 10000);
+				new Notice(t("app.expiredSession", { host: "GitHub" }), 10000);
 			}
 			return Promise.resolve(false);
 		}
 		// Another request already renewed it: just retry with the new token.
 		if (failedToken && before.access !== failedToken) return Promise.resolve(true);
-		if (!force && !(gitlab ? gitlabNeedsRefresh(before) : needsRefresh(before))) return Promise.resolve(true);
+		if (!force && !needsRefresh(before)) return Promise.resolve(true);
 		const gen = this.authGen;
 		let run!: Promise<boolean>;
 		run = (async () => {
 			// Yield first, so `this.refreshing` is set before an early failure clears it in `finally`.
 			await Promise.resolve();
 			try {
-				if (gitlab) {
-					const app = this.gitlabApp();
-					if (!app || !before.refresh) throw new DeviceFlowError("bad_refresh_token");
-					const web = this.gitlabWeb();
-					const fresh = await refreshGitLabToken(web, app.clientId, before.refresh);
-					// Signed out, or a token pasted, while refreshing: don't sign back in.
-					if (gen !== this.authGen) return false;
-					this.signedInWithGitLab(fresh, web, app.clientId);
-					return true;
-				}
 				const app = this.githubApp();
 				if (!app || !before.refresh) throw new DeviceFlowError("bad_refresh_token");
 				const fresh = await refreshAppToken(this.githubWeb(), app.clientId, before.refresh);
@@ -798,9 +680,9 @@ export default class VaultSyncPlugin extends Plugin implements SyncHost {
 				return true;
 			} catch (e) {
 				this.log(`Sign-in refresh failed: ${errMsg(e)}`);
-				if ((e instanceof DeviceFlowError || e instanceof GitLabFlowError) && e.code !== "http" && !this.expiredNoticeShown) {
+				if (e instanceof DeviceFlowError && e.code !== "http" && !this.expiredNoticeShown) {
 					this.expiredNoticeShown = true;
-					new Notice(t("app.expiredSession", { host: gitlab ? "GitLab" : "GitHub" }), 10000);
+					new Notice(t("app.expiredSession", { host: "GitHub" }), 10000);
 				}
 				return false;
 			} finally {
@@ -818,23 +700,10 @@ export default class VaultSyncPlugin extends Plugin implements SyncHost {
 		if (!this.remoteCache || this.remoteCache.kind !== key) {
 			this.remoteCache = {
 				kind: key,
-				remote: makeRemote(
-					kind,
-					() => ({ token: this.getToken(), apiBase: this.getApiBaseFor(kind), owner, repo, onUnauthorized: (failed) => this.ensureFreshToken(true, failed), bearer: kind === "gitlab" && this.usingGitLabApp() }),
-					this.blobCacheStore(`${this.settings.owner}-${this.settings.repo}`),
-				),
+				remote: makeRemote(kind, () => ({ token: this.getToken(), apiBase: this.getApiBaseFor(kind), owner, repo, onUnauthorized: (failed) => this.ensureFreshToken(true, failed) })),
 			};
 		}
 		return this.remoteCache.remote;
-	}
-	/** Per-repository hash cache for hosts without blob hashes (Bitbucket). Never synced. */
-	blobCacheStore(key: string): BlobCacheStore {
-		const path = normalizePath(this.stateFilePath.replace(/sync-state\.json$/, `sync-state-cache-${key.replace(/[^A-Za-z0-9._-]+/g, "_")}.json`));
-		const adapter = this.app.vault.adapter;
-		return {
-			load: async () => (await adapter.exists(path) ? (JSON.parse(await adapter.read(path)) as BlobCache) : null),
-			save: async (c) => adapter.write(path, JSON.stringify(c)),
-		};
 	}
 	/** An error as shown to the user: translated, with this repository's host as the default host name. */
 	errorText(e: unknown): string {
@@ -844,19 +713,13 @@ export default class VaultSyncPlugin extends Plugin implements SyncHost {
 	hostLabel(): string {
 		return HOSTS[this.settings.provider ?? "github"].label;
 	}
-	// The API URL is per device and per provider (a synced data.json must never redirect the token).
+	// Só github.com: a URL da API não é mais configurável (nem por aparelho, nem pelo data.json), então o
+	// token nunca vai para outro servidor. Um valor antigo `apiBase:*` no armazenamento local é ignorado.
 	getApiBase(): string {
-		return this.getApiBaseFor(this.settings.provider ?? "github");
+		return GITHUB_API;
 	}
-	getApiBaseFor(kind: HostKind): string {
-		try {
-			return this.localGet(`apiBase:${kind}`) || HOSTS[kind].defaultApi;
-		} catch {
-			return HOSTS[kind].defaultApi;
-		}
-	}
-	setApiBase(url: string) {
-		this.localSet(`apiBase:${this.settings.provider ?? "github"}`, url);
+	getApiBaseFor(_kind?: HostKind): string {
+		return GITHUB_API;
 	}
 	deviceName(): string {
 		let name = "";
@@ -942,7 +805,7 @@ export default class VaultSyncPlugin extends Plugin implements SyncHost {
 	}
 	// ---------------- encryption ----------------
 
-	/** The encryption layer while the key is on this device (used by the mirror too). */
+	/** The encryption layer while the key is on this device. */
 	encryptionLayer(): EncryptionLayer | null {
 		return this.encLayer;
 	}
@@ -1067,130 +930,56 @@ export default class VaultSyncPlugin extends Plugin implements SyncHost {
 		await this.shared?.loaded;
 		return hosts;
 	}
-	/**
-	 * Settings-folder sync with "install plugins from official releases": plugins turned on (or updated)
-	 * on another device are installed here from the community registry, after asking. A declined
-	 * version isn't offered again.
-	 */
-	private offeringPlugins = false;
-	private async offerPluginInstalls() {
-		if (this.offeringPlugins) return;
-		this.offeringPlugins = true;
+	/** Destino do sync que precisa de confirmação neste aparelho (null quando está tudo certo). */
+	destinationPending(): "unconfirmed" | "changed" | null {
+		if (!this.settings.owner || !this.settings.repo) return null;
+		const d = this.dest.check(this.settings);
+		return d === "ok" ? null : d;
+	}
+	/** Mostra o destino atual e só o aceita com confirmação explícita (A2). */
+	async confirmDestination(): Promise<boolean> {
+		const s = this.settings;
+		if (!this.destinationPending()) {
+			new Notice(t("m.destOk"));
+			return true;
+		}
+		const items = [`${s.owner}/${s.repo}`, `${t("s.branch")}: ${s.branch}`];
+		if (s.repoSubdir) items.push(`${t("dest.subdir")}: ${s.repoSubdir}`);
+		const ok = await confirmPlan(this.app, t("dest.title"), t("dest.body"), [{ title: t("dest.where"), items }], t("dest.confirm"), true);
+		if (!ok) return false;
+		this.dest.confirm(s);
+		this.log(`Sync destination confirmed on this device: ${s.owner}/${s.repo} (${s.branch}).`);
+		return true;
+	}
+	/** Confirma uma pasta compartilhada que chegou pelo data.json (F1-5). */
+	async confirmSharedFolder(f: SharedFolder): Promise<boolean> {
+		const ok = await confirmPlan(this.app, t("dest.sharedTitle"), t("dest.sharedBody"), [{ title: t("dest.where"), items: [`${f.folder} ↔ ${f.owner}/${f.repo} (${f.branch})`] }], t("dest.confirm"), true);
+		if (!ok) return false;
+		// Pasta aberta (021 §1): a mesma confirmação de quando ela é adicionada. Se não der para ler o
+		// repositório, a visibilidade fica "desconhecida" e o nome da pasta precisa ser digitado.
+		let visibility: RepoVisibility = "unknown";
 		try {
-			await this.offerPluginInstallsNow();
-		} finally {
-			this.offeringPlugins = false;
+			const info = await this.sharedHostsCached().find((h) => h.def.id === f.id)?.gh.getRepo();
+			if (info) visibility = info.private ? "private" : "public";
+		} catch {
+			/* fica "unknown" */
 		}
-	}
-	private async offerPluginInstallsNow() {
-		const cs = this.settings.configSync;
-		if (!this.settings.syncConfigDir || !cs.installFromReleases || !cs.pluginCode || !cs.pluginList) return;
-		const a = this.app.vault.adapter;
-		const cfg = this.app.vault.configDir;
-		const declined = new Set((this.localGet("declinedInstalls") ?? "").split("\n").filter(Boolean));
-		// The community list is only downloaded when a plugin still needs installing and wasn't declined.
-		const { needs } = await findPluginNeeds(
-			{
-				exists: (p) => a.exists(p),
-				read: async (p) => {
-					const text = await a.read(p);
-					if (!p.endsWith("/manifest.json")) return text;
-					try {
-						const m = JSON.parse(text) as { id?: string; version?: string };
-						if (declined.has(`${m.id}@${m.version}`)) throw new Error("declined");
-					} catch (e) {
-						if (e instanceof Error && e.message === "declined") return "{}";
-					}
-					return text;
-				},
-			},
-			cfg,
-			() => fetchRegistry(),
-			new Set((this.localGet("pluginUpdatesPending") ?? "").split("\n").filter(Boolean)),
-		);
-		const offer = needs.filter((n) => !declined.has(`${n.id}@${n.version}`));
-		if (!offer.length) return;
-		const items = offer.map((n) => `${n.name} ${n.version} (${n.repo})`);
-		const ok = await confirmPlan(this.app, t("pi.title"), t("pi.body"), [{ title: t("pi.list"), items }], t("pi.install"));
-		if (!ok) {
-			for (const n of offer) declined.add(`${n.id}@${n.version}`);
-			this.localSet("declinedInstalls", [...declined].join("\n"));
-			return;
-		}
-		const done: string[] = [];
-		for (const n of offer) {
-			try {
-				await installPlugin(n, { transport: obsidianFetch, write: (p, d) => a.writeBinary(p, d), mkdir: async (p) => {
-					if (!(await a.exists(p))) await a.mkdir(p);
-				} }, cfg);
-				done.push(n.name);
-			} catch (e) {
-				this.log(`Installing ${n.id} ${n.version} failed: ${errMsg(e)}`);
-				new Notice(t("pi.failed", { name: n.name, error: this.errorText(e) }), 8000);
-			}
-		}
-		if (done.length) new Notice(t("pi.done", { list: done.join(", ") }), 12000);
-		// Installed (or declined above): no longer pending.
-		const pending = (this.localGet("pluginUpdatesPending") ?? "").split("\n").filter((id) => id && !offer.some((n) => n.id === id && done.includes(n.name)));
-		this.localSet("pluginUpdatesPending", pending.join("\n") || null);
-	}
-
-	private mirrorHost: { sig: string; host: MirrorHost } | null = null;
-	/** The backup mirror for the current settings (rebuilt when its target changes). */
-	async mirror(): Promise<MirrorHost | null> {
-		const m = syncableMirror(this.settings.mirror);
-		if (!m) return null;
-		const sig = JSON.stringify(m);
-		if (!this.mirrorHost || this.mirrorHost.sig !== sig) {
-			const host = new MirrorHost(this, m);
-			await host.loadState();
-			this.mirrorHost = { sig, host };
-		}
-		return this.mirrorHost.host;
-	}
-	/** The mirror's last result, for the status panel (null when no mirror ran yet). */
-	mirrorStatus(): { label: string; lastSync: number; lastError: string | null } | null {
-		const m = this.settings.mirror;
-		const h = this.mirrorHost?.host;
-		if (!m?.enabled || !isKnownProvider(m.provider)) return null;
-		return { label: `${HOSTS[m.provider].label} ${m.owner}/${m.repo}`, lastSync: h?.lastSync ?? 0, lastError: h?.lastError ?? null };
-	}
-	/** Uploads this vault to the backup mirror (push only). Returns an error message, or null. */
-	private async syncMirror(guardKept: string[] = []): Promise<string | null> {
-		const h = await this.mirror();
-		if (!h || this.settings.mode === "pull") return null;
-		try {
-			// Deletions held back at the delete guard are held back on the mirror too.
-			const r = await h.engine.run("push", guardKept.length ? { defer: new Set(guardKept) } : {});
-			// Turning encryption on: the mirror's old plaintext files are removed once (they stay in its history).
-			const fp = this.encLayer?.id ?? "";
-			const key = `mirrorPlainGone:${h.target.provider}:${h.target.owner}/${h.target.repo}`;
-			if (fp && this.localGet(key) !== fp) {
-				await h.engine.removeUnencryptedFiles(async () => true);
-				this.localSet(key, fp);
-			}
-			h.lastError = null;
-			h.lastSync = Date.now();
-			if (!r.upToDate) h.log(`Mirrored: ↑${r.uploaded.length} ✕${r.deletedRemote.length}`);
-			return null;
-		} catch (e) {
-			if (e instanceof SyncCancelled) return null;
-			h.lastError = localizeError(e);
-			h.log(`Mirror failed: ${errMsg(e)}`);
-			return localizeError(e);
-		}
+		if (!(await confirmOpenShare(this.app, { folder: f.folder, repo: `${f.owner}/${f.repo}`, vaultEncrypted: this.isEncrypted(), visibility }))) return false;
+		this.dest.confirmShared(f);
+		return true;
 	}
 
 	private async syncShared(mode: SyncMode): Promise<string[]> {
 		const errors: string[] = [];
 		for (const h of await this.sharedHosts()) {
 			if (!h.activeOnThisDevice()) continue;
+			// P5/F1-5: compartilhamento desligado neste aparelho, ou pasta não escolhida aqui: não sincroniza.
+			if (!this.dest.sharedAllowed(h.def)) continue;
 			try {
 				const r = await h.engine.run(mode);
 				h.lastError = null;
 				h.lastSync = Date.now();
 				if (!r.upToDate) h.log(`Synced: ↓${r.downloaded.length} ↑${r.uploaded.length} merged ${r.merged.length}`);
-				for (const url of r.pullRequests ?? []) this.notify(t("m.prOpened", { folder: h.def.folder, url }), true);
 			} catch (e) {
 				if (e instanceof SyncCancelled) continue;
 				h.lastError = localizeError(e);
@@ -1202,8 +991,8 @@ export default class VaultSyncPlugin extends Plugin implements SyncHost {
 	}
 
 	codec(enc: EncryptionLayer | null = this.encLayer): Codec {
-		// LFS is always present for reading pointers; it only uploads when a threshold is set.
-		const lfs = new LfsLayer(this.gh, (this.settings.lfsThresholdMB ?? 0) * 1024 * 1024, undefined, this.lfsPatterns);
+		// Sem suporte a LFS: a guarda impede que um ponteiro LFS seja gravado como se fosse o arquivo.
+		const lfs = new LfsGuardLayer();
 		const layers: Layer[] = enc ? [enc, lfs] : [lfs];
 		// The vault in a folder of the repository: last, so encrypted names go inside that folder.
 		const sub = normalizeSubdir(this.settings.repoSubdir);
@@ -1266,7 +1055,6 @@ export default class VaultSyncPlugin extends Plugin implements SyncHost {
 	/** Applies a confirmed setup link to this vault, then continues in the setup wizard. */
 	async applySetupPayload(s: SetupPayload, token: string) {
 		this.settings.provider = s.provider;
-		this.setApiBase(s.api ?? HOSTS[s.provider].defaultApi);
 		this.settings.owner = s.owner;
 		this.settings.repo = s.repo;
 		this.settings.branch = s.branch;
@@ -1340,6 +1128,64 @@ export default class VaultSyncPlugin extends Plugin implements SyncHost {
 
 	// ---------------- persistence ----------------
 
+	/**
+	 * Plugins ligados pelo repositório e retidos neste aparelho (P4). Ficam no estado do sync, não no
+	 * armazenamento local (F2-3): perder um sem o outro faria este aparelho desligar os plugins nos outros.
+	 */
+	readonly heldPluginsStore: HeldPluginsStore = heldStoreIn(() => this.state);
+	/** Versões de teste da Fase 2 guardavam os retidos no armazenamento local: muda uma vez para o estado. */
+	private migrateHeldPlugins() {
+		const old = this.localGet("heldPlugins");
+		if (old === null) return;
+		if (!this.state.heldPlugins) {
+			try {
+				this.heldPluginsStore.set(heldStoreIn(() => ({ heldPlugins: JSON.parse(old) as HeldPlugins })).get());
+			} catch {
+				/* valor estragado: descarta */
+			}
+		}
+		this.localSet("heldPlugins", null);
+	}
+	/** Grava a escolha agora; com um sync rodando, ele grava o estado inteiro ao terminar. */
+	private async saveHeldDecision() {
+		if (!this.syncing) await this.saveState();
+	}
+	private askingHeld = false;
+	/** Depois do sync: pergunta se liga aqui os plugins que outro aparelho ligou (P4). Recusa = não perguntar de novo. */
+	async offerHeldPlugins() {
+		const st = this.heldPluginsStore.get();
+		const ask = st.held.filter((id) => !st.declined.includes(id));
+		if (!ask.length || this.askingHeld) return;
+		this.askingHeld = true;
+		try {
+			const ok = await confirmPlan(this.app, t("hp.title"), t("hp.body"), [{ title: t("hp.list"), items: ask }], t("hp.turnOn"), true);
+			const now = this.heldPluginsStore.get();
+			const a = this.app.vault.adapter;
+			const path = `${this.app.vault.configDir}/community-plugins.json`;
+			if (!ok) {
+				this.heldPluginsStore.set({ ...now, declined: [...new Set([...now.declined, ...ask])] });
+				await this.saveHeldDecision();
+				return;
+			}
+			const disk = (await a.exists(path)) ? await a.readBinary(path) : null;
+			const r = acceptHeld(disk, now, ask);
+			await a.writeBinary(path, r.write);
+			this.heldPluginsStore.set(r.state);
+			await this.saveHeldDecision();
+			// Liga já, se o Obsidian expuser a função (API interna); senão vale no próximo início.
+			const plugins = (this.app as unknown as { plugins?: { enablePluginAndSave?: (id: string) => Promise<unknown> } }).plugins;
+			for (const id of ask) await plugins?.enablePluginAndSave?.(id)?.catch?.(() => undefined);
+			new Notice(t("hp.done", { list: ask.join(", ") }), 10000);
+		} catch (e) {
+			this.log(`Couldn't turn on held plugins: ${errMsg(e)}`);
+		} finally {
+			this.askingHeld = false;
+		}
+	}
+
+	/** Carimbo local do destino e das pastas compartilhadas (A2/F1-5): só ações neste aparelho valem. */
+	readonly dest = new DestinationGuard({ get: (k) => this.localGet(k), set: (k, v) => this.localSet(k, v) });
+
 	async loadSettings() {
 		const saved = (await this.loadData()) as Partial<VaultSyncSettings> | null;
 		const next: VaultSyncSettings = Object.assign({}, DEFAULT_SETTINGS, saved);
@@ -1352,15 +1198,16 @@ export default class VaultSyncPlugin extends Plugin implements SyncHost {
 			Object.assign(this.settings, next);
 		} else this.settings = next;
 		this.handleRemovedHosts();
+		// Veio do disco (início, ou data.json alterado por fora): nada aqui conta como escolha deste aparelho.
+		this.dest.onLoad(this.settings);
 	}
 	/**
-	 * Gitee and Azure DevOps were removed in 1.4.0. Settings that still use them pause instead of switching
-	 * host (which could push the vault to another repository); files are never touched. One notice per device.
+	 * O GitFerry só fala com o GitHub. Configurações com outro host pausam em vez de trocar de host (o que
+	 * poderia mandar o vault para outro repositório); nenhum arquivo é tocado. Um aviso por aparelho.
 	 */
 	private handleRemovedHosts() {
 		const r = dropRemovedHosts(this.settings);
 		if (r.main) this.log(`Host "${r.main.provider}" is no longer supported (${r.main.owner}/${r.main.repo}): sync paused until another host is set up.`);
-		if (r.mirror) this.log(`Backup mirror host "${r.mirror.provider}" is no longer supported (${r.mirror.owner}/${r.mirror.repo}): mirror turned off.`);
 		for (const f of r.shared) this.log(`Shared folder ${f}: its host is no longer supported; it is skipped.`);
 		const kind = removedHostNotice(r, this.settings);
 		if (!kind) return;
@@ -1375,6 +1222,8 @@ export default class VaultSyncPlugin extends Plugin implements SyncHost {
 	async saveSettings() {
 		// A repository entered after a removed host: sync can run again.
 		if (this.settings.removedHost && this.settings.owner && this.settings.repo) delete this.settings.removedHost;
+		// Salvo pela interface do plugin: um destino ou pasta compartilhada novos foram escolhidos aqui.
+		this.dest.onSave(this.settings);
 		await this.saveData(this.settings);
 		// Scope settings may have changed: rescan everything next time.
 		this.fullScanNeeded = true;
@@ -1390,6 +1239,7 @@ export default class VaultSyncPlugin extends Plugin implements SyncHost {
 	}
 	async loadState() {
 		this.state = await readState(this.app.vault.adapter, this.stateFilePath, this.deviceId(), (m) => this.log(m));
+		this.migrateHeldPlugins();
 	}
 	async saveState() {
 		await writeState(this.app.vault.adapter, this.stateFilePath, this.state, this.deviceId());
@@ -1500,16 +1350,15 @@ export default class VaultSyncPlugin extends Plugin implements SyncHost {
 	// ---------------- logging / UI ----------------
 
 	log(msg: string) {
-		const line = `${stamp()}  ${msg}`;
+		// A linha já sai limpa (sem token, sem quebra de linha) para a memória e para o disco (A15).
+		const line = this.plog.add(`${stamp()}  ${msg}`);
 		this.logLines.push(line);
 		if (this.logLines.length > 300) this.logLines.shift();
 	}
 
-	private notify(msg: string, important = false, changedFiles = false) {
-		let lvl = this.settings.noticeLevel;
-		if (lvl === "auto") lvl = Platform.isMobile ? "changes" : "errors";
-		const show = lvl === "all" || (important && lvl !== "silent") || (lvl === "changes" && changedFiles);
-		if (show) new Notice(msg, important ? 8000 : 4000);
+	/** `manual`: o sync que a pessoa pediu sempre mostra o resultado (ver notice-level.ts). */
+	private notify(msg: string, important = false, changedFiles = false, manual = false) {
+		if (noticeVisible(this.settings.noticeLevel, Platform.isMobile, { manual, important, changedFiles })) new Notice(msg, important ? 8000 : 4000);
 	}
 
 	private setStatus(status: Status, detail = "") {
@@ -1542,6 +1391,7 @@ export default class VaultSyncPlugin extends Plugin implements SyncHost {
 			offline: "wifi-off",
 			conflict: "alert-triangle",
 			paused: "pause-circle",
+			attention: "alert-circle",
 		};
 		const last = this.state?.lastSync ? t("h.lastSync", { ago: new Date(this.state.lastSync).toLocaleTimeString() }) : t("health.notSynced");
 		const title = detail || (status === "syncing" ? t("health.syncing") : last);
@@ -1639,6 +1489,24 @@ export default class VaultSyncPlugin extends Plugin implements SyncHost {
 		setting?.open();
 		setting?.openTabById(this.manifest.id);
 	}
+	/** Segredos que nunca podem ir para o log, pelo texto exato (pega formatos de token desconhecidos). */
+	private logSecrets(): string[] {
+		const out: string[] = [];
+		try {
+			out.push(this.getToken());
+			for (const f of this.settings?.sharedFolders ?? []) out.push(this.sharedToken(f));
+		} catch {
+			/* antes de carregar as configurações: fica só a lista de formatos conhecidos */
+		}
+		return out.filter((x) => !!x);
+	}
+
+	/** Botão "Apagar log": memória e arquivo. */
+	async clearLog() {
+		await this.plog.clear();
+		this.logLines = [];
+	}
+
 	openLog() {
 		new LogModal(this.app, this.logLines).open();
 	}
@@ -1653,11 +1521,35 @@ export default class VaultSyncPlugin extends Plugin implements SyncHost {
 	// ---------------- sync ----------------
 
 	private configProblem(): string | null {
-		// Settings from a removed host (Gitee, Azure DevOps): nothing syncs until a new repository is set.
-		if (mainSyncBlocked(this.settings)) return t("m.hostRemoved");
-		if (!this.getToken()) return t("m.needToken");
-		if (!this.settings.owner || !this.settings.repo) return t("m.needRepo");
+		return this.configIssue()?.text ?? null;
+	}
+
+	/** O problema de configuração com a causa (para o painel escolher o botão certo), ou null. */
+	configIssue(): { code: ConfigIssue; text: string } | null {
+		// Settings that name another host: nothing syncs until a GitHub repository is set.
+		if (mainSyncBlocked(this.settings)) return { code: "hostRemoved", text: t("m.hostRemoved") };
+		// O plugin original ligado neste vault: os dois enviariam para o mesmo branch (corridas, cópias de conflito).
+		if (originalPluginEnabled(this.app)) return { code: "originalPluginOn", text: t("m.originalPluginOn") };
+		if (!this.getToken()) return { code: "needToken", text: t("m.needToken") };
+		if (!this.settings.owner || !this.settings.repo) return { code: "needRepo", text: t("m.needRepo") };
+		const d = this.dest.check(this.settings);
+		if (d !== "ok") {
+			const code = d === "changed" ? "destChanged" : "destUnconfirmed";
+			return { code, text: t(d === "changed" ? "m.destChanged" : "m.destUnconfirmed", { repo: `${this.settings.owner}/${this.settings.repo}` }) };
+		}
 		return null;
+	}
+
+	/** Botão ao lado do problema de configuração (painel de status): leva à correção certa para cada causa. */
+	async fixConfigIssue(action: IssueAction) {
+		if (action === "confirmDest") {
+			if (await this.confirmDestination()) void this.sync("manual");
+		} else if (action === "plugins") {
+			const setting = (this.app as unknown as { setting?: { open(): void; openTabById(id: string): void } }).setting;
+			setting?.open();
+			setting?.openTabById("community-plugins");
+		} else if (action === "settings") this.openSettings();
+		else this.openWizard();
 	}
 
 	/** True while the setup wizard is open: its choices (encryption, first-sync side) aren't applied yet. */
@@ -1674,11 +1566,20 @@ export default class VaultSyncPlugin extends Plugin implements SyncHost {
 		if (this.batterySaver() && (trigger === "change" || trigger === "interval" || trigger === "open" || trigger === "background")) return;
 		if (this.usingSignIn() && navigator.onLine) await this.ensureFreshToken();
 		await this.repairSelfEnabled();
-		const problem = this.configProblem();
-		if (problem) {
-			if (trigger === "manual" || trigger === "close") new Notice(problem);
+		const issue = this.configIssue();
+		if (issue) {
+			if (trigger === "manual" || trigger === "close") new Notice(issue.text);
+			// 018, proposta 4: o sync automático pulado não fica mais mudo. A barra e o painel mostram a
+			// causa; o aviso aparece uma vez por causa (ver skip-notice.ts) e respeita o nível "silencioso".
+			else {
+				// Registra no log só quando a causa muda: um sync pulado a cada edição empurraria as linhas úteis para fora.
+				if (this.skips.isNew(issue.code)) this.log(`Automatic sync skipped (${trigger}): ${issue.code}`);
+				if (this.skips.skipped(issue.code, this.settings.noticeLevel, Platform.isMobile)) new Notice(issue.text, 8000);
+			}
+			this.setStatus("attention", issue.text);
 			return;
 		}
+		if (this.skips.current) this.skips.resolved();
 		if (trigger === "manual" && this.settings.reviewBeforeManualSync && !Object.keys(opts).length && mode === this.settings.mode) {
 			return this.openReview();
 		}
@@ -1698,7 +1599,6 @@ export default class VaultSyncPlugin extends Plugin implements SyncHost {
 		}
 		this.syncing = true;
 		await this.loadGitignore();
-		await this.loadGitattributes();
 		this.changedDuringSync = false;
 		this.touchedDuringSync.clear();
 		this.onChangeDebounced?.cancel();
@@ -1716,20 +1616,10 @@ export default class VaultSyncPlugin extends Plugin implements SyncHost {
 			Object.assign(event, { upToDate: r.upToDate, uploaded: r.uploaded.length, downloaded: r.downloaded.length, deleted: r.deletedLocal.length + r.deletedRemote.length, conflicts: r.conflictCopies.length });
 			if (r.errors.length) event.error = redactSecrets(r.errors[0] ?? "");
 			const sharedErrors = opts.defer || opts.only || opts.firstSyncPrefer ? [] : await this.syncShared(mode);
-			if (sharedErrors.length) this.notify(`${t("m.sharedFailed")}\n${sharedErrors.join("\n")}`, true);
-			const mirrorError = opts.defer || opts.only || opts.firstSyncPrefer ? null : await this.syncMirror(r.guardKept ?? []);
-			if (mirrorError) this.notify(t("m.mirrorFailed", { error: mirrorError }), true);
-			const problems = syncProblems({ errors: r.errors, sharedErrors, mirrorError });
+			if (sharedErrors.length) this.notify(`${t("m.sharedFailed")}\n${sharedErrors.join("\n")}`, true, false, trigger === "manual");
+			const problems = syncProblems({ errors: r.errors, sharedErrors });
 			this.syncOutcome = { seq: ++this.syncOutcomeSeq, ok: !problems.length, problems };
-			// A plugin's manifest.json arriving through sync means it was updated on another device.
-			const cfgDir = this.app.vault.configDir;
-			const updated = r.downloaded.map((p) => new RegExp(`^${cfgDir.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}/plugins/([^/]+)/manifest\\.json$`).exec(p)?.[1]).filter((x): x is string => !!x);
-			if (updated.length) {
-				const pend = new Set((this.localGet("pluginUpdatesPending") ?? "").split("\n").filter(Boolean));
-				for (const id of updated) pend.add(id);
-				this.localSet("pluginUpdatesPending", [...pend].join("\n"));
-			}
-			if (r.downloaded.length || trigger === "startup" || trigger === "manual") void this.offerPluginInstalls().catch((e: unknown) => this.log(`Plugin check failed: ${errMsg(e)}`));
+			if (this.settings.syncConfigDir) void this.offerHeldPlugins();
 			written = new Set([...r.downloaded, ...r.merged, ...r.conflictCopies, ...r.deletedLocal]);
 			// Files the sync moved here (renames from another device, a folder renamed by letter case):
 			// their rename events are the sync's own, not edits on this device.
@@ -1771,6 +1661,8 @@ export default class VaultSyncPlugin extends Plugin implements SyncHost {
 		} finally {
 			this.syncing = false;
 			this.syncContext = { trigger: "manual", message: null };
+			// Uma gravação pequena por sync (só se houve linha nova): o log sobrevive ao app ser fechado.
+			void this.plog.flush();
 			emitSyncEvent(this.app, SYNC_DONE_EVENT, event);
 			this.updateStatusExtras();
 			this.changeMarkers?.refresh();
@@ -1796,7 +1688,7 @@ export default class VaultSyncPlugin extends Plugin implements SyncHost {
 		if (r.upToDate) {
 			this.log(`Up to date (${trigger}).`);
 			this.setStatus(this.conflictCopies().length ? "conflict" : "ok");
-			if (trigger === "manual") this.notify(t("notice.upToDate"));
+			if (trigger === "manual") this.notify(t("notice.upToDate"), false, false, true);
 			return;
 		}
 		const parts: string[] = [];
@@ -1808,16 +1700,15 @@ export default class VaultSyncPlugin extends Plugin implements SyncHost {
 		this.log(`Sync done (${trigger}, ${r.mode}, ${ms} ms): ${summary}`);
 		for (const s of r.skipped) this.log(`Skipped ${s}`);
 
-		for (const url of r.pullRequests ?? []) this.notify(t("m.prOpened", { folder: this.app.vault.getName(), url }), true);
 		if (r.errors.length) {
 			this.setStatus("error", t("m.filesFailed", { n: r.errors.length }));
-			this.notify(t("notice.errors", { n: r.errors.length }), true);
+			this.notify(t("notice.errors", { n: r.errors.length }), true, false, trigger === "manual");
 		} else if (r.conflictCopies.length) {
 			this.setStatus("conflict", t("m.copiesCreated", { n: r.conflictCopies.length }));
-			this.notify(t("notice.conflicts", { n: r.conflictCopies.length }), true);
+			this.notify(t("notice.conflicts", { n: r.conflictCopies.length }), true, false, trigger === "manual");
 		} else {
 			this.setStatus("ok");
-			this.notify(t("notice.synced", { summary }), false, parts.length > 0);
+			this.notify(t("notice.synced", { summary }), false, parts.length > 0, trigger === "manual");
 		}
 	}
 
@@ -2249,6 +2140,7 @@ export default class VaultSyncPlugin extends Plugin implements SyncHost {
 
 	private registerCommands() {
 		this.addCommand({ id: "sync-now", name: t("cmd.sync"), callback: () => this.sync("manual") });
+		this.addCommand({ id: "confirm-destination", name: t("cmd.confirmDest"), callback: () => void this.confirmDestination() });
 		this.addCommand({ id: "review", name: t("cmd.review"), callback: () => this.openReview() });
 		this.addCommand({ id: "open-status", name: t("cmd.status"), callback: () => this.openHealth() });
 		this.addCommand({ id: "pull-now", name: t("cmd.pull"), callback: () => this.sync("manual", "pull") });
@@ -2340,7 +2232,8 @@ export default class VaultSyncPlugin extends Plugin implements SyncHost {
 				const ours = (item: string) => t("menu.prefixed", { item });
 				addScopeMenuItems(this, menu, file);
 				if (file instanceof TFolder && file.path && file.path !== "/") {
-					menu.addItem((i) => i.setTitle(ours(t("menu.shareFolder"))).setIcon("folder-sync").onClick(() => new SharedFolderModal(this.app, this, () => this.refreshHealth(), file.path).open()));
+					// P5: só com o compartilhamento ligado neste aparelho.
+					if (this.dest.sharingEnabled()) menu.addItem((i) => i.setTitle(ours(t("menu.shareFolder"))).setIcon("folder-sync").onClick(() => new SharedFolderModal(this.app, this, () => this.refreshHealth(), file.path).open()));
 					menu.addItem((i) => i.setTitle(ours(t("menu.excludeFolder"))).setIcon("eye-off").onClick(() => void this.excludeFolder(file.path)));
 					return;
 				}
@@ -2392,11 +2285,11 @@ export default class VaultSyncPlugin extends Plugin implements SyncHost {
 		const s = this.settings;
 		const api = this.getApiBase();
 		const lines = [
-			`Vault Sync for Git ${this.manifest.version} · Obsidian ${apiVersion} · ${Platform.isMobile ? "mobile" : "desktop"}${Platform.isIosApp ? " iOS" : Platform.isAndroidApp ? " Android" : Platform.isMacOS ? " macOS" : Platform.isWin ? " Windows" : Platform.isLinux ? " Linux" : ""}`,
-			`Host: ${s.provider} (${/^https?:\/\/([^/]+)/.exec(api)?.[1] ?? "?"}) · sign-in: ${this.usingGitHubApp() ? "GitHub App" : this.usingGitLabApp() ? "GitLab app" : this.getToken() ? "token" : "none"}`,
-			`Mode: ${s.mode} · conflicts: ${s.conflictStrategy} · settings folder: ${s.syncConfigDir} · hidden: ${s.syncHidden}${s.syncHiddenNested ? " (nested)" : ""} · .gitignore: ${s.useGitignore} · LFS: ${s.lfsThresholdMB} MB · encrypted: ${this.isEncrypted()}`,
+			`GitFerry ${this.manifest.version} · Obsidian ${apiVersion} · ${Platform.isMobile ? "mobile" : "desktop"}${Platform.isIosApp ? " iOS" : Platform.isAndroidApp ? " Android" : Platform.isMacOS ? " macOS" : Platform.isWin ? " Windows" : Platform.isLinux ? " Linux" : ""}`,
+			`Host: ${s.provider} (${/^https?:\/\/([^/]+)/.exec(api)?.[1] ?? "?"}) · sign-in: ${this.usingGitHubApp() ? "GitHub App" : this.getToken() ? "token" : "none"}`,
+			`Mode: ${s.mode} · conflicts: ${s.conflictStrategy} · settings folder: ${s.syncConfigDir} · hidden: ${s.syncHidden}${s.syncHiddenNested ? " (nested)" : ""} · .gitignore: ${s.useGitignore} · encrypted: ${this.isEncrypted()}`,
 			`Triggers: startup ${s.syncOnStartup}, edits ${s.syncOnChange} (${s.changeDebounceSec}s), every ${s.intervalMin} min, resume ${s.syncOnResume}, background ${s.syncOnBackground}, open ${s.syncOnOpen} · paused: ${this.isPaused()} · battery saver: ${this.batterySaver()}`,
-			`Shared folders: ${s.sharedFolders.length} · mirror: ${s.mirror?.enabled ? s.mirror.provider : "off"}`,
+			`Shared folders: ${s.sharedFolders.length}`,
 			`State: head ${this.state.head?.slice(0, 7) ?? "none"} · ${Object.keys(this.state.base).length} files · last sync ${this.state.lastSync ? new Date(this.state.lastSync).toISOString() : "never"} · on demand ${Object.keys(this.state.remoteOnly ?? {}).length}`,
 			`Last error: ${this.lastError ?? "none"}`,
 			"",

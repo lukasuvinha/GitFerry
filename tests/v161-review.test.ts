@@ -6,31 +6,28 @@ import type { EncryptionMeta } from "../src/crypto.ts";
 import { encryptionGuard, EncryptionLocked } from "../src/encryption.ts";
 import type { EncryptionRecord } from "../src/encryption.ts";
 import { closeVerdict, syncProblems } from "../src/errors.ts";
-import { compileGlobs } from "../src/glob.ts";
-import { lfsPatternsForSubdir } from "../src/lfs.ts";
 import { FakeGitHub, device } from "./support/fakes.ts";
 
 const dec = new TextDecoder();
 
 // ---------------- 2. "Sync and close" only quits after a fully successful sync ----------------
 
-test("sync outcome: file errors, shared folders and the mirror each block closing, with a reason", () => {
-	assert.deepEqual(syncProblems({ errors: [], sharedErrors: [], mirrorError: null }), []);
-	const p = syncProblems({ errors: ["a.md: boom", "b.md: boom"], sharedErrors: ["Work: offline"], mirrorError: "401" });
-	assert.equal(p.length, 3);
+test("sync outcome: file errors and shared folders each block closing, with a reason", () => {
+	assert.deepEqual(syncProblems({ errors: [], sharedErrors: [] }), []);
+	const p = syncProblems({ errors: ["a.md: boom", "b.md: boom"], sharedErrors: ["Work: offline"] });
+	assert.equal(p.length, 2);
 	assert.match(p[0], /2/);
 	assert.match(p[0], /a\.md: boom/);
 	assert.match(p[1], /Work: offline/);
-	assert.match(p[2], /401/);
 
 	// No new sync since before: stays open (offline, paused, not set up, or the error of the last run).
 	assert.equal(closeVerdict(3, { seq: 3, ok: true, problems: [] }, null).quit, false);
 	assert.equal(closeVerdict(0, null, null).quit, false);
 	const failed = closeVerdict(3, null, "network down");
 	assert.ok(!failed.quit && failed.message.includes("network down"));
-	// The main repository synced but the mirror failed: stays open and says why.
-	const partial = closeVerdict(3, { seq: 4, ok: false, problems: ["Backup mirror: 401"] }, null);
-	assert.ok(!partial.quit && partial.message.includes("Backup mirror: 401"));
+	// The main repository synced but a shared folder failed: stays open and says why.
+	const partial = closeVerdict(3, { seq: 4, ok: false, problems: ["Work: 401"] }, null);
+	assert.ok(!partial.quit && partial.message.includes("Work: 401"));
 	// Everything synced.
 	assert.equal(closeVerdict(3, { seq: 4, ok: true, problems: [] }, null).quit, true);
 });
@@ -132,18 +129,6 @@ test("history: commit lists are limited to the vault's repository folder", () =>
 	assert.equal(vaultCommitsPath(""), undefined);
 	assert.equal(vaultCommitsPath(undefined), undefined);
 	assert.equal(vaultCommitsPath("/vaults/me/"), "vaults/me");
-});
-
-// ---------------- 8. .gitattributes patterns vs repository folder ----------------
-
-test("lfs: root .gitattributes patterns are mapped to a vault kept in a repository folder", () => {
-	const pats = ["*.psd", "/vaults/me/Assets/**", "vaults/me/big/*.bin", "vaults/other/*.zip", "/top.bin", "vaults/*/media/", "**/raw/*.cr2", "/vaults"];
-	const mapped = lfsPatternsForSubdir(pats, "vaults/me");
-	assert.deepEqual(mapped, ["*.psd", "/Assets/**", "/big/*.bin", "/media", "**/raw/*.cr2", "**"]);
-	assert.deepEqual(lfsPatternsForSubdir(pats, ""), pats, "a vault at the root uses them as they are");
-	const tracked = compileGlobs(lfsPatternsForSubdir(["/vaults/me/Assets/**", "vaults/other/*.zip"], "vaults/me"));
-	assert.ok(tracked("Assets/a.png"));
-	assert.ok(!tracked("x.zip"), "another vault's pattern doesn't apply");
 });
 
 // ---------------- 11. free up space keeps `sync: false` notes ----------------

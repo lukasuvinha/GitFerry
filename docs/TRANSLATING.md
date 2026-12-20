@@ -1,6 +1,10 @@
 # Translating
 
+**English** · [Português (Brasil)](pt-BR/TRANSLATING.md)
+
 The interface follows Obsidian's language setting (*Settings → General → Language*). Every screen is translatable: settings, setup wizard, dialogs, status panel and notifications.
+
+This guide is about the plugin's interface strings. The project documentation (README, `docs/`) is in English with a Portuguese version kept alongside; see [CONTRIBUTING.md](../CONTRIBUTING.md#documentation-language).
 
 1. Copy `src/locales/zh.ts` to `src/locales/<code>.ts`, using Obsidian's language code (for example `it`, `ru`, `zh-tw`, lower case). `src/locales/en.ts` is the source of truth.
 2. Translate the values. Keep every `{placeholder}` exactly as it is; a test checks this.

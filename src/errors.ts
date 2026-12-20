@@ -27,7 +27,7 @@ export class SyncError extends Error {
 }
 
 export interface RemoteErrorInfo {
-	/** Host label ("GitHub", "GitLab"…) for the translated message. */
+	/** Host label ("GitHub") for the translated message. */
 	host?: string;
 	/** A specific translatable reason (otherwise the HTTP status decides). */
 	code?: ErrCode;
@@ -142,7 +142,7 @@ export interface FriendlyError {
 }
 
 /** Error codes that point at the same advice in the status panel. */
-const ADVICE: Partial<Record<ErrCode, "notConnected" | "badToken" | "repoMissing" | "rateLimit" | "busy" | "offline" | "encrypted" | "otherKey" | "pullOnly" | "branchMissing">> = {
+const ADVICE: Partial<Record<ErrCode, "notConnected" | "badToken" | "repoMissing" | "rateLimit" | "busy" | "offline" | "encrypted" | "otherKey" | "pullOnly" | "branchMissing" | "noWrite">> = {
 	noToken: "notConnected",
 	badToken: "badToken",
 	repoNotFound: "repoMissing",
@@ -160,6 +160,7 @@ const ADVICE: Partial<Record<ErrCode, "notConnected" | "badToken" | "repoMissing
 	overwritePullOnly: "pullOnly",
 	restorePullOnly: "pullOnly",
 	branchMissing: "branchMissing",
+	noWriteAccess: "noWrite",
 };
 
 function advice(kind: NonNullable<(typeof ADVICE)[ErrCode]>, host: string, hint: string): FriendlyError {
@@ -184,6 +185,8 @@ function advice(kind: NonNullable<(typeof ADVICE)[ErrCode]>, host: string, hint:
 			return { title: t("h.pullOnly"), hint: t("h.pullOnlyHint"), action: "settings" };
 		case "branchMissing":
 			return { title: t("h.branchMissing"), hint, action: "settings" };
+		case "noWrite":
+			return { title: t("h.noWrite"), hint, action: "settings" };
 	}
 }
 
@@ -217,7 +220,7 @@ export function friendlyError(err: unknown, host = t("err.someHost")): FriendlyE
 }
 
 
-/** How the last sync ended as a whole: the main repository, shared folders and the backup mirror. */
+/** How the last sync ended as a whole: the main repository and shared folders. */
 export interface SyncOutcome {
 	/** Increases with every finished sync, so a caller can tell its own sync from an earlier one. */
 	seq: number;
@@ -227,17 +230,16 @@ export interface SyncOutcome {
 }
 
 /** Why a finished sync didn't fully succeed (translated); empty when everything synced. */
-export function syncProblems(o: { errors: string[]; sharedErrors: string[]; mirrorError: string | null }): string[] {
+export function syncProblems(o: { errors: string[]; sharedErrors: string[] }): string[] {
 	const out: string[] = [];
 	if (o.errors.length) out.push(t("m.syncFileErrors", { count: o.errors.length, first: o.errors[0] ?? "" }));
 	if (o.sharedErrors.length) out.push(`${t("m.sharedFailed")} ${o.sharedErrors.join("; ")}`);
-	if (o.mirrorError) out.push(t("m.mirrorFailed", { error: o.mirrorError }));
 	return out;
 }
 
 /**
  * "Sync and close": quit only when the sync started after `beforeSeq` finished and everything synced
- * (main repository, shared folders, backup mirror, every file). Otherwise the message to show.
+ * (main repository, shared folders, every file). Otherwise the message to show.
  */
 export function closeVerdict(beforeSeq: number, outcome: SyncOutcome | null, lastError: string | null): { quit: true } | { quit: false; message: string } {
 	if (!outcome || outcome.seq <= beforeSeq) return { quit: false, message: lastError ? t("m.closeFailed", { error: lastError }) : t("m.closeNotSynced") };

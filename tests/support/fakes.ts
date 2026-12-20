@@ -5,6 +5,7 @@ import { SyncEngine } from "../../src/sync.ts";
 import type { SyncHost } from "../../src/sync.ts";
 import { DEFAULT_SETTINGS, emptyState } from "../../src/types.ts";
 import type { VaultSyncSettings, ConflictChoice, DeleteGuardChoice } from "../../src/types.ts";
+import type { HeldPlugins } from "../../src/plugin-list.ts";
 
 const enc = new TextEncoder();
 const dec = new TextDecoder();
@@ -334,12 +335,12 @@ export function device(name: string, gh: FakeGitHub, overrides: Partial<VaultSyn
 	const fs = new FakeFS();
 	const settings: VaultSyncSettings = { ...DEFAULT_SETTINGS, owner: "me", repo: "vault", ...overrides };
 	const calls = { deletes: 0, conflicts: 0 };
-	const host: SyncHost & { deleteChoice: DeleteGuardChoice; conflictChoice: ConflictChoice } = {
+	const host: SyncHost & { deleteChoice: DeleteGuardChoice; conflictChoice: ConflictChoice; heldPlugins?: () => HeldPlugins } = {
 		app: fs.app(),
 		settings,
 		state: emptyState(),
 		gh: gh as any,
-		stateFilePath: ".obsidian/plugins/vault-sync-git/sync-state.json",
+		stateFilePath: ".obsidian/plugins/gitferry/sync-state.json",
 		deviceName: () => name,
 		log: () => {},
 		saveState: async () => {},
@@ -354,6 +355,8 @@ export function device(name: string, gh: FakeGitHub, overrides: Partial<VaultSyn
 			return host.deleteChoice;
 		},
 	};
+	// P4/F2-3: os retidos moram no estado do sync; atalho para as asserções.
+	host.heldPlugins = () => host.state.heldPlugins ?? { held: [], declined: [] };
 	const engine = new SyncEngine(host);
 	return { fs, host, engine, calls, sync: (mode: "sync" | "push" | "pull" = "sync") => engine.run(mode) };
 }

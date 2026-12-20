@@ -65,7 +65,7 @@ export function encryptionGuard(
 		// Same salt, another content format: only accepted when this device's key opens its check value.
 		const opens = async (m: EncryptionMeta) => (theirs === 1 || theirs === 2) && (await (await EncryptionLayer.fromMaster(unb64(rec.master), m.v)).verify(m));
 		if (theirs < mine) {
-			// This device upgraded (or a mirror still has the old marker): publish the newer marker.
+			// This device upgraded (or the repository still has the old marker): publish the newer marker.
 			if (!(await opens(meta))) throw new EncryptionMismatch();
 			return JSON.stringify(rec.meta, null, 2) + "\n";
 		}

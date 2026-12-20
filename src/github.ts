@@ -55,7 +55,7 @@ function header(res: RequestUrlResponse, name: string): string | undefined {
 }
 
 // Shapes of the GitHub REST responses this client reads (only the fields used).
-interface GhRepo { private: boolean; default_branch: string; html_url: string; size: number }
+interface GhRepo { private: boolean; archived?: boolean; default_branch: string; html_url: string; size: number }
 interface GhRepoListItem { owner: { login: string }; name: string; private: boolean; updated_at: string; default_branch: string }
 interface GhRef { object: { sha: string } }
 interface GhSha { sha: string }
@@ -258,6 +258,13 @@ export class GitHub implements Remote {
 				}
 				throw codedRemoteError((m, st, i) => new GitHubError(m, st, i), "badToken", 401, "GitHub");
 			}
+			// Uma gravação no repositório recusada com 403 (o limite de requisições já foi tratado acima) ou
+			// 404 quer dizer token que lê mas não grava: fine-grained sem "Contents: Read and write", ou
+			// repositório público que não foi marcado no token. O genérico "acesso recusado" não dizia isso.
+			// A mensagem é nossa: o texto da resposta não entra, então nada que o servidor ecoe vai para o log.
+			if ((res.status === 403 || res.status === 404) && !/^(GET|HEAD)$/i.test(method) && path.startsWith(`${this.repoPath}/`)) {
+				throw codedRemoteError((m, st, i) => new GitHubError(m, st, i), "noWriteAccess", res.status, "GitHub", { repo: `${c.owner}/${c.repo}`, status: res.status });
+			}
 			throw new GitHubError(`${msg} (${method} ${path.split("?")[0]})`, res.status, { host: "GitHub" });
 		}
 		if (lastErr instanceof RemoteError) throw lastErr;
@@ -275,7 +282,7 @@ export class GitHub implements Remote {
 		return this.json<{ login: string }>("GET", "/user");
 	}
 
-	async getRepo(): Promise<{ private: boolean; default_branch: string; html_url: string; size: number } | null> {
+	async getRepo(): Promise<{ private: boolean; archived?: boolean; default_branch: string; html_url: string; size: number } | null> {
 		const res = await this.request("GET", this.repoPath, undefined, { okStatuses: [404] });
 		return res.status === 404 ? null : (res.json as GhRepo);
 	}
@@ -318,7 +325,7 @@ export class GitHub implements Remote {
 			name,
 			private: true,
 			auto_init: false,
-			description: "Obsidian vault (synced by Vault Sync for Git)",
+			description: "Obsidian vault (synced by GitFerry)",
 		});
 	}
 
@@ -399,6 +406,14 @@ export class GitHub implements Remote {
 		return res.arrayBuffer;
 	}
 
+	/**
+	 * Teste de gravação (018, proposta 3): cria o blob vazio, que só existe solto (sem commit nem branch).
+	 * 403/404 aqui vira "noWriteAccess" pela regra de request().
+	 */
+	async checkWrite(): Promise<void> {
+		await this.createBlob("");
+	}
+
 	async createBlob(base64: string): Promise<string> {
 		return (await this.json<GhSha>("POST", `${this.repoPath}/git/blobs`, { content: base64, encoding: "base64" })).sha;
 	}
@@ -452,11 +467,6 @@ export class GitHub implements Remote {
 		if (kind === "repo") return repo;
 		const tail = path ? `/${encPath(path)}` : "";
 		return `${repo}/${kind === "file" ? "blob" : "commits"}/${encPath(ref)}${tail}`;
-	}
-
-	async createPullRequest(head: string, base: string, title: string, body: string): Promise<{ url: string }> {
-		const pr = await this.json<{ html_url: string }>("POST", `${this.repoPath}/pulls`, { title, head, base, body });
-		return { url: pr.html_url };
 	}
 
 	// ---- history ----

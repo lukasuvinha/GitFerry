@@ -13,17 +13,16 @@ test("setup link: round trip with an encrypted token; the code is never in the l
 	assert.match(code, /^[A-HJ-NP-Z2-9]{4}-[A-HJ-NP-Z2-9]{4}-[A-HJ-NP-Z2-9]{4}$/);
 	const payload: SetupPayload = {
 		v: 1,
-		provider: "gitea",
-		api: "https://git.example.com/api/v1",
+		provider: "github",
 		owner: "me",
 		repo: "vault",
 		branch: "main",
 		syncConfigDir: true,
-		configSync: { ...DEFAULT_CONFIG_SYNC, pluginCode: false, plugins: { dataview: "none" } },
+		configSync: { ...DEFAULT_CONFIG_SYNC, pluginSettings: false, plugins: { dataview: "none" } },
 		token: await encryptToken("secret-token-123", code),
 	};
 	const link = buildSetupLink(payload);
-	assert.ok(link.startsWith("obsidian://vault-sync-git?s="));
+	assert.ok(link.startsWith("obsidian://gitferry?s="));
 	assert.ok(!link.includes("secret-token") && !link.includes(code.replace(/-/g, "")), "no token or code in clear text");
 	const back = parseSetupPayload(param(link));
 	assert.deepEqual(back, payload);
@@ -42,10 +41,15 @@ test("setup link: anything malformed or dangerous is rejected", () => {
 	assert.equal(parseSetupPayload(b64url({ ...ok, repo: "a b" })), null);
 	assert.equal(parseSetupPayload(b64url({ ...ok, api: "javascript:alert(1)" })), null);
 	assert.equal(parseSetupPayload(b64url({ ...ok, api: "http://evil.example.com" })), null, "plain http only for localhost");
-	assert.ok(parseSetupPayload(b64url({ ...ok, api: "http://localhost:3000/api/v1" })));
+	assert.equal(parseSetupPayload(b64url({ ...ok, api: "http://localhost:3000/api/v1" })), null, "only github.com (GitFerry)");
 	const junk = parseSetupPayload(b64url({ ...ok, syncConfigDir: "yes", configSync: { plugins: { "../x": "all" } }, extra: 1 }));
 	assert.equal(junk?.syncConfigDir, undefined, "wrong types are dropped");
 	assert.deepEqual(junk?.configSync?.plugins, {});
+	// Fase 2: um link antigo (ou forjado) não traz de volta as opções de código de plugin.
+	const legacy = parseSetupPayload(b64url({ ...ok, configSync: { pluginCode: true, installFromReleases: true, plugins: { dataview: "all", calendar: "code" } } }));
+	assert.equal("pluginCode" in (legacy?.configSync ?? {}), false);
+	assert.equal("installFromReleases" in (legacy?.configSync ?? {}), false);
+	assert.deepEqual(legacy?.configSync?.plugins, { dataview: "settings", calendar: "none" }, "'all' keeps only settings, 'code' syncs nothing");
 	assert.equal((junk as Record<string, unknown>).extra, undefined, "unknown fields are dropped");
 });
 
@@ -66,7 +70,7 @@ test("other sync tools: Obsidian Sync, sync plugins, a .git folder and cloud fol
 			},
 		},
 	};
-	assert.deepEqual(await detectOtherSync(app as never), ["Obsidian Sync", "Obsidian Git", "Remotely Save", ".git", "iCloud Drive"]);
+	assert.deepEqual(await detectOtherSync(app as never), ["Obsidian Sync", "Obsidian Git", "Remotely Save", "Vault Sync for Git", ".git", "iCloud Drive"]);
 	// The Sync core plugin is on by default without a subscription: that alone is not a warning.
 	(app as { internalPlugins: { plugins: { sync: { enabled: boolean; instance: { vaultId: string } } } } }).internalPlugins.plugins.sync.instance.vaultId = "";
 	files[".obsidian/community-plugins.json"] = "not json";

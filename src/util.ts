@@ -142,12 +142,6 @@ export function tokenLooksLike(provider: string, token: string): boolean {
 	switch (provider) {
 		case "github":
 			return /^(ghp_|github_pat_|gho_|ghu_|ghs_)[A-Za-z0-9_]+$/.test(t);
-		case "gitlab":
-			return /^glpat-[A-Za-z0-9_.-]+$/.test(t);
-		case "bitbucket":
-			return /^(ATCTT|ATBB)[A-Za-z0-9_=-]+$/.test(t) || /^[^\s:]+:\S+$/.test(t);
-		case "gitea":
-			return /^[a-f0-9]{40}$/i.test(t);
 		default:
 			return false;
 	}

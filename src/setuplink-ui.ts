@@ -89,7 +89,7 @@ export class CreateSetupLinkModal extends Modal {
 		contentEl.empty();
 		const p = this.plugin;
 		contentEl.createEl("p", { cls: "vsg-muted", text: t("link.createIntro") });
-		// Signed in with GitHub or GitLab: the new device signs in itself (its own short-lived tokens);
+		// Signed in with GitHub: the new device signs in itself (its own short-lived tokens);
 		// a sign-in token must never travel in a link.
 		const canIncludeToken = !p.usingSignIn() && !!p.getToken();
 		if (canIncludeToken) {

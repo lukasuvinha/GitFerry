@@ -8,11 +8,10 @@ import { VaultIO, nestedHiddenIndex, NESTED_WALK_MS } from "../src/io.ts";
 
 // ---- 6. push-only mode keeps both ----
 
-function pushConflict(backupMirror = false) {
+function pushConflict() {
 	const gh = new FakeGitHub();
 	const a = device("Laptop", gh);
 	const b = device("Phone", gh);
-	if (backupMirror) a.host.backupMirror = true;
 	return { gh, a, b };
 }
 
@@ -41,22 +40,6 @@ test("push only: changed here and in the repository: the repository's version is
 	await b.sync();
 	assert.equal(b.fs.text("Notes/plan.md"), "v1\nfrom the laptop\n");
 	assert.equal(b.fs.text(copy), "v1\nfrom the phone\n");
-});
-
-test("push only, backup mirror: the mirror's own edit is overwritten and never copied into the vault", async () => {
-	const { gh, a, b } = pushConflict(true);
-	a.fs.put("plan.md", "v1\n");
-	await a.sync("push");
-	await b.sync();
-	b.fs.put("plan.md", "v1\nedited in the mirror\n");
-	await b.sync();
-	a.fs.put("plan.md", "v1\nfrom the laptop\n");
-	const before = [...a.fs.files.keys()].sort();
-	const r = await a.sync("push");
-	assert.deepEqual(r.conflictCopies, []);
-	assert.deepEqual([...a.fs.files.keys()].sort(), before, "no file written into the vault");
-	assert.equal(a.fs.text("plan.md"), "v1\nfrom the laptop\n");
-	assert.equal(gh.headFiles().get("plan.md"), "v1\nfrom the laptop\n");
 });
 
 test("decide, push mode: both changed gives an upload that keeps the remote version only when asked; a local deletion still never wins over a remote edit", () => {

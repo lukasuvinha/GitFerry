@@ -1,5 +1,5 @@
 // "Sign in" dialog (device flow): shows the code, opens the host's approval page and waits. Used by
-// Sign in with GitHub and Sign in with GitLab; the host-specific steps come in as a SignInFlow.
+// Sign in with GitHub (device flow); the steps come in as a SignInFlow.
 
 import { App, Modal, Notice, Setting } from "obsidian";
 import type VaultSyncPlugin from "./main.ts";
@@ -16,7 +16,7 @@ export interface SignInCode {
 export interface SignInFlow {
 	/** Dialog title, e.g. "Sign in with GitHub". */
 	title: string;
-	/** Host name shown in the dialog ("GitHub", "GitLab"). */
+	/** Host name shown in the dialog ("GitHub"). */
 	host: string;
 	/** False when no app is set up for this server. */
 	available(): boolean;
@@ -110,6 +110,6 @@ export class DeviceSignInModal extends Modal {
 /** Sign in with GitHub (kept for callers that open it directly). */
 export class GitHubSignInModal extends DeviceSignInModal {
 	constructor(app: App, plugin: VaultSyncPlugin, onDone: (ok: boolean) => void) {
-		super(app, plugin.signInFlow("github"), onDone);
+		super(app, plugin.signInFlow(), onDone);
 	}
 }

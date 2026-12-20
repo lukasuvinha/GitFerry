@@ -1,5 +1,8 @@
-// Authentication helpers. The plugin uses personal access tokens (fine-grained recommended).
-// See docs/AUTH.md for the OAuth research and the planned GitHub App sign-in.
+// Authentication helpers. The plugin uses personal access tokens (fine-grained recommended) or the
+// GitFerry GitHub App (device flow). Only github.com is supported.
+
+/** The only API server GitFerry talks to (github.com). */
+export const GITHUB_API = "https://api.github.com";
 
 /**
  * github.com for the public API, the Enterprise host for https://HOST/api/v3, or SUB.ghe.com for
@@ -16,8 +19,8 @@ export function webBase(apiBase: string): string {
 /** Prefilled fine-grained token page (GitHub template URL: name, description, expiry, permissions). */
 export function fineGrainedTokenUrl(apiBase: string, vaultName: string): string {
 	const q = new URLSearchParams({
-		name: `Obsidian Vault Sync (${vaultName})`.slice(0, 40),
-		description: "Used by the Vault Sync for Git Obsidian plugin to sync this vault. Contents read & write on the vault repository only.",
+		name: `GitFerry (${vaultName})`.slice(0, 40),
+		description: "Used by the GitFerry Obsidian plugin to sync this vault. Contents read & write on the vault repository only.",
 		expires_in: "366",
 		contents: "write",
 	});
@@ -25,5 +28,5 @@ export function fineGrainedTokenUrl(apiBase: string, vaultName: string): string 
 }
 
 export function classicTokenUrl(apiBase: string): string {
-	return `${webBase(apiBase)}/settings/tokens/new?scopes=repo&description=${encodeURIComponent("Obsidian Vault Sync")}`;
+	return `${webBase(apiBase)}/settings/tokens/new?scopes=repo&description=${encodeURIComponent("GitFerry")}`;
 }

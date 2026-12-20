@@ -1,5 +1,5 @@
-// What the sync engine needs from a git host. Implemented for GitHub (Git Data API), Gitea/Forgejo
-// (ChangeFiles API) and GitLab (Commits API). Paths here are repository paths (after any codec).
+// What the sync engine needs from the git host. Implemented for GitHub (Git Data API) only; the
+// interface stays so the engine is tested against a fake. Paths here are repository paths (after any codec).
 
 import { RemoteError, SyncError } from "./errors.ts";
 
@@ -77,11 +77,13 @@ export class NotFastForward extends SyncError {
 export { RemoteError };
 
 export interface Remote {
-	readonly kind: "github" | "gitea" | "gitlab" | "bitbucket";
+	readonly kind: "github";
 	readonly label: string;
 
 	getUser(): Promise<{ login: string }>;
-	getRepo(): Promise<{ private: boolean; default_branch: string; html_url: string; size: number } | null>;
+	getRepo(): Promise<{ private: boolean; archived?: boolean; default_branch: string; html_url: string; size: number } | null>;
+	/** Grava um blob vazio para provar que o token tem escrita (não muda nenhum branch). */
+	checkWrite(): Promise<void>;
 	createRepo(name: string, org?: string): Promise<{ html_url: string }>;
 	listRepos(maxPages?: number): Promise<{ owner: string; name: string; private: boolean; updated: string; defaultBranch: string }[]>;
 
@@ -93,7 +95,7 @@ export interface Remote {
 	listTree(treeSha: string): Promise<TreeEntry[]>;
 	/**
 	 * Blob content by sha. `hint` (optional) says where the blob lives (repository path at commit
-	 * `ref`); hosts whose blob endpoint has a size cap (Gitea) use it to fetch large files another way,
+	 * `ref`); hosts whose blob endpoint has a size cap use it to fetch large files another way,
 	 * and throw a clear error without it rather than return empty bytes.
 	 */
 	getBlob(sha: string, hint?: BlobHint): Promise<ArrayBuffer>;
@@ -125,6 +127,4 @@ export interface Remote {
 	 * branch `ref`, or the repository itself (path ignored). Null when the host has no such page.
 	 */
 	webUrl?(kind: WebLink, path: string, ref: string): string | null;
-	/** Opens a pull/merge request from branch `head` into `base`; returns its web address. */
-	createPullRequest?(head: string, base: string, title: string, body: string): Promise<{ url: string }>;
 }

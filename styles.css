@@ -893,3 +893,13 @@
 	justify-content: flex-end;
 	gap: var(--size-4-2);
 }
+/* Selo "sem criptografia" das pastas compartilhadas (021 §1), ao lado do nome. */
+.setting-item-name .vsg-badge,
+.vsg-h-path .vsg-badge {
+	margin-left: var(--size-4-2);
+	white-space: nowrap;
+}
+/* Sync automático pulado por configuração (018, proposta 4): mesmo tom de aviso dos conflitos. */
+.vsg-attention {
+	color: var(--text-warning);
+}

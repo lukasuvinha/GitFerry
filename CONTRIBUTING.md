@@ -1,13 +1,19 @@
-# Contributing to Vault Sync for Git
+# Contributing to GitFerry
+
+**English** · [Português (Brasil)](CONTRIBUTING.pt-BR.md)
 
 Thanks for helping. Bug reports, translations and pull requests are all welcome.
+
+## Documentation language
+
+GitFerry's documentation is written in English, the language of the plugin it is based on, and every page has a Brazilian Portuguese version kept up to date alongside it: `README.pt-BR.md`, `CONTRIBUTING.pt-BR.md` and `docs/pt-BR/`. A change to an English page should update its Portuguese version in the same pull request; if you don't write Portuguese, say so in the pull request and a maintainer will update it. The changelog and release notes are in English only. Issues and pull requests can be written in English or Portuguese; issues opened by the maintainers carry both. Code, commands, file names and identifiers stay as they are. The plugin interface is translated separately into 8 languages (`src/locales/`, see [docs/TRANSLATING.md](docs/TRANSLATING.md)), and the sync log and *Copy diagnostics* stay in English so that bug reports can be read by anyone.
 
 ## Reporting a bug
 
 Open an issue with:
 
 - your Obsidian version and platform (Windows, macOS, Linux, iOS, Android)
-- the Git host (GitHub, GitLab, Gitea / Forgejo / Codeberg, Bitbucket)
+- whether end-to-end encryption and settings-folder sync are on
 - what you did, what you expected, and what happened
 - the sync log (command palette → **Show sync log**). Remove anything private first. The log never contains your token.
 
@@ -23,7 +29,7 @@ npm run lint     # Obsidian's official review rules
 npm run build    # type-check and production bundle
 ```
 
-To try a build, copy `main.js`, `manifest.json` and `styles.css` into `<test vault>/.obsidian/plugins/vault-sync-git/`. Use a throwaway vault and a throwaway repository, never your real ones.
+To try a build, copy `main.js`, `manifest.json` and `styles.css` into `<test vault>/.obsidian/plugins/gitferry/`. Use a throwaway vault and a throwaway repository, never your real ones.
 
 The live suite runs against the real GitHub API in a repository you are happy to have overwritten:
 
@@ -31,24 +37,16 @@ The live suite runs against the real GitHub API in a repository you are happy to
 VSG_LIVE_TOKEN=$(gh auth token) VSG_LIVE_REPO=owner/throwaway-repo npm run test:live
 ```
 
-Every host can be tested the same way with `tests/live/hosts.live.test.ts`. It works on a new throwaway branch and never deletes anything:
-
-```bash
-VSG_LIVE_KIND=gitlab VSG_LIVE_TOKEN=… VSG_LIVE_REPO=me/throwaway npm run test:hosts
-```
-
-`VSG_LIVE_KIND` is `github`, `gitlab`, `gitea` or `bitbucket`; set `VSG_LIVE_API` for self-hosted servers (e.g. `https://codeberg.org/api/v1`) and `VSG_LIVE_PR=1` to include the pull request test.
-
 ## Project layout
 
 | File | Purpose |
 |---|---|
 | `src/sync.ts`, `src/plan.ts` | Sync engine and three-way decisions |
 | `src/merge.ts`, `src/smartmerge.ts` | Line merge (diff3) and structure-aware merge for JSON, canvas and frontmatter |
-| `src/remote.ts`, `src/hosts.ts`, `src/removed-hosts.ts` | Host interface, registry, and the pause for removed hosts |
-| `src/github.ts`, `src/gitlab.ts`, `src/gitea.ts`, `src/bitbucket.ts` | Host clients on Obsidian's `requestUrl` |
-| `src/ghapp.ts`, `src/gitlabapp.ts`, `src/ghapp-ui.ts` | Sign in with GitHub / GitLab (device flow) |
-| `src/codec.ts`, `src/crypto.ts`, `src/lfs.ts`, `src/ghformat.ts` | Shared-folder mapping, encryption, Git LFS and GitHub-friendly Markdown layers |
+| `src/remote.ts`, `src/hosts.ts`, `src/removed-hosts.ts` | Host interface, the GitHub client factory (API pinned to github.com), and the pause for settings that name another host |
+| `src/github.ts` | GitHub client on Obsidian's `requestUrl` |
+| `src/ghapp.ts`, `src/ghapp-ui.ts` | Sign in with GitHub (device flow) |
+| `src/codec.ts`, `src/crypto.ts`, `src/lfs-guard.ts`, `src/ghformat.ts` | Shared-folder mapping, encryption, the guard against Git LFS pointers, and GitHub-friendly Markdown layers |
 | `src/conflict-editor.ts` | Keep/keep-both buttons on conflict markers in the editor |
 | `src/main.ts`, `src/settings-tab.ts`, `src/wizard.ts`, `src/health.ts`, `src/ui.ts` | Plugin, settings, setup wizard, status panel and dialogs |
 | `src/locales/` | Translations |
@@ -57,10 +55,10 @@ VSG_LIVE_KIND=gitlab VSG_LIVE_TOKEN=… VSG_LIVE_REPO=me/throwaway npm run test:
 
 - **Desktop and mobile.** The bundle may only `require("obsidian")` and the `@codemirror/*` packages Obsidian provides. No Node or Electron APIs, no native modules, no runtime dependencies. Use `requestUrl`, WebCrypto and the vault adapter.
 - **Never lose data.** Edits beat deletions, deleted files go to the trash, and anything ambiguous keeps both versions. Changes to sync decisions (`src/plan.ts`, `src/sync.ts`) need tests.
-- **Pass lint and tests.** `npm run lint` must report 0 errors and `npm test` must pass.
+- **Pass lint and tests.** `npm run lint` must report 0 errors and `npm test` must pass. New features come with tests on three levels: the happy path, bad input, and an attack or abuse case.
 - **Lockfile.** Commit `package-lock.json` whenever dependencies change, and check that `npm ci` succeeds.
 - **Strings.** Text the user sees goes through `t()` with a key in `src/locales/en.ts`. See [docs/TRANSLATING.md](docs/TRANSLATING.md).
-- Keep the docs up to date for anything users will notice: `CHANGELOG.md`, and the guide it belongs in ([setup](docs/SETUP.md), [features and commands](docs/FEATURES.md), [security](docs/SECURITY.md), [hosts and limits](docs/LIMITS.md)). The README stays a short overview: pitch, screenshots, install, quick start and the network disclosure.
+- Keep the docs up to date for anything users will notice: `CHANGELOG.md`, and the guide it belongs in ([setup](docs/SETUP.md), [features and commands](docs/FEATURES.md), [security](docs/SECURITY.md), [limits](docs/LIMITS.md)). The README stays a short overview: pitch, install, quick start and the network disclosure.
 
 ## Translations
 

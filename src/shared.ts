@@ -5,7 +5,7 @@
 import { normalizePath } from "obsidian";
 import { Codec, PrefixLayer } from "./codec.ts";
 import { GitHubFormatLayer } from "./ghformat.ts";
-import { LfsLayer } from "./lfs.ts";
+import { LfsGuardLayer } from "./lfs-guard.ts";
 import { makeRemote } from "./hosts.ts";
 import type VaultSyncPlugin from "./main.ts";
 import type { Remote } from "./remote.ts";
@@ -36,7 +36,7 @@ export class SharedFolderHost implements SyncHost {
 			const own = plugin.sharedToken(def);
 			const auth = own ? { token: own, bearer: false, onUnauthorized: () => Promise.resolve(false) } : plugin.borrowedAuth(def.provider);
 			return { ...auth, apiBase: plugin.getApiBaseFor(def.provider), owner: def.owner, repo: def.repo };
-		}, plugin.blobCacheStore(`shared-${def.id}`));
+		});
 		this.engine = new SyncEngine(this);
 	}
 
@@ -103,15 +103,12 @@ export class SharedFolderHost implements SyncHost {
 	frontmatterScope() {
 		return this.plugin.frontmatterScope();
 	}
-	conflictsAsPullRequest(): boolean {
-		return this.def.conflicts === "pr";
-	}
 	get pluginVersion(): string {
 		return this.plugin.pluginVersion;
 	}
 	codec(): Codec {
 		const prefix = new PrefixLayer(this.def.folder, this.def.subdir ?? "");
-		const lfs = new LfsLayer(this.remote, (this.plugin.settings.lfsThresholdMB ?? 0) * 1024 * 1024);
+		const lfs = new LfsGuardLayer();
 		return new Codec(this.def.githubFormat ? [prefix, new GitHubFormatLayer(), lfs] : [prefix, lfs]);
 	}
 }

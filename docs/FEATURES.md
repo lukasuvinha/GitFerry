@@ -1,6 +1,8 @@
 # Features and commands
 
-[README](../README.md) · [Setup](SETUP.md) · [Features](FEATURES.md) · [Security](SECURITY.md) · [Hosts and limits](LIMITS.md)
+**English** · [Português (Brasil)](pt-BR/FEATURES.md)
+
+[README](../README.md) · [Setup](SETUP.md) · [Features](FEATURES.md) · [Security](SECURITY.md) · [Limits](LIMITS.md)
 
 ## How a sync works
 
@@ -19,7 +21,7 @@
 - **Scope:** gitignore-style exclude patterns (`*`, `**`, `?`, `/` to anchor, `!` to re-include; the last matching pattern wins; brackets are literal) and a maximum file size. Files outside scope are never touched on either side. With *Show sync status in the file explorer* on, files and folders that don't sync are greyed out (tooltip *Not synced*). The file menu has **Git: Exclude this file from sync** and, for anything your patterns leave out, **Git: Include in sync**; **Edit exclude patterns** (command) opens the patterns in a window.
 - **Leave out a note with `sync: false`:** a note whose properties (frontmatter) say `sync: false` stays on the device: it is never uploaded, and a copy already in the repository is kept as it is (not deleted, not downloaded over the local note). Other devices sync it as usual unless their copy says the same. On by default (*Respect sync: false in frontmatter*).
 - **Vault in a folder of the repository** (Settings → *Folder in the repository*, or the wizard's repository step): keeps the vault in, say, `vaults/personal/` of a monorepo or a repository shared by several vaults. Everything outside that folder is never downloaded, changed or deleted. Changing the folder starts a fresh comparison that deletes nothing, but files already at the new location are downloaded into the vault and the vault's files are uploaded there (the plugin asks first and warns when that folder already has files). With several vaults in one repository, give each its own folder: the folders must not be nested inside each other (`vaults/a/` and `vaults/a/b/`), and no vault may use the repository root while others use subfolders, or one vault would see the other's files as its own. Each vault in a folder keeps its own end-to-end encryption marker (`<folder>/.vault-sync/encryption.json`), so encrypting one vault doesn't affect the others.
-- **Settings folder, part by part:** turn on settings-folder sync, then choose appearance and themes, CSS snippets, hotkeys, core settings, which plugins are on, plugin code and plugin settings separately. **Choose per plugin** sets single plugins to code and settings, code only, settings only, or this device only, which is useful for plugins that store device-specific paths. Your exclude patterns still have the last word.
+- **Settings folder, part by part:** turn on settings-folder sync, then choose appearance and themes, CSS snippets, hotkeys, core settings, which plugins are on, and plugin settings separately. **Choose per plugin** sets single plugins to settings or this device only, which is useful for plugins that store device-specific paths. Your exclude patterns still have the last word, except for three fixed rules: plugin code (anything in a plugin's folder except its `data.json`) never syncs, GitFerry's own folder never syncs, and plugin settings (`data.json`) only sync with end-to-end encryption on. Install plugins from the community store on each device. Plugins turned on through the repository stay off on a device until you confirm them there; plugins turned off elsewhere are turned off here too.
 - **Hidden files** (optional): files and folders at the top of the vault whose names start with a dot, such as `.github/` or `.editorconfig`. Turn on **Hidden files inside folders** to also include ones inside your notes folders (for example `Notes/.assets/`). Never `.git`, `.trash` or the settings folder.
 - **`.gitignore`** (optional): files listed in the vault's `.gitignore` files are not synced (a `.gitignore` inside a folder applies to that folder, as in Git), and the `.gitignore` files themselves sync to every device.
 - **Sync current file now** (command) syncs only the open note; everything else waits for the next sync. **Sync when opening a note** (optional) fetches its latest version first, at most every 30 seconds.
@@ -87,36 +89,18 @@ Settings → *This device only*. These are stored on the device and never synced
 
 ## Shared folders
 
-Settings → *Shared folders*. Sync one folder with its own repository, for example `Work/` ↔ `team/notes`, while the rest of your vault stays in your private repository.
+Settings → *Shared folders*. Sync one folder with its own repository, for example `Work/` ↔ `team/notes`, while the rest of your vault stays in your private repository. Sharing is **off by default** and turned on per device (*Turn on sharing on this device*); a shared folder that arrived through the plugin's settings file waits for a confirmation on each device.
 
 - The folder maps to the root of the shared repository, so collaborators can use it as a normal vault or repository, or to a folder inside it (for example `docs/`), leaving the rest of the repository alone.
-- **Conflicts as pull requests** (optional, per shared folder): when two people change the same lines, this device's version goes to a new branch with a pull request (merge request on GitLab) for the team to review, instead of a conflict copy. If the pull request can't be opened, it falls back to a conflict copy.
 - **GitHub-friendly Markdown** (optional, per shared folder): notes are stored so they read well on GitHub (wikilinks become normal links, callouts become GitHub alerts, `==highlights==` become `<mark>`), while your vault keeps the exact Obsidian text. A small hidden comment after each converted spot lets the original come back exactly; if a collaborator edits that spot on GitHub, their edit wins.
 - Right-click a folder → **Git: Share this folder with a repository…** to start.
-- Each shared folder has its own state, can use its own host and token, and syncs after the main vault. Its status appears in the status panel.
+- Each shared folder has its own state, can use its own token, and syncs after the main vault. Its status appears in the status panel.
+- **Shared folders are not end-to-end encrypted**, even when the vault is: collaborators read them on GitHub. An opt-in, encrypted sharing between GitFerry users is planned.
 - The main repository never touches shared folders.
-
-## Large files with Git LFS
-
-Settings → *Large file storage threshold*. Files at least this big go to the host's large-file storage, and the repository keeps a small pointer.
-
-- Works with GitHub, GitLab and Gitea through the standard LFS batch API. Bitbucket uses the same API but is untested.
-- Files the repository's `.gitattributes` marks `filter=lfs` (as set up by `git lfs track`) also go to LFS, whatever their size.
-- Every device reads LFS files correctly, even if it doesn't upload with LFS.
-- Turning it on converts existing large files on the next sync, without conflicts.
-- Check your host's LFS quota.
 
 ## Languages and settings search
 
 The interface follows Obsidian's language. Every screen and error message is available in English, Simplified Chinese, German, Spanish, French, Japanese, Korean and Portuguese (Brazil). Corrections are welcome, and adding a language is one file: see [docs/TRANSLATING.md](TRANSLATING.md). On Obsidian 1.13+ the plugin's settings appear in Obsidian's settings search. The sync log and *Copy diagnostics* stay in English so bug reports are readable.
-
-## Backup mirror
-
-Settings → *Backup mirror*. Every sync also uploads this vault to a second repository, on the same or another host (for example GitHub plus Codeberg). Push only: the mirror is never read back, and it follows the main repository's scope. With end-to-end encryption on, the mirror is encrypted too. It can use its own token.
-
-## Plugins from official releases
-
-With settings-folder sync on, *Install plugin code from official releases* keeps plugin versions in sync without syncing the code itself. When another device turns on or updates a community plugin, this device offers to install that exact version from the plugin's official GitHub release, as listed in Obsidian's community directory. Nobody can push plugin code to your devices through the repository.
 
 ## Control and convenience
 
@@ -132,9 +116,9 @@ With settings-folder sync on, *Install plugin code from official releases* keeps
 - **Plugin versions**: commits record the plugin version, and the status panel warns when devices run different versions.
 - **Copy diagnostics** for a bug report, with tokens hidden.
 - **Commit messages:** a template with `{{device}}`, `{{summary}}`, `{{count}}`, `{{files}}` (the changed paths, the first 10 then "and N more"), `{{trigger}}` (`manual`, `startup`, `change`, `interval`, `resume`, `background`, `open` or `close`), `{{date}}` (ISO time) and `{{date:YYYY-MM-DD HH:mm}}` (any moment.js format), with a live preview in settings. An optional second template is used for automatic syncs. **Sync with a custom message…** asks for the message of one sync.
-- **Sync and close Obsidian** (desktop command): syncs, then closes Obsidian only if every part of the sync succeeded (main repository, shared folders and mirror; otherwise it lists what failed). When a desktop window is closed without it, the plugin starts a last upload of pending edits, but the window can't wait for it to finish (see [Hosts and limits](LIMITS.md)).
+- **Sync and close Obsidian** (desktop command): syncs, then closes Obsidian only if every part of the sync succeeded (main repository and shared folders; otherwise it lists what failed). When a desktop window is closed without it, the plugin starts a last upload of pending edits, but the window can't wait for it to finish (see [Limits](LIMITS.md)).
 - **Status bar extras** (desktop, optional): time until the next scheduled sync ("in 4 min") and the branch name, refreshed every 30 seconds.
-- Commit author name and email, custom API URL for GitHub Enterprise and self-hosted servers, and device names (shown in commits and on conflict copies).
+- Commit author name and email, and device names (shown in commits and on conflict copies).
 
 ## For other plugins
 
