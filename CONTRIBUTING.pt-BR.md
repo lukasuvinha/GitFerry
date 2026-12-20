@@ -1,0 +1,71 @@
+# Como contribuir com o GitFerry
+
+[English](CONTRIBUTING.md) · **Português (Brasil)**
+
+Obrigado pela ajuda. Relatos de bug, traduções e pull requests são bem-vindos.
+
+## Idioma da documentação
+
+A documentação do GitFerry é escrita em inglês, o idioma do plugin em que ele se baseia, e cada página tem uma versão em português do Brasil mantida em dia ao lado dela: `README.pt-BR.md`, `CONTRIBUTING.pt-BR.md` e `docs/pt-BR/`. Uma mudança numa página em inglês deve atualizar a versão em português no mesmo pull request; se você não escreve em português, diga isso no pull request e um mantenedor faz a atualização. O histórico de versões e as notas de versão são só em inglês. Issues e pull requests podem ser escritos em inglês ou em português; as issues abertas pelos mantenedores trazem os dois. Código, comandos, nomes de arquivo e identificadores ficam como estão. A interface do plugin é traduzida à parte, em 8 idiomas (`src/locales/`, veja [docs/pt-BR/TRANSLATING.md](docs/pt-BR/TRANSLATING.md)), e o log de sync e o *Copiar diagnóstico* continuam em inglês, para que os relatos de bug sejam legíveis por qualquer pessoa.
+
+## Relatar um bug
+
+Abra uma issue com:
+
+- a versão do Obsidian e a plataforma (Windows, macOS, Linux, iOS, Android)
+- se a criptografia de ponta a ponta e a sincronização da pasta de configurações estão ligadas
+- o que você fez, o que esperava e o que aconteceu
+- o log de sync (paleta de comandos → **Mostrar registro de sincronização**). Tire antes qualquer coisa privada. O log nunca contém o seu token.
+
+Problemas de segurança devem ser relatados em particular, pelo botão **Report a vulnerability** na aba Security do repositório, e não numa issue pública.
+
+## Ambiente de desenvolvimento
+
+```bash
+npm ci
+npm run dev      # watch build into main.js
+npm test         # unit tests and simulated multi-device sync
+npm run lint     # Obsidian's official review rules
+npm run build    # type-check and production bundle
+```
+
+Para experimentar um build, copie `main.js`, `manifest.json` e `styles.css` para `<cofre de teste>/.obsidian/plugins/gitferry/`. Use um cofre e um repositório descartáveis, nunca os seus de verdade.
+
+A suíte ao vivo roda contra a API real do GitHub, num repositório que você aceite ver sobrescrito:
+
+```bash
+VSG_LIVE_TOKEN=$(gh auth token) VSG_LIVE_REPO=owner/throwaway-repo npm run test:live
+```
+
+## Organização do projeto
+
+| Arquivo | Função |
+|---|---|
+| `src/sync.ts`, `src/plan.ts` | Motor de sync e decisões de três vias |
+| `src/merge.ts`, `src/smartmerge.ts` | Mesclagem por linha (diff3) e mesclagem pela estrutura para JSON, canvas e frontmatter |
+| `src/remote.ts`, `src/hosts.ts`, `src/removed-hosts.ts` | Interface do serviço, a fábrica do cliente GitHub (API fixa em github.com) e a pausa para configurações que apontam outro serviço |
+| `src/github.ts` | Cliente do GitHub sobre o `requestUrl` do Obsidian |
+| `src/ghapp.ts`, `src/ghapp-ui.ts` | Login pelo GitHub (device flow) |
+| `src/codec.ts`, `src/crypto.ts`, `src/lfs-guard.ts`, `src/ghformat.ts` | Mapeamento das pastas compartilhadas, criptografia, a guarda contra ponteiros do Git LFS e as camadas de Markdown amigável ao GitHub |
+| `src/conflict-editor.ts` | Botões de manter/manter ambos nos marcadores de conflito no editor |
+| `src/main.ts`, `src/settings-tab.ts`, `src/wizard.ts`, `src/health.ts`, `src/ui.ts` | Plugin, configurações, assistente, painel de status e diálogos |
+| `src/locales/` | Traduções da interface |
+
+## Regras para mudanças
+
+- **Computador e celular.** O bundle só pode usar `require("obsidian")` e os pacotes `@codemirror/*` que o Obsidian fornece. Nada de APIs do Node ou do Electron, nada de módulos nativos, nada de dependências em tempo de execução. Use `requestUrl`, WebCrypto e o adaptador do cofre.
+- **Nunca perder dados.** Edição vence exclusão, arquivos apagados vão para a lixeira, e qualquer caso ambíguo guarda as duas versões. Mudanças nas decisões de sync (`src/plan.ts`, `src/sync.ts`) precisam de testes.
+- **Passar no lint e nos testes.** `npm run lint` deve mostrar 0 erros e `npm test` deve passar. Recursos novos vêm com testes em três níveis: o caminho feliz, entradas ruins e um caso de ataque ou abuso.
+- **Lockfile.** Faça commit do `package-lock.json` sempre que as dependências mudarem, e confira que o `npm ci` funciona.
+- **Textos da interface.** O texto que o usuário vê passa por `t()`, com uma chave em `src/locales/en.ts`. Veja [docs/TRANSLATING.md](docs/pt-BR/TRANSLATING.md).
+- Mantenha a documentação em dia para tudo o que o usuário vai perceber: `CHANGELOG.md` e o guia a que o assunto pertence ([configuração](docs/pt-BR/SETUP.md), [recursos e comandos](docs/pt-BR/FEATURES.md), [segurança](docs/pt-BR/SECURITY.md), [limites](docs/pt-BR/LIMITS.md)). O README continua sendo uma visão geral curta: apresentação, instalação, começo rápido e as informações de uso de rede.
+
+## Traduções
+
+Adicionar um idioma à interface é um arquivo. Veja [docs/TRANSLATING.md](docs/pt-BR/TRANSLATING.md).
+
+## Versões
+
+Os mantenedores publicam versões seguindo [docs/RELEASING.md](docs/pt-BR/RELEASING.md).
+
+Ao contribuir, você concorda que as suas contribuições são licenciadas sob a licença MIT.

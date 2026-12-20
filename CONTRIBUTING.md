@@ -1,23 +1,25 @@
-# Como contribuir com o GitFerry
+# Contributing to GitFerry
 
-Obrigado pela ajuda. Relatos de bug, traduções e pull requests são bem-vindos.
+**English** · [Português (Brasil)](CONTRIBUTING.pt-BR.md)
 
-## Idioma da documentação
+Thanks for helping. Bug reports, translations and pull requests are all welcome.
 
-**Toda a documentação do GitFerry é escrita em português (PT-BR)**: README, guias em `docs/`, histórico de versões, notas de versão, issues e pull requests. Código, comandos, nomes de arquivo e identificadores ficam como estão. Os textos da interface do plugin continuam nos 8 idiomas (`src/locales/`), e o log de sync e o *Copiar diagnóstico* continuam em inglês, para que os relatos de bug sejam legíveis por qualquer pessoa.
+## Documentation language
 
-## Relatar um bug
+GitFerry's documentation is written in English, the language of the plugin it is based on, and every page has a Brazilian Portuguese version kept up to date alongside it: `README.pt-BR.md`, `CONTRIBUTING.pt-BR.md` and `docs/pt-BR/`. A change to an English page should update its Portuguese version in the same pull request; if you don't write Portuguese, say so in the pull request and a maintainer will update it. The changelog and release notes are in English only. Issues and pull requests can be written in English or Portuguese; issues opened by the maintainers carry both. Code, commands, file names and identifiers stay as they are. The plugin interface is translated separately into 8 languages (`src/locales/`, see [docs/TRANSLATING.md](docs/TRANSLATING.md)), and the sync log and *Copy diagnostics* stay in English so that bug reports can be read by anyone.
 
-Abra uma issue com:
+## Reporting a bug
 
-- a versão do Obsidian e a plataforma (Windows, macOS, Linux, iOS, Android)
-- se a criptografia de ponta a ponta e a sincronização da pasta de configurações estão ligadas
-- o que você fez, o que esperava e o que aconteceu
-- o log de sync (paleta de comandos → **Mostrar registro de sincronização**). Tire antes qualquer coisa privada. O log nunca contém o seu token.
+Open an issue with:
 
-Problemas de segurança devem ser relatados em particular, pelo botão **Report a vulnerability** na aba Security do repositório, e não numa issue pública.
+- your Obsidian version and platform (Windows, macOS, Linux, iOS, Android)
+- whether end-to-end encryption and settings-folder sync are on
+- what you did, what you expected, and what happened
+- the sync log (command palette → **Show sync log**). Remove anything private first. The log never contains your token.
 
-## Ambiente de desenvolvimento
+Please report security problems privately through GitHub's **Report a vulnerability** button on the repository's Security tab, not in a public issue.
+
+## Development setup
 
 ```bash
 npm ci
@@ -27,43 +29,43 @@ npm run lint     # Obsidian's official review rules
 npm run build    # type-check and production bundle
 ```
 
-Para experimentar um build, copie `main.js`, `manifest.json` e `styles.css` para `<cofre de teste>/.obsidian/plugins/gitferry/`. Use um cofre e um repositório descartáveis, nunca os seus de verdade.
+To try a build, copy `main.js`, `manifest.json` and `styles.css` into `<test vault>/.obsidian/plugins/gitferry/`. Use a throwaway vault and a throwaway repository, never your real ones.
 
-A suíte ao vivo roda contra a API real do GitHub, num repositório que você aceite ver sobrescrito:
+The live suite runs against the real GitHub API in a repository you are happy to have overwritten:
 
 ```bash
 VSG_LIVE_TOKEN=$(gh auth token) VSG_LIVE_REPO=owner/throwaway-repo npm run test:live
 ```
 
-## Organização do projeto
+## Project layout
 
-| Arquivo | Função |
+| File | Purpose |
 |---|---|
-| `src/sync.ts`, `src/plan.ts` | Motor de sync e decisões de três vias |
-| `src/merge.ts`, `src/smartmerge.ts` | Mesclagem por linha (diff3) e mesclagem pela estrutura para JSON, canvas e frontmatter |
-| `src/remote.ts`, `src/hosts.ts`, `src/removed-hosts.ts` | Interface do serviço, a fábrica do cliente GitHub (API fixa em github.com) e a pausa para configurações que apontam outro serviço |
-| `src/github.ts` | Cliente do GitHub sobre o `requestUrl` do Obsidian |
-| `src/ghapp.ts`, `src/ghapp-ui.ts` | Login pelo GitHub (device flow) |
-| `src/codec.ts`, `src/crypto.ts`, `src/lfs-guard.ts`, `src/ghformat.ts` | Mapeamento das pastas compartilhadas, criptografia, a guarda contra ponteiros do Git LFS e as camadas de Markdown amigável ao GitHub |
-| `src/conflict-editor.ts` | Botões de manter/manter ambos nos marcadores de conflito no editor |
-| `src/main.ts`, `src/settings-tab.ts`, `src/wizard.ts`, `src/health.ts`, `src/ui.ts` | Plugin, configurações, assistente, painel de status e diálogos |
-| `src/locales/` | Traduções da interface |
+| `src/sync.ts`, `src/plan.ts` | Sync engine and three-way decisions |
+| `src/merge.ts`, `src/smartmerge.ts` | Line merge (diff3) and structure-aware merge for JSON, canvas and frontmatter |
+| `src/remote.ts`, `src/hosts.ts`, `src/removed-hosts.ts` | Host interface, the GitHub client factory (API pinned to github.com), and the pause for settings that name another host |
+| `src/github.ts` | GitHub client on Obsidian's `requestUrl` |
+| `src/ghapp.ts`, `src/ghapp-ui.ts` | Sign in with GitHub (device flow) |
+| `src/codec.ts`, `src/crypto.ts`, `src/lfs-guard.ts`, `src/ghformat.ts` | Shared-folder mapping, encryption, the guard against Git LFS pointers, and GitHub-friendly Markdown layers |
+| `src/conflict-editor.ts` | Keep/keep-both buttons on conflict markers in the editor |
+| `src/main.ts`, `src/settings-tab.ts`, `src/wizard.ts`, `src/health.ts`, `src/ui.ts` | Plugin, settings, setup wizard, status panel and dialogs |
+| `src/locales/` | Translations |
 
-## Regras para mudanças
+## Rules for changes
 
-- **Computador e celular.** O bundle só pode usar `require("obsidian")` e os pacotes `@codemirror/*` que o Obsidian fornece. Nada de APIs do Node ou do Electron, nada de módulos nativos, nada de dependências em tempo de execução. Use `requestUrl`, WebCrypto e o adaptador do cofre.
-- **Nunca perder dados.** Edição vence exclusão, arquivos apagados vão para a lixeira, e qualquer caso ambíguo guarda as duas versões. Mudanças nas decisões de sync (`src/plan.ts`, `src/sync.ts`) precisam de testes.
-- **Passar no lint e nos testes.** `npm run lint` deve mostrar 0 erros e `npm test` deve passar. Recursos novos vêm com testes em três níveis: o caminho feliz, entradas ruins e um caso de ataque ou abuso.
-- **Lockfile.** Faça commit do `package-lock.json` sempre que as dependências mudarem, e confira que o `npm ci` funciona.
-- **Textos da interface.** O texto que o usuário vê passa por `t()`, com uma chave em `src/locales/en.ts`. Veja [docs/TRANSLATING.md](docs/TRANSLATING.md).
-- Mantenha a documentação em dia para tudo o que o usuário vai perceber: `CHANGELOG.md` e o guia a que o assunto pertence ([configuração](docs/SETUP.md), [recursos e comandos](docs/FEATURES.md), [segurança](docs/SECURITY.md), [limites](docs/LIMITS.md)). O README continua sendo uma visão geral curta: apresentação, instalação, começo rápido e as informações de uso de rede.
+- **Desktop and mobile.** The bundle may only `require("obsidian")` and the `@codemirror/*` packages Obsidian provides. No Node or Electron APIs, no native modules, no runtime dependencies. Use `requestUrl`, WebCrypto and the vault adapter.
+- **Never lose data.** Edits beat deletions, deleted files go to the trash, and anything ambiguous keeps both versions. Changes to sync decisions (`src/plan.ts`, `src/sync.ts`) need tests.
+- **Pass lint and tests.** `npm run lint` must report 0 errors and `npm test` must pass. New features come with tests on three levels: the happy path, bad input, and an attack or abuse case.
+- **Lockfile.** Commit `package-lock.json` whenever dependencies change, and check that `npm ci` succeeds.
+- **Strings.** Text the user sees goes through `t()` with a key in `src/locales/en.ts`. See [docs/TRANSLATING.md](docs/TRANSLATING.md).
+- Keep the docs up to date for anything users will notice: `CHANGELOG.md`, and the guide it belongs in ([setup](docs/SETUP.md), [features and commands](docs/FEATURES.md), [security](docs/SECURITY.md), [limits](docs/LIMITS.md)). The README stays a short overview: pitch, install, quick start and the network disclosure.
 
-## Traduções
+## Translations
 
-Adicionar um idioma à interface é um arquivo. Veja [docs/TRANSLATING.md](docs/TRANSLATING.md).
+Adding a language is one file. See [docs/TRANSLATING.md](docs/TRANSLATING.md).
 
-## Versões
+## Releases
 
-Os mantenedores publicam versões seguindo [docs/RELEASING.md](docs/RELEASING.md).
+Maintainers release by following [docs/RELEASING.md](docs/RELEASING.md).
 
-Ao contribuir, você concorda que as suas contribuições são licenciadas sob a licença MIT.
+By contributing, you agree that your contributions are licensed under the MIT License.

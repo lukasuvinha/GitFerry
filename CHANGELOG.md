@@ -1,38 +1,36 @@
-# Histórico de versões
+# Changelog
 
 ## 0.1.1-beta.1 (2026-12-13)
 
-> **Beta (pre-release).** Mantenha um backup do seu cofre e teste primeiro num cofre de teste.
+> **Beta (pre-release).** Keep a backup of your vault and try it on a test vault first.
 
-> **Token.** Nos nossos testes no Android, um token **fine-grained** não sincronizou, e um token **clássico** funcionou bem. Com um token fine-grained, confira **Repository access** (o repositório do cofre selecionado) e **Contents: Read and write**. Com um token clássico, use só o escopo `repo` e uma validade curta, e revogue-o quando parar de testar.
+> **Token.** In our Android tests a **fine-grained** token did not sync, and a **classic** token worked well. With a fine-grained token, check **Repository access** (your vault repository selected) and **Contents: Read and write**. With a classic token, use only the `repo` scope and a short expiration, and revoke it when you stop testing.
 
-**Corrigido**
-- Um token que lê o repositório mas não consegue gravar nele (um token fine-grained sem *Contents: Read and write*, ou um repositório público não selecionado no token) agora falha com uma mensagem própria, que nomeia a permissão que falta: no aviso, no painel de status e no log. Antes, aparecia um "acesso recusado" genérico.
-- Um sync manual sempre mostra o resultado. No celular, um sync manual sem nada para enviar terminava sem nenhum aviso.
+**Fixed**
+- A token that can read the repository but not write to it (a fine-grained token without *Contents: Read and write*, or a public repository not selected in the token) now fails with its own message, which names the missing permission: in the notice, the status panel and the log. Before, it showed a generic "access refused".
+- A manual sync always shows its result. On phones, a manual sync with nothing to send used to end without any notice.
 
-## 0.1.0 (não publicada)
+## 0.1.0 (unreleased)
 
-Primeira versão do GitFerry: uma continuação do Vault Sync for Git 1.8.0 (MIT), reduzida só ao GitHub.
+First GitFerry version: a continuation of Vault Sync for Git 1.8.0 (MIT), reduced to GitHub only.
 
-**Mudou**
-- Nova identidade: id do plugin `gitferry`, nome GitFerry. Configurações, tokens e chaves de criptografia salvos pelo Vault Sync for Git não são trazidos; o formato do repositório não muda, então um repositório existente (criptografado ou não) continua funcionando com a mesma senha.
-- Só o GitHub. O endereço da API é fixo em `api.github.com`: configurações, links de configuração ou valores antigos não conseguem mandar o token para outro servidor. Configurações que apontam outro serviço pausam o sync com um aviso.
-- Enquanto o Vault Sync for Git estiver ligado no mesmo cofre, o GitFerry não sincroniza (dois plugins enviariam ao mesmo branch).
-- O login pelo GitHub fica escondido até o GitHub App do próprio GitFerry ser registrado; o app do plugin original não é mais usado. Enquanto isso, cole um token fine-grained.
-- **O código de plugins nunca sincroniza** (regra fixa): na pasta de um plugin, só o `data.json` pode sincronizar, e só com criptografia de ponta a ponta; a pasta do próprio GitFerry nunca sincroniza. A exclusão antiga deixava passar outras grafias (`MAIN.JS`) e arquivos auxiliares, e podia ser desfeita por um padrão de exclusão.
-- **O destino do sync é confirmado em cada aparelho;** um destino ou pasta compartilhada alterado pelo arquivo de configurações fica pausado até a confirmação.
-- **Plugins ligados pelo repositório esperam confirmação** em cada aparelho; desligar um plugin em outro aparelho continua valendo. A lista de espera fica junto com o estado do sync.
-- **Nomes no formato de nome curto 8.3 do Windows** (`PLUGIN~1`, `Plan~1.md`) não sincronizam: no Windows, eles podem levar à `.obsidian` ou à `.git` com outro nome.
-- **As pastas compartilhadas vêm desligadas,** e são ligadas em cada aparelho.
+**Changed**
+- New identity: plugin id `gitferry`, name GitFerry. Settings, tokens and encryption keys saved by Vault Sync for Git are not carried over; the repository format is unchanged, so an existing repository (encrypted or not) keeps working with the same passphrase.
+- GitHub only. The API address is fixed to `api.github.com`: settings, setup links or old values can't send the token to another server. Settings that name another host pause sync with a notice.
+- While Vault Sync for Git is turned on in the same vault, GitFerry doesn't sync (two plugins would push to the same branch).
+- Sign in with GitHub is hidden until GitFerry's own GitHub App is registered; the original plugin's app is no longer used. Paste a fine-grained token meanwhile.
+- **Plugin code never syncs** (fixed rule): in a plugin's folder only `data.json` can sync, and only with end-to-end encryption; GitFerry's own folder never syncs. The old exclusion missed other spellings (`MAIN.JS`), helper files and could be undone by an exclude pattern.
+- **The sync destination is confirmed on each device;** a destination or shared folder changed through the settings file pauses until confirmed.
+- **Plugins turned on through the repository wait for confirmation** on each device; turning one off elsewhere still applies. The waiting list is kept with the sync state.
+- **Names shaped like Windows 8.3 short names** (`PLUGIN~1`, `Plan~1.md`) don't sync: on Windows they can lead into `.obsidian` or `.git` under another name.
+- **Shared folders are off by default,** turned on per device.
 
-**Removido**
-- GitLab (e o login pelo GitLab), Gitea / Forgejo / Codeberg, Bitbucket, GitHub Enterprise e endereços de API personalizados.
-- *Instalar o código dos plugins pelas versões oficiais* e as opções de *código de plugins*.
-- Espelho de backup, conflitos como pull requests e Git LFS. Um repositório com arquivos de ponteiro LFS agora para o sync com uma mensagem, em vez de gravar o texto do ponteiro no cofre.
+**Removed**
+- GitLab (and Sign in with GitLab), Gitea / Forgejo / Codeberg, Bitbucket, GitHub Enterprise and custom API addresses.
+- *Install plugin code from official releases* and the *plugin code* switches.
+- Backup mirror, conflicts as pull requests, and Git LFS. A repository with LFS pointer files now stops the sync with a message instead of writing pointer text into the vault.
 
-## Histórico do Vault Sync for Git
-
-As entradas abaixo são o histórico do Vault Sync for Git, o plugin original de Fadi, e ficam como referência. Elas foram mantidas como o autor original as escreveu, em inglês, porque são o registro do projeto dele.
+The entries below are the history of Vault Sync for Git, kept for reference.
 
 ## 1.8.0 (2026-10-15)
 

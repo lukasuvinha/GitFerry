@@ -1,28 +1,30 @@
-# Autenticação
+# Authentication
 
-Como o GitFerry se autentica: com um token de acesso fine-grained colado, ou (quando o GitHub App do próprio GitFerry for registrado) com o login pelo GitHub. Só o github.com é suportado. A avaliação abaixo vem do Vault Sync for Git e fica aqui como referência.
+**English** · [Português (Brasil)](pt-BR/AUTH.md)
 
-**Login pelo GitHub** (GitHub App + device flow, `src/ghapp.ts`). O GitFerry não usa o app do plugin original. O app próprio (*Contents: read and write* nos repositórios que você escolher, mais o obrigatório *Metadata: read*) ainda não foi registrado, então `GITHUB_APP` em `src/ghapp.ts` está vazio e o botão de login fica escondido. O plugin original verificou o login e a renovação do token contra a API real; o GitFerry vai verificar de novo com o próprio app.
+How GitFerry authenticates: a pasted fine-grained access token, or (once GitFerry's own GitHub App is registered) Sign in with GitHub. Only github.com is supported. The evaluation below comes from Vault Sync for Git and is kept for reference.
 
-## Tokens colados
+**Sign in with GitHub** (GitHub App + device flow, `src/ghapp.ts`). GitFerry does not use the original plugin's app. Its own app (*Contents: read and write* on the repositories you pick, plus the mandatory *Metadata: read*) is not registered yet, so `GITHUB_APP` in `src/ghapp.ts` is empty and the Sign in button stays hidden. The original plugin verified sign-in and token refresh against the real API; GitFerry will re-verify with its own app.
 
-Você sempre pode colar um **token de acesso pessoal**. O assistente de configuração e as configurações têm um link para a **página de token fine-grained já preenchida** do GitHub, que usa a URL de modelo do GitHub (agosto de 2025) para preencher o nome, uma validade de 366 dias e `contents=write`. Você só precisa escolher o repositório.
+## Pasted tokens
 
-O token fica no **SecretStorage do Obsidian** (1.11.4+) e nunca no `data.json`. Um token clássico com o escopo `repo` é oferecido como alternativa mais simples.
+You can always paste a **personal access token**. The setup wizard and settings link to GitHub's **prefilled fine-grained token page**, which uses GitHub's template URL (Aug 2025) to fill in the name, a 366-day expiry and `contents=write`. You only have to pick the repository.
 
-## Opções avaliadas
+The token is kept in **Obsidian's SecretStorage** (1.11.4+) and never in `data.json`. A classic `repo` token is offered as a simpler alternative.
 
-| | OAuth App + device flow | **GitHub App + device flow** | Web flow + PKCE + `obsidian://` | Token fine-grained (atual) |
+## Options evaluated
+
+| | OAuth App + device flow | **GitHub App + device flow** | Web flow + PKCE + `obsidian://` | Fine-grained token (current) |
 |---|---|---|---|---|
-| O que o usuário faz | Copia um código de 8 caracteres e aprova no navegador | O mesmo, mais uma página única de "instalar no repositório" | Aprova no navegador e é redirecionado de volta | Abre o link preenchido, escolhe o repositório, copia e cola |
-| Acesso concedido | Escopo `repo`: **todos** os repositórios privados | **Por repositório**, Contents leitura e escrita | Depende do tipo de app | Por repositório |
-| Validade do token | Sem validade (revogado depois de 1 ano sem uso) | 8 h, renovado automaticamente por 6 meses, **sem precisar de secret** com device flow | Depende do tipo de app | 1 a 366 dias |
-| Celular | Sim | Sim | Frágil | Sim (colar no celular é desconfortável) |
-| Precisa de servidor ou client secret | Não | Não | **Sim**: o GitHub ainda exige o client secret para trocar o código | Não |
-| Repositórios de organização | **Bloqueado por padrão** (restrições de OAuth app) | O dono da organização aprova a instalação | Depende do tipo de app | Valem as políticas de token da organização |
-| Manutenção para o autor do plugin | Um OAuth App | Um GitHub App | App mais um servidor | Nenhuma |
+| What the user does | Copy an 8-character code, approve in the browser | Same, plus a one-time "install on repo" page | Approve in the browser, get redirected back | Open the prefilled link, pick the repo, copy and paste |
+| Access granted | `repo` scope: **all** private repos | **Per repository**, Contents read & write | Depends on the app type | Per repository |
+| Token lifetime | No expiry (revoked after 1 year unused) | 8 h, auto-refreshed for 6 months, **no secret needed** with device flow | Depends on the app type | 1–366 days |
+| Mobile | Yes | Yes | Fragile | Yes (pasting on a phone is awkward) |
+| Needs a backend or client secret | No | No | **Yes**: GitHub still requires the client secret for code exchange | No |
+| Organization repos | **Blocked by default** (OAuth app restrictions) | Org owner approves the install | Depends on the app type | Org token policies apply |
+| Upkeep for the plugin author | One OAuth App | One GitHub App | App plus a server | None |
 
-Fontes:
+Sources:
 - https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/authorizing-oauth-apps
 - https://docs.github.com/en/apps/creating-github-apps/authenticating-with-a-github-app/refreshing-user-access-tokens
 - https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/differences-between-github-apps-and-oauth-apps
@@ -31,44 +33,45 @@ Fontes:
 - https://github.com/orgs/community/discussions/15752
 - https://github.blog/changelog/2025-08-26-template-urls-for-fine-grained-pats-and-updated-permissions-ui
 
-## Decisão
+## Decision
 
-- **Agora não:** um OAuth App precisaria do escopo amplo `repo` e é bloqueado em organizações, e o web flow precisa de um servidor. Um primeiro protótipo de OAuth App com device flow foi removido na v0.4.
-- **Manter:** tokens fine-grained com o link preenchido e o SecretStorage. Isso funciona em todo lugar, inclusive em organizações restritas, sem manutenção.
-- **Planejado (melhor opção):** "Login pelo GitHub" por um **GitHub App com device flow**.
-  - O autor do plugin registra um GitHub App: Contents leitura e escrita, *Enable Device Flow* marcado, tokens de usuário com validade ligados. Nenhum secret vai no plugin; o client ID é público por natureza.
-  - Fluxo de login:
-    1. Copiar o código e abrir `github.com/login/device`.
-    2. Consultar o token periodicamente, respeitando `interval` e `slow_down`.
-    3. Se `GET /user/installations` não mostrar acesso ao repositório, abrir `github.com/apps/<slug>/installations/new`.
-  - Renovar o token de acesso antes de vencerem as 8 horas, e salvar na hora o refresh token novo.
-  - Manter a entrada de token como alternativa para organizações restritas e para quem preferir.
-  - Risco: se o app for suspenso ou apagado, o login para de funcionar para todo mundo, mais um motivo para manter os tokens.
+- **Not now:** an OAuth App would need the broad `repo` scope and is blocked in organizations, and the web flow needs a server. An early OAuth App device-flow prototype was removed in v0.4.
+- **Keep:** fine-grained tokens with the prefilled link and SecretStorage. This works everywhere, including locked-down organizations, with no upkeep.
+- **Planned (best option):** "Sign in with GitHub" through a **GitHub App with the device flow**.
+  - The plugin author registers a GitHub App: Contents read & write, *Enable Device Flow* ticked, expiring user tokens on. No secret ships in the plugin; the client ID is public by design.
+  - Sign-in flow:
+    1. Copy the code and open `github.com/login/device`.
+    2. Poll for the token, respecting `interval` and `slow_down`.
+    3. If `GET /user/installations` shows no access to the repo, open `github.com/apps/<slug>/installations/new`.
+  - Refresh the access token before its 8-hour expiry, and save the rotated refresh token immediately.
+  - Keep token entry as the fallback for locked-down organizations and users who prefer it.
+  - Risk: if the app is suspended or deleted, sign-in stops working for everyone, which is another reason to keep tokens.
 
-## Como funciona (1.2.0)
+## How it works (1.2.0)
 
-1. O plugin envia o client ID público para `https://github.com/login/device/code` e mostra o código do usuário.
-2. **Copiar e abrir o GitHub** copia o código e abre `github.com/login/device`. O usuário cola o código e aprova.
-3. O plugin consulta `login/oauth/access_token` no intervalo que o GitHub pede (e desacelera ao receber `slow_down`) até obter um token de acesso (8 horas) e um refresh token (6 meses).
-4. Os tokens ficam no SecretStorage do Obsidian, só naquele aparelho, numa chave própria; o token colado fica guardado à parte, então sair do login volta para ele.
-5. Antes de cada sync, e uma vez depois de qualquer 401, o token de acesso é renovado. Só uma renovação roda por vez, porque o GitHub troca o refresh token a cada uso. Nenhum client secret é enviado: o GitHub não exige um para tokens vindos do device flow.
-6. Se o refresh token vencer (6 meses sem uso) ou for revogado, o usuário é convidado a entrar de novo.
+1. The plugin posts its public client ID to `https://github.com/login/device/code` and shows the user code.
+2. **Copy and open GitHub** copies the code and opens `github.com/login/device`. The user pastes the code and approves.
+3. The plugin polls `login/oauth/access_token` at the interval GitHub asks for (and slows down on `slow_down`) until it gets an access token (8 hours) and a refresh token (6 months).
+4. Tokens are stored in Obsidian's SecretStorage on that device only, under its own key; the pasted token is kept separately, so signing out falls back to it.
+5. Before each sync, and once after any 401, the access token is refreshed. Only one refresh runs at a time, because GitHub rotates the refresh token on every use. No client secret is sent: GitHub doesn't require one for tokens that came from the device flow.
+6. If the refresh token has expired (6 months unused) or was revoked, the user is asked to sign in again.
 
-O app só enxerga os repositórios em que o usuário o instalou. No assistente, **Escolher repositórios** abre `github.com/apps/<slug>/installations/new`, e a lista de repositórios é atualizada depois. O app não consegue criar repositórios, então o assistente leva para `github.com/new`.
+The app only sees the repositories the user installed it on. In the wizard, **Choose repositories** opens `github.com/apps/<slug>/installations/new`, and the repository list refreshes afterwards. The app can't create repositories, so the wizard links to `github.com/new` instead.
 
-## Registrar o GitHub App
+## Registering the GitHub App
 
-Passo único para o mantenedor do GitFerry:
+One-time step for the GitFerry maintainer:
 
 1. GitHub → Settings → Developer settings → GitHub Apps → **New GitHub App**.
-2. Nome: *GitFerry* (o nome na URL vira o slug). Homepage: o repositório do plugin.
-3. Callback URL: não é necessária. Desmarque *Expire user authorization tokens* só se quiser tokens sem validade (não recomendado).
-4. Marque **Enable Device Flow**.
-5. Webhook: desmarque *Active*.
-6. Repository permissions: **Contents: Read and write**. Metadata: Read-only é adicionado automaticamente. Nada mais.
+2. Name: *GitFerry* (the URL name becomes the slug). Homepage: the plugin repository.
+3. Callback URL: not needed. Untick *Expire user authorization tokens* only if you want non-expiring tokens (not recommended).
+4. Tick **Enable Device Flow**.
+5. Webhook: untick *Active*.
+6. Repository permissions: **Contents: Read and write**. Metadata: Read-only is added automatically. Nothing else.
 7. *Where can this GitHub App be installed?* **Any account**.
-8. Crie o app e copie o **Client ID** (não o App ID) e o slug da URL pública do app para `GITHUB_APP` em `src/ghapp.ts`. Não é preciso client secret nem chave privada.
+8. Create the app, then copy the **Client ID** (not the App ID) and the slug from the app's public URL into `GITHUB_APP` in `src/ghapp.ts`. No client secret or private key is needed.
 
-## Listar repositórios
+## Listing repositories
 
-`GET /user/repos` com um token de app lista todos os repositórios que o *usuário* enxerga, não os que o app pode gravar. Com um token `ghu_`, o plugin lista `GET /user/installations` e os repositórios de cada instalação, para que o assistente só ofereça repositórios que de fato vão sincronizar.
+`GET /user/repos` with an app token lists every repository the *user* can see, not the ones the app may write to. With a `ghu_` token the plugin lists `GET /user/installations` and each installation's repositories instead, so the wizard only offers repositories that will actually sync.
+

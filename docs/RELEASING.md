@@ -1,45 +1,47 @@
-# Publicar versões e listar no diretório da comunidade do Obsidian
+# Releasing and listing in the Obsidian Community directory
 
-Desde maio de 2026, os plugins são listados pelo **diretório da comunidade do Obsidian** (community.obsidian.md), que os revisa automaticamente. O antigo pull request para `obsidianmd/obsidian-releases` não é mais usado.
+**English** · [Português (Brasil)](pt-BR/RELEASING.md)
 
-## Idioma
+Since May 2026, plugins are listed through the **Obsidian Community directory** (community.obsidian.md), which reviews them automatically. The old pull request to `obsidianmd/obsidian-releases` is no longer used.
 
-As notas de versão (a seção do `CHANGELOG.md` que vira a descrição da release) e toda a documentação são escritas em português. Veja [CONTRIBUTING.md](../CONTRIBUTING.md#idioma-da-documentação).
+## Language
 
-## A cada versão
+Release notes (the `CHANGELOG.md` section that becomes the release description) are written in English. The documentation is in English with a Portuguese version kept alongside; see [CONTRIBUTING.md](../CONTRIBUTING.md#documentation-language).
 
-1. Suba o `version` no `manifest.json` e no `package.json`. Acrescente `"<versão>": "<minAppVersion>"` ao `versions.json` e uma seção `## <versão>` ao `CHANGELOG.md`.
-2. Rode `npm run build && npm run lint && npm test` (o lint deve mostrar 0 erros).
-3. Faça o commit, o push e depois a tag **exatamente com a versão, sem `v`**:
+## Every release
+
+1. Bump `version` in `manifest.json` and `package.json`. Add `"<version>": "<minAppVersion>"` to `versions.json` and a `## <version>` section to `CHANGELOG.md`.
+2. Run `npm run build && npm run lint && npm test` (lint must show 0 errors).
+3. Commit, push, then tag **exactly the version, with no `v`**:
 
    ```bash
    git tag 1.0.1
    git push origin 1.0.1
    ```
 
-   **Betas** levam um sufixo na versão (`0.1.1-beta.1`, `1.0.0-rc.1`), igual no `manifest.json`, no `versions.json` e na tag. O workflow publica qualquer versão com `-` como **pre-release** desde o início, então ela nunca aparece como *Latest*. Uma versão sem sufixo (`0.1.1`) é publicada como versão normal, por isso uma beta sempre precisa do sufixo.
+   **Betas** carry a suffix in the version (`0.1.1-beta.1`, `1.0.0-rc.1`), the same in `manifest.json`, `versions.json` and the tag. The workflow publishes any version with a `-` as a **pre-release** from the start, so it is never shown as *Latest*. A version without a suffix (`0.1.1`) is published as a normal release, so a beta always needs the suffix.
 
-   **Numeração das betas.** Enquanto uma beta não virou versão normal e o trabalho continua nas mesmas mudanças, **sobe só o número da beta**: `0.1.1-beta.1`, `0.1.1-beta.2`, `0.1.1-beta.3`... até a `0.1.1` final. Os números antes do sufixo só mudam quando sai uma versão normal (aí as próximas betas são `0.1.2-beta.1`, `0.1.2-beta.2`...); o número do meio (`0.2.0`) não é usado para a beta seguinte. **Se não estiver claro qual número usar, pergunte ao mantenedor antes de publicar.** Tags e versões publicadas nunca são renomeadas.
+   **Beta numbering.** While a beta has not become a normal release and the work is still on the same changes, **only the beta number goes up**: `0.1.1-beta.1`, `0.1.1-beta.2`, `0.1.1-beta.3`... until the final `0.1.1`. The numbers before the suffix change only when a normal release ships (then the next betas are `0.1.2-beta.1`, `0.1.2-beta.2`...); the minor number (`0.2.0`) is not used for the next beta. **If it is not clear which number to use, ask the maintainer before publishing.** Published tags and releases are never renamed.
 
-   Por que as betas são `0.1.1-beta.N` e não `0.1.0-beta.N`: a `0.1.0` foi publicada sem sufixo, e o versionamento semântico coloca uma versão com sufixo *antes* da mesma versão sem sufixo (`0.1.0-beta.2` < `0.1.0`), então o BRAT a veria como mais antiga e não a ofereceria. Uma beta precisa sempre vir depois da última versão publicada.
+   Why the betas are `0.1.1-beta.N` and not `0.1.0-beta.N`: `0.1.0` was published without a suffix, and semantic versioning puts a suffixed version *before* the same version without one (`0.1.0-beta.2` < `0.1.0`), so BRAT would see it as older and not offer it. A beta must always sort after the last release.
 
-4. O workflow **Release** confere a tag com o manifest e depois faz o build, o lint e os testes. Num repositório público, ele também gera o atestado de procedência do build. Então publica uma release no GitHub com `main.js`, `manifest.json`, `styles.css` e `SHA256SUMS`, usando a seção do changelog como notas.
+4. The **Release** workflow checks the tag against the manifest, then builds, lints and tests. On a public repository it also attests build provenance. It then publishes a GitHub release with `main.js`, `manifest.json`, `styles.css` and `SHA256SUMS`, using the changelog section as notes.
 
-O diretório verifica de novo cada versão nova. Se uma versão for reprovada, ela some da busca até sair uma versão corrigida.
+The directory re-scans every new release. If a release fails review, it is hidden from search until a fixed version ships.
 
-## Primeira listagem (feita uma vez, pelo autor)
+## First listing (done once, by the author)
 
-1. Deixe o repositório **público**. O diretório não aceita plugins de código fechado ou privados.
-2. Refaça a última versão (apague a tag e envie de novo) para que ela tenha o atestado de procedência que dá o selo de "verificado".
-3. Entre em community.obsidian.md com a sua conta do Obsidian e conecte o GitHub.
-4. Escolha **Plugins → New plugin**, informe `https://github.com/lukasuvinha/GitFerry`, escolha o dono, aceite as políticas para desenvolvedores e envie.
-5. O resultado da revisão aparece no painel em poucos minutos. Plugins listados aparecem no Obsidian em cerca de 24 horas.
+1. Make the repository **public**. The directory doesn't accept closed-source or private plugins.
+2. Re-run the latest release (delete and re-push the tag) so it carries a provenance attestation for the "verified" badge.
+3. Go to community.obsidian.md, sign in with your Obsidian account, and connect GitHub.
+4. Choose **Plugins → New plugin**, enter `https://github.com/lukasuvinha/GitFerry`, pick the owner, accept the developer policies, and submit.
+5. Review results appear on the dashboard within minutes. Listed plugins show up in Obsidian within about 24 hours.
 
-## Requisitos que o plugin já cumpre
+## Checklist the plugin already meets
 
-- **Manifest:** o id não tem "obsidian" e não termina em "plugin"; o nome usa só letras latinas básicas; a descrição começa com um verbo, termina com ponto e tem menos de 250 caracteres; `isDesktopOnly: false` (sem APIs do Node ou do Electron); o minAppVersion 1.11.4 corresponde às APIs usadas.
-- **Arquivos:** LICENSE (MIT). O README informa que é preciso ter conta, o uso de rede (só o GitHub) e que não há telemetria, anúncios nem acesso fora do cofre.
-- **Código:**
-  - `eslint-plugin-obsidianmd`: 0 erros. Os 2 avisos são o `display()`/`setWarning()` obsoletos, que as versões do Obsidian antes da 1.13 ainda exigem.
-  - Sem innerHTML, sem estilos inline, sem armazenamento do navegador, sem atalhos padrão; os nomes dos comandos não incluem o nome do plugin.
-  - Usa `requestUrl`, `fileManager.trashFile`, `normalizePath` e `configDir`.
+- **Manifest:** id has no "obsidian" and doesn't end in "plugin"; the name is Basic Latin; the description starts with a verb, ends with a period, and is under 250 characters; `isDesktopOnly: false` (no Node or Electron APIs); minAppVersion 1.11.4 matches the APIs used.
+- **Files:** LICENSE (MIT). README discloses that an account is needed, the network use (only GitHub), and that there is no telemetry, no ads and no access outside the vault.
+- **Code:**
+  - `eslint-plugin-obsidianmd`: 0 errors. The 2 warnings are the deprecated `display()`/`setWarning()`, which Obsidian versions before 1.13 still require.
+  - No innerHTML, no inline styles, no browser storage, no default hotkeys; command names don't include the plugin name.
+  - Uses `requestUrl`, `fileManager.trashFile`, `normalizePath` and `configDir`.

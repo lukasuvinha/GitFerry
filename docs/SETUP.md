@@ -1,39 +1,41 @@
-# Configuração
+# Setup
 
-[README](../README.md) · [Configuração](SETUP.md) · [Recursos](FEATURES.md) · [Segurança](SECURITY.md) · [Limites](LIMITS.md)
+**English** · [Português (Brasil)](pt-BR/SETUP.md)
 
-O jeito mais rápido é o **assistente de configuração**. Ele abre na primeira vez, ou rode **Executar assistente de configuração** pela paleta de comandos ou pelas configurações. Ele conecta a sua conta do GitHub, deixa você escolher ou criar um repositório privado, pergunta se este aparelho deve enviar, baixar ou mesclar, e roda o primeiro sync mostrando o progresso. Ele avisa quando outra ferramenta de sync (Obsidian Sync, iCloud, Obsidian Git, Vault Sync for Git…) está ativa no mesmo cofre, porque duas ferramentas de sync no mesmo cofre brigam pelos arquivos.
+[README](../README.md) · [Setup](SETUP.md) · [Features](FEATURES.md) · [Security](SECURITY.md) · [Limits](LIMITS.md)
 
-## Com um token de acesso (recomendado por enquanto)
+The quickest way is the **setup wizard**. It opens on first launch, or run **Run setup wizard** from the command palette or settings. It connects your GitHub account, lets you pick or create a private repository, asks whether this device should upload, download or merge, and runs the first sync with progress. It warns when another sync tool (Obsidian Sync, iCloud, Obsidian Git, Vault Sync for Git…) is active on the same vault, since two sync tools on one vault fight over the files.
 
-1. Crie um repositório **privado** no GitHub, ou use **Criar repositório privado** nas configurações.
-2. Crie um [token fine-grained](https://github.com/settings/personal-access-tokens/new) (o assistente e as configurações têm um link para uma página já preenchida): *Only select repositories* → o repositório do cofre, **Contents: Read and write**. Acrescente **Administration: Read and write** só se quiser que o plugin crie o repositório; você pode tirar depois.
-3. No Obsidian, abra Configurações → GitFerry, cole o token, informe o dono e o repositório (ou use **Escolher** ao lado de *Repositório* para escolher entre os seus) e depois **Testar conexão**.
-4. Rode **Sincronizar agora** (ícone na faixa lateral, barra de status ou paleta de comandos).
+## With an access token (recommended for now)
 
-Repita em cada aparelho com o mesmo repositório. Um cofre que já existe num segundo aparelho está seguro: o primeiro sync nunca apaga nada, e qualquer arquivo diferente é guardado nas duas versões.
+1. Create a **private** repository on GitHub, or use **Create private repository** in the settings.
+2. Create a [fine-grained token](https://github.com/settings/personal-access-tokens/new) (the wizard and settings link to a prefilled page): *Only select repositories* → your vault repository, **Contents: Read and write**. Add **Administration: Read and write** only if you want the plugin to create the repository; you can remove it afterwards.
+3. In Obsidian, open Settings → GitFerry, paste the token, set owner and repository (or select **Choose** next to *Repository* to pick from your repositories), then select **Test connection**.
+4. Run **Sync now** (ribbon icon, status bar or command palette).
 
-O token só é enviado para `api.github.com`. Ele fica guardado no aparelho, no armazenamento seguro do Obsidian, nunca no `data.json`, então nunca é enviado ao repositório, mesmo com a sincronização da pasta de configurações ligada.
+Repeat on each device with the same repository. An existing vault on a second device is safe: the first sync never deletes anything, and any file that differs is kept in both versions.
 
-## Login pelo GitHub (em breve)
+The token is only ever sent to `api.github.com`. It is stored on the device, in Obsidian's secure storage, never in `data.json`, so it is never uploaded, even with settings-folder sync on.
 
-O GitFerry terá o próprio GitHub App (só *Contents: read and write* nos repositórios que você escolher, mais o obrigatório *Metadata: read*). Até ele ser registrado, o botão **Entrar** fica escondido e os tokens de acesso são o jeito de conectar. Com o App, não será possível criar um repositório pelo plugin (isso exige a permissão *Administration*, deixada de fora de propósito): crie-o antes no github.com.
+## Sign in with GitHub (coming)
 
-## Adicionar outro aparelho com link ou QR code
+GitFerry will have its own GitHub App (only *Contents: read and write* on the repositories you pick, plus the mandatory *Metadata: read*). Until it is registered, the **Sign in** button stays hidden and access tokens are the way to connect. With the App, creating a repository from the plugin won't be possible (that needs the *Administration* permission, left out on purpose): create it on github.com first.
 
-Num aparelho que já sincroniza, escolha **Adicionar outro dispositivo** (painel de status, configurações ou paleta de comandos). Ele mostra um QR code e um link com o repositório, o branch e as suas escolhas de sync. Instale o plugin no aparelho novo e depois leia o código com a câmera dele ou abra o link lá. O aparelho novo mostra exatamente o que o link vai mudar e pergunta antes de aplicar.
+## Add another device with a link or QR code
 
-- Se quiser, inclua o token. Ele é criptografado com um código de uso único, mostrado ao lado do QR code e nunca incluído no link; digite esse código no aparelho novo.
-- Links que apontam para outro serviço ou servidor de API são recusados.
-- Só abra links de configuração que você mesmo criou.
+On a device that already syncs, choose **Add another device** (status panel, settings, or the command palette). It shows a QR code and a link with the repository, branch and your sync choices. Install the plugin on the new device, then scan the code with its camera or open the link there. The new device shows exactly what the link will change and asks before applying it.
 
-## Vindo do Vault Sync for Git
+- Optionally include the token. It is encrypted with a one-time code that is shown next to the QR code and never included in the link; type it on the new device.
+- Links that point to another host or API server are refused.
+- Only open setup links you created yourself.
 
-Desligue o plugin antigo em todos os aparelhos primeiro: o GitFerry fica pausado enquanto ele está ligado. Depois configure o GitFerry com o mesmo repositório e cole um token. Se o cofre tiver criptografia de ponta a ponta, digite a mesma senha: o formato do repositório é o mesmo, então nada é reenviado. Configurações, tokens e chaves do plugin antigo não são trazidos. Repositórios que usam Git LFS não são suportados: o GitFerry para com uma mensagem, em vez de gravar arquivos de ponteiro LFS no cofre. Quando tudo estiver funcionando, revogue o token do plugin antigo no GitHub e desinstale o plugin antigo: o GitFerry não lê nem apaga dados de outro plugin.
+## Coming from Vault Sync for Git
 
-Em cada aparelho, o GitFerry pede para você **confirmar o destino do sync** na primeira vez (e de novo se o arquivo de configurações dele mudar o destino por fora). Plugins ligados pelo repositório também esperam a sua confirmação em cada aparelho; veja [Segurança](SECURITY.md).
+Turn the old plugin off on every device first: GitFerry pauses while it is on. Then set GitFerry up with the same repository and paste a token. If the vault is end-to-end encrypted, type the same passphrase: the repository format is the same, so nothing is re-uploaded. Settings, tokens and keys from the old plugin are not carried over. Repositories that use Git LFS are not supported: GitFerry stops with a message instead of writing LFS pointer files into the vault. When everything works, revoke the old plugin's token on GitHub and uninstall the old plugin: GitFerry doesn't read or delete another plugin's data.
 
-## Requisitos
+On each device, GitFerry asks you to **confirm the sync destination** the first time (and again if its settings file changes it from outside). Plugins turned on through the repository also wait for your confirmation on each device; see [Security](SECURITY.md).
 
-- Obsidian 1.11.4 ou mais novo, no computador (Windows, macOS, Linux) ou no celular (iOS, Android).
-- Uma conta no GitHub e um token de acesso.
+## Requirements
+
+- Obsidian 1.11.4 or newer, on desktop (Windows, macOS, Linux) or mobile (iOS, Android).
+- A GitHub account and an access token.

@@ -1,52 +1,54 @@
 # GitFerry
 
-**Sincronize e faça backup do seu cofre do Obsidian num repositório privado do GitHub.** Funciona do mesmo jeito no computador e no celular (Windows, macOS, Linux, iOS, Android), e você não precisa instalar o Git.
+**English** · [Português (Brasil)](README.pt-BR.md)
 
-Seu cofre fica num repositório do GitHub que é seu. Todos os aparelhos sincronizam por esse repositório, que também guarda o histórico completo de cada mudança. O GitFerry se concentra num único serviço, o GitHub, para que cada recurso possa ser testado de ponta a ponta, e trata a segurança e a proteção dos dados como os recursos principais.
+**Sync and back up your Obsidian vault with a private GitHub repository.** It works the same on desktop and mobile (Windows, macOS, Linux, iOS, Android), and you don't need to install Git.
 
-> **Estado: 0.1.1-beta.1, em validação.** O GitFerry é uma continuação do [Vault Sync for Git](https://github.com/x-o-r-r-o/vault-sync-git), de Fadi (MIT), reduzido só ao GitHub e em processo de reforço. Espere mudanças antes da 1.0.
+Your vault lives in a GitHub repository you own. Every device syncs through that repository, which also keeps a full history of every change. GitFerry focuses on one host, GitHub, so that every feature can be tested end to end, and treats security and data safety as the main features.
 
-## Destaques
+> **Status: 0.1.1-beta.1, in validation.** GitFerry is a continuation of [Vault Sync for Git](https://github.com/x-o-r-r-o/vault-sync-git) by Fadi (MIT), reduced to GitHub only and being hardened. Expect changes before 1.0.
 
-- **Sem instalar o Git.** Sem o programa `git` e sem pasta `.git`: o plugin conversa com a API do GitHub, então funciona igual em todo aparelho.
-- **Syncs atômicos.** Cada sync é um commit, e o branch só anda para a frente (fast-forward), então dois aparelhos nunca sobrescrevem o envio um do outro.
-- **Mesclagem de verdade.** Edições de dois aparelhos são mescladas linha a linha; canvas e frontmatter são mesclados pela estrutura. Quando as mesmas linhas mudam, as duas versões são guardadas, ou você escolhe mudança por mudança.
-- **Seguro por padrão.** Edição vence exclusão, arquivos apagados vão para a lixeira, uma trava impede exclusões em massa, uma nota que você está editando nunca é sobrescrita, e você é avisado quando outra ferramenta de sync roda no mesmo cofre.
-- **Backups e histórico.** Restaure um arquivo, uma pasta ou o cofre inteiro a qualquer ponto anterior, recupere arquivos apagados e acompanhe o histórico de uma nota mesmo depois de renomeações.
-- **Veja antes de sincronizar.** As linhas alteradas ficam marcadas no editor, com desfazer em um clique e *quem alterou esta linha por último*. Revise as mudanças pendentes com diffs e confira tudo num painel de status.
-- **Privado por princípio.** Criptografia de ponta a ponta opcional: o GitHub só guarda dados ilegíveis, inclusive os nomes dos arquivos. O seu token fica preso a `api.github.com` e nunca é enviado para outro lugar.
-- **Cabe em todo aparelho.** Sincronize só algumas pastas no celular, deixe anexos grandes no repositório até precisar deles, adicione um aparelho novo com um QR code e use em 8 idiomas.
+## Highlights
 
-## Instalar
+- **No Git install.** No `git` binary and no `.git` folder: the plugin talks to the GitHub API, so it works the same on every device.
+- **Atomic syncs.** Every sync is one commit, and the branch only moves forward (fast-forward), so two devices never overwrite each other's push.
+- **Real merging.** Edits from two devices are merged line by line; canvases and frontmatter merge by structure. When the same lines change, both versions are kept, or you pick change by change.
+- **Safe by default.** Edits win over deletions, deleted files go to the trash, a delete guard stops mass deletions, a note you're editing is never overwritten, and you're warned when another sync tool runs on the same vault.
+- **Backups and history.** Restore a file, a folder or the whole vault to any earlier point, recover deleted files, and follow a note's history back through renames.
+- **See before you sync.** Changed lines are marked in the editor, with one-click revert and *who last changed this line*. Review pending changes with diffs, and check everything in a status panel.
+- **Private by design.** Optional end-to-end encryption: GitHub only stores unreadable data, including file names. Your token is bound to `api.github.com` and never sent anywhere else.
+- **Fits every device.** Sync only some folders on a phone, keep big attachments in the repository until you need them, add a new device with a QR code, and use it in 8 languages.
 
-> **Beta.** Todas as versões do GitFerry até agora são **pre-releases** para teste, marcadas como *Pre-release* no GitHub. Mantenha um backup do seu cofre, teste primeiro num cofre de teste e espere mudanças antes da 1.0. O Windows ainda não foi testado. Até sair a `0.1.1`, as atualizações só sobem o número da beta: `0.1.1-beta.1`, `0.1.1-beta.2`, `0.1.1-beta.3`...
+## Install
 
-O GitFerry ainda não está na lista de plugins da comunidade. A versão atual é a **pre-release 0.1.1-beta.1**: [todas as versões](https://github.com/lukasuvinha/GitFerry/releases) · [0.1.1-beta.1](https://github.com/lukasuvinha/GitFerry/releases/tag/0.1.1-beta.1). Cada versão traz `main.js`, `manifest.json`, `styles.css` e `SHA256SUMS`, gerados e testados pelo workflow de release, com atestado de procedência do build. O id do plugin é `gitferry`, então ele se instala ao lado do Vault Sync for Git (`vault-sync-git`) sem substituí-lo.
+> **Beta.** Every GitFerry release so far is a **pre-release** for testing, marked *Pre-release* on GitHub. Keep a backup of your vault, try it on a test vault first, and expect changes before 1.0. Windows is not tested yet. Until `0.1.1` ships, updates only raise the beta number: `0.1.1-beta.1`, `0.1.1-beta.2`, `0.1.1-beta.3`...
 
-| Aparelho | Jeito mais rápido |
+GitFerry is not in the community plugin list yet. The current version is the **0.1.1-beta.1 pre-release**: [all releases](https://github.com/lukasuvinha/GitFerry/releases) · [0.1.1-beta.1](https://github.com/lukasuvinha/GitFerry/releases/tag/0.1.1-beta.1). Each release has `main.js`, `manifest.json`, `styles.css` and `SHA256SUMS`, built and tested by the release workflow with a build provenance attestation. The plugin id is `gitferry`, so it installs next to Vault Sync for Git (`vault-sync-git`) without replacing it.
+
+| Device | Fastest way |
 |---|---|
-| Android, iPhone, iPad | Plugin BRAT: cole o link do repositório e ative |
-| Linux | uma linha no terminal (abaixo) |
-| macOS | uma linha no Terminal (abaixo) |
-| Windows | uma linha no PowerShell (abaixo) |
+| Android, iPhone, iPad | BRAT plugin: paste the repository link, enable |
+| Linux | one terminal line (below) |
+| macOS | one Terminal line (below) |
+| Windows | one PowerShell line (below) |
 
-**Antes de testar:** faça backup do cofre, desligue o Vault Sync for Git nesse aparelho e crie um token para o repositório do cofre (veja a nota sobre o token abaixo). Para um primeiro teste no celular, use um cofre novo e vazio: assim o primeiro sync só baixa.
+**Before you try it:** back up your vault, turn Vault Sync for Git off on that device, and create a token for your vault repository (see the token note below). For a first test on a phone, use a new empty vault: the first sync then only downloads.
 
-> **Token: por enquanto, use um token clássico.** Nos nossos testes no Android, um token **fine-grained** não sincronizou (nada foi enviado), enquanto um token **clássico** funcionou bem. Se usar um token fine-grained, confira as duas coisas: **Repository access** → *Only select repositories* com o repositório do cofre selecionado, e **Repository permissions → Contents: Read and write** (Metadata: Read é adicionado sozinho). Desde a `0.1.1-beta.1`, um token que lê mas não grava mostra um aviso com o nome da permissão que falta. Se usar um token clássico, dê a ele só o escopo **`repo`** e uma **validade curta** (por exemplo, 30 dias): ele alcança todos os seus repositórios, então não deve durar muito. Revogue o token no GitHub quando parar de testar.
+> **Token: use a classic token for now.** In our Android tests, a **fine-grained** token did not sync (nothing was uploaded), while a **classic** token worked well. If you use a fine-grained token, check both: **Repository access** → *Only select repositories* with your vault repository selected, and **Repository permissions → Contents: Read and write** (Metadata: Read is added by itself). Since `0.1.1-beta.1`, a token that can read but not write shows a notice that names the missing permission. If you use a classic token, give it only the **`repo`** scope and a **short expiration** (for example 30 days): it can reach all your repositories, so it should not live long. Revoke it on GitHub when you stop testing.
 
-As linhas para computador baixam a versão numa pasta temporária, conferem cada arquivo com o `SHA256SUMS` e só então copiam os três arquivos para `<cofre>/.obsidian/plugins/gitferry/`. Mude só o caminho do cofre no começo. Depois, recarregue o Obsidian e ligue o GitFerry em Configurações → Plugins da comunidade.
+The desktop lines download the release into a temporary folder, check every file against `SHA256SUMS` and only then copy the three files into `<vault>/.obsidian/plugins/gitferry/`. Change only the vault path at the start. Afterwards, reload Obsidian and turn GitFerry on under Settings → Community plugins.
 
-### Android, iPhone e iPad (BRAT)
+### Android, iPhone and iPad (BRAT)
 
-O [BRAT](https://github.com/TfTHacker/obsidian42-brat) é um plugin da comunidade que instala plugins direto das versões publicadas no GitHub, antes de eles estarem na lista da comunidade, e os mantém atualizados.
+[BRAT](https://github.com/TfTHacker/obsidian42-brat) is a community plugin that installs plugins straight from their GitHub releases, before they are in the community list, and keeps them updated.
 
-1. Configurações → Plugins da comunidade → ative os plugins da comunidade → **Procurar**, busque **BRAT** (Obsidian42 - BRAT), **Instalar** e depois **Ativar**.
-2. Abra a paleta de comandos e rode **BRAT: Add a beta plugin for testing**.
-3. Cole `https://github.com/lukasuvinha/GitFerry` e escolha **Add Plugin**. Se o BRAT pedir uma versão, escolha `0.1.1-beta.1` (ou a mais recente). Espere a mensagem do BRAT.
-4. Configurações → Plugins da comunidade → atualize a lista e ligue o **GitFerry**.
-5. O assistente de configuração abre: cole o token, escolha o repositório, escolha **baixar** no cofre de teste vazio e rode o primeiro sync.
+1. Settings → Community plugins → turn community plugins on → **Browse**, search for **BRAT** (Obsidian42 - BRAT), **Install**, then **Enable**.
+2. Open the command palette and run **BRAT: Add a beta plugin for testing**.
+3. Paste `https://github.com/lukasuvinha/GitFerry` and select **Add Plugin**. If BRAT asks for a version, choose `0.1.1-beta.1` (or the latest). Wait for BRAT's message.
+4. Settings → Community plugins → refresh the list and turn on **GitFerry**.
+5. The setup wizard opens: paste the token, pick the repository, choose **download** on the empty test vault, and run the first sync.
 
-Para atualizar, rode **BRAT: Check for updates to all beta plugins and UPDATE**, ou ligue a atualização automática ao iniciar nas configurações do BRAT. O BRAT também pega as pre-releases.
+To update, run **BRAT: Check for updates to all beta plugins and UPDATE**, or turn on auto-update at startup in BRAT's settings. BRAT also picks up pre-releases.
 
 ### Linux
 
@@ -62,51 +64,51 @@ Para atualizar, rode **BRAT: Check for updates to all beta plugins and UPDATE**,
 
 ### Windows (PowerShell)
 
-Abra o PowerShell (Iniciar → digite `PowerShell`) e cole:
+Open PowerShell (Start → type `PowerShell`) and paste:
 
 ```powershell
 & { $VAULT = "$HOME\Documents\MyVault"; $V = "0.1.1-beta.1"; $ErrorActionPreference = "Stop"; $ProgressPreference = "SilentlyContinue"; if (-not (Test-Path (Join-Path $VAULT ".obsidian"))) { throw "No $VAULT\.obsidian: check the vault path" }; $T = Join-Path ([IO.Path]::GetTempPath()) ([guid]::NewGuid()); New-Item -ItemType Directory $T | Out-Null; foreach ($f in "main.js","manifest.json","styles.css","SHA256SUMS") { Invoke-WebRequest -UseBasicParsing "https://github.com/lukasuvinha/GitFerry/releases/download/$V/$f" -OutFile (Join-Path $T $f) }; foreach ($l in Get-Content (Join-Path $T "SHA256SUMS")) { $h, $n = $l -split "\s+", 2; if ((Get-FileHash (Join-Path $T $n) -Algorithm SHA256).Hash -ne $h) { throw "SHA-256 mismatch: $n" }; "${n}: OK" }; $D = Join-Path $VAULT ".obsidian\plugins\gitferry"; New-Item -ItemType Directory -Force $D | Out-Null; foreach ($f in "main.js","manifest.json","styles.css") { Copy-Item (Join-Path $T $f) $D }; "GitFerry $V installed in $D" }
 ```
 
-O suporte ao Windows ainda não foi testado nesta pre-release.
+Windows support is not yet tested in this pre-release.
 
-**Vindo do Vault Sync for Git?** Desligue o plugin antigo primeiro (o GitFerry fica pausado enquanto ele está ligado, para que dois plugins nunca enviem ao mesmo branch). Depois aponte o GitFerry para o mesmo repositório, cole um token de novo e, se o cofre for criptografado, digite a mesma senha. O formato do repositório não muda, então nada é reenviado. Git LFS e serviços além do GitHub não são suportados. Por fim, revogue o token do plugin antigo no GitHub (Settings → Developer settings, ou Applications, no caso do login dele) e desinstale o plugin antigo: o GitFerry não lê nem apaga dados de outro plugin.
+**Coming from Vault Sync for Git?** Turn the old plugin off first (GitFerry pauses while it is on, so two plugins never push to the same branch). Then point GitFerry at the same repository, paste a token again and, if the vault is encrypted, type the same passphrase. The repository format is unchanged, so nothing is re-uploaded. Git LFS and hosts other than GitHub are not supported. Afterwards, revoke the old plugin's token on GitHub (Settings → Developer settings, or Applications for its sign-in) and uninstall the old plugin: GitFerry doesn't read or delete another plugin's data.
 
-## Começo rápido
+## Quick start
 
-1. Instale e ative o plugin. O **assistente de configuração** abre.
-2. Cole um token fine-grained limitado ao repositório do cofre (o assistente tem um link para uma página do GitHub já preenchida).
-3. Escolha ou crie um repositório **privado**.
-4. Escolha se este aparelho envia, baixa ou mescla, e rode o primeiro sync.
-5. Nos outros aparelhos, use **Adicionar outro dispositivo** (QR code ou link), ou rode o assistente com o mesmo repositório.
+1. Install and enable the plugin. The **setup wizard** opens.
+2. Paste a fine-grained access token limited to your vault repository (the wizard links to a prefilled GitHub page).
+3. Pick or create a **private** repository.
+4. Choose whether this device uploads, downloads or merges, and run the first sync.
+5. On your other devices, use **Add another device** (QR code or link), or run the wizard with the same repository.
 
-O primeiro sync nunca apaga nada: se um arquivo for diferente, as duas versões são guardadas. Os detalhes estão em [Configuração](docs/SETUP.md).
+The first sync never deletes anything: if a file differs, both versions are kept. Details are in [Setup](docs/SETUP.md).
 
-## Documentação
+## Documentation
 
-- [Configuração](docs/SETUP.md): tokens de acesso, adicionar aparelhos
-- [Recursos e comandos](docs/FEATURES.md): tudo o que o plugin faz, e cada comando
-- [Segurança](docs/SECURITY.md): tokens, limites da criptografia, garantias de proteção dos dados
-- [Limites](docs/LIMITS.md): tamanhos de arquivo e limites conhecidos
-- [Histórico de versões](CHANGELOG.md) · [Como contribuir](CONTRIBUTING.md)
+- [Setup](docs/SETUP.md): access tokens, adding devices
+- [Features and commands](docs/FEATURES.md): everything the plugin does, and every command
+- [Security](docs/SECURITY.md): tokens, encryption limits, data-safety guarantees
+- [Limits](docs/LIMITS.md): file sizes and known limits
+- [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md)
 
-## Requisitos
+## Requirements
 
-- Obsidian 1.11.4 ou mais novo, no computador (Windows, macOS, Linux) ou no celular (iOS, Android).
-- Uma conta no GitHub.
+- Obsidian 1.11.4 or newer, on desktop (Windows, macOS, Linux) or mobile (iOS, Android).
+- A GitHub account.
 
-## Uso de rede, contas e privacidade
+## Network use, accounts and privacy
 
-Esta seção traz as informações que as políticas para desenvolvedores do Obsidian exigem.
+This section covers the disclosures Obsidian's developer policies require.
 
-- **Conta necessária.** Você precisa de uma conta no GitHub e de um token de acesso. O plugin é gratuito; não há pagamento.
-- **Uso de rede.** O plugin só se conecta ao GitHub, para ler e gravar o seu repositório:
-  - `api.github.com`, sempre
-  - com o login pelo GitHub (quando o GitHub App do GitFerry existir), também `github.com/login/device/code` e `github.com/login/oauth/access_token`
-- **Sem telemetria, sem anúncios, sem serviços de terceiros.** Nada é enviado a lugar nenhum além do GitHub. O autor não mantém servidores.
-- **Arquivos.** O plugin lista e lê os arquivos do seu cofre para sincronizá-los, e só grava dentro do cofre, inclusive na pasta de configurações do cofre se você ligar a sincronização das configurações. Ele guarda o próprio estado na pasta do plugin.
-- **Seus dados ficam no seu repositório.** Com a criptografia de ponta a ponta ligada, o GitHub só guarda conteúdo e nomes de arquivo criptografados.
+- **Account required.** You need a GitHub account and an access token. The plugin is free; no payment.
+- **Network use.** The plugin only connects to GitHub, to read and write your repository:
+  - `api.github.com`, always
+  - with Sign in with GitHub (once GitFerry's GitHub App is available), also `github.com/login/device/code` and `github.com/login/oauth/access_token`
+- **No telemetry, no ads, no third-party services.** Nothing is sent anywhere except GitHub. The author runs no servers.
+- **Files.** The plugin lists and reads the files in your vault to sync them, and writes only inside your vault, including the vault's settings folder if you turn on settings sync. It keeps its own state in its plugin folder.
+- **Your data stays in your repository.** With end-to-end encryption on, GitHub only stores encrypted content and encrypted file names.
 
-## Créditos e licença
+## Credits and license
 
-O GitFerry é baseado no [Vault Sync for Git](https://github.com/x-o-r-r-o/vault-sync-git) 1.8.0, de Fadi. Os dois são distribuídos sob a [licença MIT](LICENSE), que mantém o aviso de copyright original. O código de terceiros incluído (o gerador de QR code) está listado em [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+GitFerry is based on [Vault Sync for Git](https://github.com/x-o-r-r-o/vault-sync-git) 1.8.0 by Fadi. Both are released under the [MIT license](LICENSE), which keeps the original copyright notice. Bundled third-party code (the QR code generator) is listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
