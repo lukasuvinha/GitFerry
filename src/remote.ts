@@ -15,6 +15,8 @@ export interface TreeEntry {
 export interface BlobHint {
 	path: string;
 	ref: string;
+	/** Tamanho em bytes, da listagem: o tempo limite do download cresce com ele. */
+	size?: number;
 }
 
 export interface CommitInfo {

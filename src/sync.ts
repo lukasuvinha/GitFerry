@@ -9,7 +9,7 @@ import { EncryptionLayer, MARKER_PATH, markerPathFor, pickMarker } from "./crypt
 /** Repository file listing the vault's empty folders (git can't store empty folders). */
 export const FOLDERS_PATH = ".vault-sync/folders.json";
 import { NotFastForward } from "./remote.ts";
-import type { BlobHint, Remote, TreeEntry, Upsert } from "./remote.ts";
+import type { BlobHint, CommitRequest, CommitResult, Remote, TreeEntry, Upsert } from "./remote.ts";
 import { compileGlobs } from "./glob.ts";
 import { VaultIO } from "./io.ts";
 import { heldStoreIn } from "./plugin-list.ts";
@@ -1054,7 +1054,7 @@ export class SyncEngine {
 				seenLower.set(lower, e.path);
 				remote.set(e.path, { sha: e.sha, mode: e.mode, raw: raw.path, size: e.size });
 				// Where the blob lives, for hosts that can't send big files through their blob API.
-				if (head) this.blobHints.set(e.sha, { path: raw.path, ref: head });
+				if (head) this.blobHints.set(e.sha, { path: raw.path, ref: head, size: e.size });
 				remoteShas.set(e.path, e.sha);
 			}
 		}
@@ -1112,10 +1112,7 @@ export class SyncEngine {
 			delete state.pending;
 			return;
 		}
-		const head = await this.gh.getRef(this.s.branch);
-		let landed = head === p.commit;
-		if (!landed && head && head !== p.parent) landed = (await this.gh.compare(p.commit, head)) === "ahead";
-		if (landed) {
+		if (await this.reached(p.commit, p.parent)) {
 			state.head = p.commit;
 			state.base = { ...p.base };
 			if (p.baseFolders) state.baseFolders = [...p.baseFolders];
@@ -1126,6 +1123,49 @@ export class SyncEngine {
 			this.host.log(`The previous sync didn't reach ${this.gh.label}; its changes will be sent again.`);
 		}
 		delete state.pending;
+	}
+
+	/**
+	 * O branch está em `commit`, ou num commit que o contém (outro aparelho publicou em cima)? Usado
+	 * depois de uma resposta perdida: no registro pendente (028) e nas operações fora do sync (AUD-3).
+	 * Branch ainda em `parent`: o movimento não aconteceu. Erro do GitHub ao conferir: sobe.
+	 */
+	private async reached(commit: string, parent: string): Promise<boolean> {
+		const head = await this.gh.getRef(this.s.branch);
+		if (head === commit) return true;
+		if (!head || head === parent) return false;
+		return (await this.gh.compare(commit, head)) === "ahead";
+	}
+
+	/**
+	 * AUD-3 (028): restaurar versão, atualizar a criptografia e remover arquivos sem criptografia movem o
+	 * branch fora do sync, sem registro pendente. Se a resposta do PATCH se perde (rede ou tempo limite)
+	 * depois de o commit novo existir, confere no GitHub antes de mostrar erro: se o branch chegou ao
+	 * commit, a operação deu certo e é tratada como tal (na atualização da criptografia isso importa: o
+	 * aparelho só troca de formato se o GitHub trocou). Recusa por outro aparelho ter publicado antes
+	 * (NotFastForward) não é resposta perdida e sobe como está. Se a conferência também falha, vale o
+	 * erro original.
+	 */
+	private async commitConfirmingMove(req: CommitRequest): Promise<CommitResult> {
+		// O sha só é conhecido dentro do beforeMove (o commit novo já existe, o branch ainda não se moveu).
+		const box: { sha: string | null } = { sha: null };
+		const before = req.beforeMove;
+		try {
+			return await this.gh.commit({
+				...req,
+				beforeMove: async (sha) => {
+					await before?.(sha);
+					box.sha = sha;
+				},
+			});
+		} catch (e) {
+			const sha = box.sha;
+			if (sha === null || e instanceof NotFastForward) throw e;
+			const landed = await this.reached(sha, req.parent).catch(() => false);
+			if (!landed) throw e;
+			this.host.log(`The answer to moving the branch was lost, but ${this.gh.label} applied it (commit ${sha.slice(0, 7)}).`);
+			return { sha, fastForward: true };
+		}
 	}
 
 	private async initRemote(): Promise<string> {
@@ -1836,7 +1876,7 @@ export class SyncEngine {
 		upserts.push({ path: this.markerPath, mode: "100644", load: async () => encodeText(markerJson), text: () => markerJson });
 		const device = this.host.deviceName();
 		const n = upserts.length - 1;
-		await gh.commit({
+		await this.commitConfirmingMove({
 			author: this.author(),
 			branch: this.s.branch,
 			parent: head,
@@ -1869,7 +1909,7 @@ export class SyncEngine {
 		if (!foreign.length) return [];
 		if (!(await confirm(foreign))) throw new SyncCancelled();
 		const device = this.host.deviceName();
-		await gh.commit({
+		await this.commitConfirmingMove({
 			author: this.author(),
 			branch: this.s.branch,
 			parent: head,
@@ -2099,7 +2139,7 @@ export class SyncEngine {
 		const message = `${this.host.deviceName()}: restore ${what} to ${commit.slice(0, 7)}\n\n${plan.changed.length} restored, ${plan.added.length} brought back, ${plan.removed.length} removed\n\n${this.trailer(this.host.deviceName())}`;
 		let newCommit: string;
 		try {
-			newCommit = (await gh.commit({ author: this.author(), branch: this.s.branch, parent: head, parentTree: headTree, message, upserts, deletes })).sha;
+			newCommit = (await this.commitConfirmingMove({ author: this.author(), branch: this.s.branch, parent: head, parentTree: headTree, message, upserts, deletes })).sha;
 		} catch (e) {
 			if (e instanceof NotFastForward) throw new SyncError("restoreRaced");
 			throw e;

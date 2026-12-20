@@ -739,6 +739,7 @@ export const ko: Partial<Record<keyof typeof en, string>> = {
 	// error messages and skipped-file reasons (see errors.ts)
 	"err.someHost": "저장소 호스트",
 	"err.network": "{host}와(과) 통신하는 중 네트워크 오류가 발생했습니다",
+	"err.noResponse": "{host}이(가) {sec}초 안에 응답하지 않았습니다. 잃어버린 것은 없습니다. 다시 시도하세요.",
 	"err.badToken": "{host} 토큰이 잘못되었거나 만료되었습니다.",
 	"err.forbidden": "{host}에서 접근을 거부했습니다(HTTP {status}). 토큰에 이 저장소의 읽기/쓰기 권한이 있는지 확인하세요.",
 	"err.noWriteAccess": "토큰으로 {repo}을(를) 읽을 수는 있지만 쓸 수는 없습니다({host} 응답: HTTP {status}). fine-grained 토큰은 이 저장소를 선택하고 \"Contents: Read and write\" 권한이 필요하며, classic 토큰은 \"repo\" 범위가 필요합니다.",

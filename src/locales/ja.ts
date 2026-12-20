@@ -728,6 +728,7 @@ export const ja: Partial<Record<keyof typeof en, string>> = {
 	// error messages and skipped-file reasons (see errors.ts)
 	"err.someHost": "リポジトリのホスト",
 	"err.network": "{host} との通信中にネットワークエラーが発生しました",
+	"err.noResponse": "{host} が {sec} 秒以内に応答しませんでした。失われたものはありません。もう一度お試しください。",
 	"err.badToken": "{host} のトークンが無効か、期限切れです。",
 	"err.forbidden": "{host} がアクセスを拒否しました（HTTP {status}）。トークンにこのリポジトリの読み書き権限があるか確認してください。",
 	"err.noWriteAccess": "トークンは {repo} を読めますが、書き込めません（{host} の応答: HTTP {status}）。fine-grained トークンにはこのリポジトリを選択したうえで \"Contents: Read and write\" が、classic トークンには \"repo\" スコープが必要です。",

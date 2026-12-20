@@ -734,6 +734,7 @@ export const zh: Partial<Record<keyof typeof en, string>> = {
 	// error messages and skipped-file reasons (see errors.ts)
 	"err.someHost": "仓库托管方",
 	"err.network": "与 {host} 通信时出现网络错误",
+	"err.noResponse": "{host} 在 {sec} 秒内没有响应。没有丢失任何内容，请重试。",
 	"err.badToken": "{host} 令牌无效或已过期。",
 	"err.forbidden": "{host} 拒绝访问（HTTP {status}）。请检查令牌是否有此仓库的读写权限。",
 	"err.noWriteAccess": "令牌可以读取 {repo}，但无法写入（{host} 返回 HTTP {status}）。fine-grained 令牌需要选中此仓库并授予 \"Contents: Read and write\"；classic 令牌需要 \"repo\" 权限范围。",

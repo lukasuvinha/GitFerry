@@ -2,12 +2,12 @@
 // mobile and is not subject to CORS. No git binary, no isomorphic-git.
 
 import { arrayBufferToBase64, requestUrl } from "obsidian";
-import type { RequestUrlResponse } from "obsidian";
+import type { RequestUrlParam, RequestUrlResponse } from "obsidian";
 import { webBase } from "./auth.ts";
 import { NotFastForward, RemoteError } from "./remote.ts";
 import { codedRemoteError, SyncError } from "./errors.ts";
-import type { CommitFile, CommitInfo, CommitRequest, CommitResult, Relation, Remote, TreeEntry, WebLink } from "./remote.ts";
-import { gitBlobSha, isShaLike, pool, sleep } from "./util.ts";
+import type { BlobHint, CommitFile, CommitInfo, CommitRequest, CommitResult, Relation, Remote, TreeEntry, WebLink } from "./remote.ts";
+import { gitBlobSha, isShaLike, pool, sleep, TimedOut, withTimeout } from "./util.ts";
 
 export type { CommitInfo, TreeEntry } from "./remote.ts";
 
@@ -84,6 +84,35 @@ export class GitHub implements Remote {
 	private expiry: { token: string; at: number | null } | null = null;
 	/** Waits between retries; replaceable in tests so they don't really sleep. */
 	delay: (ms: number) => Promise<void> = sleep;
+	/** Transporte (o requestUrl do Obsidian); trocado nos testes. */
+	send: (req: RequestUrlParam) => Promise<RequestUrlResponse> = (req) => requestUrl(req);
+	/**
+	 * Tempos limite em ms (021 §2.1, 022 §5). Leituras pequenas: 30 s. Listagem da árvore (cofre grande,
+	 * resposta de alguns MB): 90 s. Gravações (árvore, commit, branch): 45 s mais 10 s por MB enviado. Envio e
+	 * download de arquivo: 60 s mais 10 s por MB, para não cortar anexo grande em rede lenta; download de
+	 * tamanho desconhecido: 5 min. Teto: 20 min. Trocados nos testes por valores pequenos.
+	 */
+	limits = { read: 30_000, list: 90_000, write: 45_000, blobBase: 60_000, perMB: 10_000, unknownDownload: 300_000, max: 1_200_000 };
+
+	/** Quanto esperar por uma requisição: `bodyBytes` é o tamanho enviado, `sizeHint` o do arquivo a baixar. */
+	timeoutFor(method: string, path: string, bodyBytes: number, sizeHint?: number): number {
+		const L = this.limits;
+		const route = path.split("?")[0];
+		// Tamanho em degraus de 0,1 MB (1 s cada): corpo pequeno fica com o limite base exato.
+		const mb = (n: number | undefined) => (typeof n === "number" && Number.isFinite(n) && n > 0 ? Math.floor((n / (1024 * 1024)) * 10) / 10 : 0);
+		const grow = (n: number | undefined) => Math.min(L.max, Math.round(L.blobBase + mb(n) * L.perMB));
+		if (/^(GET|HEAD)$/i.test(method)) {
+			if (/\/git\/blobs\/[^/]+$/.test(route)) {
+				const known = typeof sizeHint === "number" && Number.isFinite(sizeHint) && sizeHint >= 0;
+				return known ? grow(sizeHint) : L.unknownDownload;
+			}
+			if (/\/git\/trees\//.test(route)) return L.list;
+			return L.read;
+		}
+		if (/^POST$/i.test(method) && /\/git\/blobs$/.test(route)) return grow(bodyBytes);
+		// Um bloco de árvore leva até 3 MB de texto embutido (TREE_CHUNK_BYTES): o limite cresce com o corpo.
+		return Math.min(L.max, Math.round(L.write + mb(bodyBytes) * L.perMB));
+	}
 	constructor(cfg: () => GitHubConfig) {
 		this.cfg = cfg;
 	}
@@ -166,7 +195,7 @@ export class GitHub implements Remote {
 		method: string,
 		path: string,
 		body?: unknown,
-		opts: { accept?: string; okStatuses?: number[] } = {},
+		opts: { accept?: string; okStatuses?: number[]; sizeHint?: number } = {},
 	): Promise<RequestUrlResponse> {
 		let c = this.cfg();
 		if (!c.token) throw codedRemoteError((m, st, i) => new GitHubError(m, st, i), "noToken", 401, "GitHub");
@@ -180,10 +209,13 @@ export class GitHub implements Remote {
 		// as "the branch moved", so they aren't repeated after a server or network error.
 		const once = !/^(GET|HEAD)$/i.test(method) && !(/^POST$/i.test(method) && /\/git\/(blobs|trees|commits)$/.test(path)) && !(/^PATCH$/i.test(method) && /\/git\/refs\//.test(path));
 
+		const payload = body !== undefined ? JSON.stringify(body) : undefined;
+		const limit = this.timeoutFor(method, path, payload?.length ?? 0, opts.sizeHint);
+
 		for (let attempt = 0; attempt < 4; attempt++) {
 			let res: RequestUrlResponse;
 			try {
-				res = await requestUrl({
+				res = await withTimeout(this.send({
 					url,
 					method,
 					headers: {
@@ -196,10 +228,16 @@ export class GitHub implements Remote {
 						Pragma: "no-cache",
 					},
 					contentType: body !== undefined ? "application/json" : undefined,
-					body: body !== undefined ? JSON.stringify(body) : undefined,
+					body: payload,
 					throw: false,
-				});
+				}), limit);
 			} catch (e) {
+				// Tempo limite: não repete. Repetir multiplicaria a espera (4 x o limite) e empilharia
+				// requisições órfãs; o próximo sync tenta de novo. No PATCH do branch, o registro pendente
+				// (028) resolve no sync seguinte se o GitHub aplicou sem a resposta chegar.
+				if (e instanceof TimedOut) {
+					throw codedRemoteError((m, st, i) => new GitHubError(m, st, i), "noResponse", 0, "GitHub", { sec: Math.round(limit / 1000) });
+				}
 				// Network failure (offline, DNS, TLS). Retry with backoff.
 				lastErr = e;
 				if (once) break;
@@ -403,11 +441,13 @@ export class GitHub implements Remote {
 		return out;
 	}
 
-	async getBlob(sha: string): Promise<ArrayBuffer> {
+	async getBlob(sha: string, hint?: BlobHint): Promise<ArrayBuffer> {
 		// AUD-1: os shas da base salva também chegam aqui (marcas de alteração no editor).
 		if (!isShaLike(sha)) throw new Error("Invalid blob id: refusing to call the GitHub blobs API.");
 		const res = await this.request("GET", `${this.repoPath}/git/blobs/${sha}`, undefined, {
 			accept: "application/vnd.github.raw+json",
+			// O tempo limite do download cresce com o tamanho do arquivo, quando a listagem informou.
+			sizeHint: hint?.size,
 		});
 		return res.arrayBuffer;
 	}
