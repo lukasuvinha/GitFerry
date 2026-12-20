@@ -1,0 +1,63 @@
+# Histórico de versões
+
+[English](CHANGELOG.md) · **Português (Brasil)**
+
+## 0.1.1-beta.2 (2026-12-20)
+
+> **Beta (pre-release).** Faça backup do seu cofre e teste antes num cofre de teste.
+
+> **Token.** Nos nossos testes no Android, um token **fine-grained** não sincronizou, e um token **clássico** funcionou bem. Com um token fine-grained, confira **Repository access** (o repositório do seu cofre selecionado) e **Contents: Read and write**. Com um token clássico, use só o escopo `repo` e uma validade curta, e revogue o token quando parar de testar.
+
+**Corrigido**
+- **Uma edição feita logo depois de um sync interrompido não vira mais cópia de conflito** ("commit fantasma", [#2](https://github.com/lukasuvinha/GitFerry/issues/2), herdado do Vault Sync for Git). Quando o GitHub aplicava um sync mas a resposta se perdia (queda de rede, ou o app fechado naquele instante), o sync seguinte tratava o seu próprio envio como mudança de outra pessoa. Agora o aparelho registra o commit que está publicando antes de mover o branch, e o sync seguinte o reconhece.
+- **Um sync não fica mais "em andamento" para sempre.** Toda requisição ao GitHub agora tem tempo limite (30 s para leituras, mais para arquivos grandes, crescendo com o tamanho). Quando o GitHub não responde a tempo, o sync para com "O GitHub não respondeu em N s. Nada foi perdido; tente de novo." e o sync seguinte tenta de novo.
+- **Restaurar, Atualizar criptografia e Remover arquivos sem criptografia** não mostram mais erro quando o GitHub aplicou a mudança mas a resposta se perdeu; antes, eles conferem o branch. Depois de atualizar a criptografia, o aparelho só troca de formato se o GitHub trocou.
+- Um sync cortado pelo tempo limite cuja resposta chega atrasada ao GitHub também é reconhecido, em vez de transformar em cópia de conflito uma edição feita no meio.
+- Um arquivo de estado do sync editado fora do plugin não consegue mais fazer o plugin chamar outros endereços da API do GitHub com o seu token: os identificadores de commit e de arquivo salvos são conferidos, e um estado que não passa na conferência recomeça com uma base nova (nada é apagado).
+
+**Novo**
+- **Syncs automáticos pulados dizem o porquê:** um ícone de atenção na barra de status, um aviso por causa (respeitando o nível de notificação), e o painel de status mostra a causa com o botão que a resolve.
+- **Testar o token confere também a escrita:** o botão Testar e o assistente de configuração criam um blob vazio para provar a permissão de escrita; nada do cofre sai do aparelho. Um repositório arquivado aparece como arquivado, não como erro do token.
+- **O log de sync sobrevive ao reinício:** as últimas 200 linhas ficam na pasta do plugin (que nunca sincroniza), com o token removido de cada linha. *Ver log* e *Apagar log* nas configurações.
+- **Pastas compartilhadas sem criptografia** ganham um selo vermelho nas configurações e no painel de status, e compartilhar uma pede confirmação (em repositório público, você digita o nome da pasta).
+
+**Documentação**
+- A documentação está em inglês, com uma versão em português (Brasil) ao lado.
+
+**Testar no Android** (num cofre de teste, não no seu cofre real)
+1. Instale esta pre-release pelo BRAT (ou copie `main.js`, `manifest.json` e `styles.css` para `.obsidian/plugins/gitferry/`), num cofre de teste vazio e num repositório privado novo, só para teste.
+2. Sincronize algumas notas, depois troque entre Wi-Fi e dados móveis durante um sync, e mande o Obsidian para segundo plano enquanto ele sincroniza.
+3. O que observar: o ícone de sync nunca gira para sempre; se a rede travar, aparece "O GitHub não respondeu em N s"; edite uma nota logo depois de um sync interrompido e sincronize de novo: nenhuma cópia "(conflict …)" aparece.
+4. Configurações → *Ver log* mostra o que aconteceu, com horário. Copie o log para uma issue se algo parecer errado (o token já sai removido).
+
+## 0.1.1-beta.1 (2026-12-13)
+
+> **Beta (pre-release).** Faça backup do seu cofre e teste antes num cofre de teste.
+
+> **Token.** Nos nossos testes no Android, um token **fine-grained** não sincronizou, e um token **clássico** funcionou bem. Com um token fine-grained, confira **Repository access** (o repositório do seu cofre selecionado) e **Contents: Read and write**. Com um token clássico, use só o escopo `repo` e uma validade curta, e revogue o token quando parar de testar.
+
+**Corrigido**
+- Um token que lê o repositório mas não grava nele (um token fine-grained sem *Contents: Read and write*, ou um repositório público que não foi selecionado no token) agora falha com uma mensagem própria, que diz a permissão que falta: no aviso, no painel de status e no log. Antes, aparecia um genérico "acesso recusado".
+- Um sync manual sempre mostra o resultado. No celular, um sync manual sem nada para enviar terminava sem nenhum aviso.
+
+## 0.1.0 (2026-12-12)
+
+Primeira versão do GitFerry: uma continuação do Vault Sync for Git 1.8.0 (MIT), reduzida só ao GitHub.
+
+**Mudou**
+- Identidade nova: id do plugin `gitferry`, nome GitFerry. Configurações, tokens e chaves de criptografia salvos pelo Vault Sync for Git não são trazidos; o formato do repositório não mudou, então um repositório existente (criptografado ou não) continua funcionando com a mesma senha.
+- Só GitHub. O endereço da API é fixo em `api.github.com`: configurações, links de configuração ou valores antigos não conseguem mandar o token para outro servidor. Configurações que apontam para outro host pausam o sync com um aviso.
+- Enquanto o Vault Sync for Git está ligado no mesmo cofre, o GitFerry não sincroniza (dois plugins enviariam para o mesmo branch).
+- Entrar com o GitHub fica escondido até o GitHub App do próprio GitFerry ser registrado; o app do plugin original não é mais usado. Enquanto isso, cole um token fine-grained.
+- **O código dos plugins nunca sincroniza** (regra fixa): na pasta de um plugin, só o `data.json` pode sincronizar, e só com criptografia de ponta a ponta; a pasta do próprio GitFerry nunca sincroniza. A exclusão antiga deixava passar outras grafias (`MAIN.JS`), arquivos auxiliares e podia ser desfeita por um padrão de exclusão.
+- **O destino do sync é confirmado em cada aparelho;** um destino ou uma pasta compartilhada alterados pelo arquivo de configurações pausam até a confirmação.
+- **Plugins ligados pelo repositório esperam confirmação** em cada aparelho; desligar um em outro aparelho continua valendo. A lista de espera fica junto com o estado do sync.
+- **Nomes no formato de nome curto 8.3 do Windows** (`PLUGIN~1`, `Plan~1.md`) não sincronizam: no Windows, eles podem levar para dentro de `.obsidian` ou `.git` com outro nome.
+- **Pastas compartilhadas vêm desligadas,** ligadas por aparelho.
+
+**Removido**
+- GitLab (e Entrar com o GitLab), Gitea / Forgejo / Codeberg, Bitbucket, GitHub Enterprise e endereços de API personalizados.
+- *Instalar o código dos plugins a partir das releases oficiais* e as chaves de *código dos plugins*.
+- Espelho de backup, conflitos como pull requests e Git LFS. Um repositório com arquivos de ponteiro LFS agora para o sync com uma mensagem, em vez de gravar o texto do ponteiro no cofre.
+
+O histórico do Vault Sync for Git (versões 1.8.0 e anteriores) fica só no [CHANGELOG.md](CHANGELOG.md), em inglês, como referência.

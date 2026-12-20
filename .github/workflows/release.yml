@@ -21,6 +21,10 @@ jobs:
         run: |
           VERSION=$(node -p "require('./manifest.json').version")
           if [ "$GITHUB_REF_NAME" != "$VERSION" ]; then echo "Tag $GITHUB_REF_NAME does not match manifest version $VERSION"; exit 1; fi
+      # Notas em inglês e em português (CHANGELOG.md + CHANGELOG.pt-BR.md). Falha aqui, antes de publicar
+      # qualquer coisa, se faltar a seção da versão em um dos dois.
+      - name: Release notes (English and Portuguese)
+        run: node scripts/release-notes.ts "$GITHUB_REF_NAME" > "$RUNNER_TEMP/notes.md"
       - run: npm run build
       - run: npm run lint
       - run: npm test
@@ -45,4 +49,4 @@ jobs:
         run: |
           PRE=""
           case "$GITHUB_REF_NAME" in *-*) PRE="--prerelease" ;; esac
-          gh release create "$GITHUB_REF_NAME" main.js manifest.json styles.css SHA256SUMS $PRE --title "$GITHUB_REF_NAME" --notes-file <(awk "/^## $GITHUB_REF_NAME/{f=1;next}/^## /{f=0}f" CHANGELOG.md)
+          gh release create "$GITHUB_REF_NAME" main.js manifest.json styles.css SHA256SUMS $PRE --title "$GITHUB_REF_NAME" --notes-file "$RUNNER_TEMP/notes.md"
