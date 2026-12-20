@@ -277,6 +277,7 @@ export class FakeGitHub {
 		for (const d of req.deletes) entries.push({ path: d, mode: "100644", sha: null });
 		const tree = await this.createTree(req.parentTree, entries);
 		const c = await this.createCommit(req.message, tree, [req.parent]);
+		await req.beforeMove?.(c);
 		if (!(await this.updateRef(req.branch, c))) throw new NotFastForward();
 		return { sha: c, fastForward: true };
 	}

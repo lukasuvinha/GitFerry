@@ -151,6 +151,8 @@ export class GitHub implements Remote {
 		// commit while we were uploading (a rollback), our commit would still fast-forward from there and
 		// silently undo it. Only move the branch from exactly the commit we built on.
 		if ((await this.getRef(req.branch)) !== req.parent) throw new NotFastForward();
+		// Issue #2: o motor registra o commit antes do passo que pode "dar certo sem avisar" (o PATCH).
+		await req.beforeMove?.(sha);
 		if (!(await this.updateRef(req.branch, sha))) throw new NotFastForward();
 		return { sha, fastForward: true, blobShas };
 	}
