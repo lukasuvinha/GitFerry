@@ -53,6 +53,11 @@ export interface CommitRequest {
 	progress?: (done: number, total: number) => void;
 	/** Commit author (the host's default identity when absent). */
 	author?: { name: string; email: string };
+	/**
+	 * Chamado com o sha do commit novo depois de criado e antes de mover o branch (issue #2: o motor grava
+	 * o registro pendente aqui). Se falhar, o branch não é movido.
+	 */
+	beforeMove?: (sha: string) => Promise<void>;
 }
 
 /** Kind of web page for a file on the host. */

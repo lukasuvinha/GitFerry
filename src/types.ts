@@ -195,6 +195,23 @@ export interface SyncState {
 	lastSync: number;
 	lastSnapshot: number;
 	dirty: boolean;
+	/**
+	 * Commit fantasma (issue #2): o commit que este aparelho está publicando, gravado ANTES de mover o
+	 * branch. Se a resposta do GitHub se perde (rede, app fechado, tempo limite), o sync seguinte vê se o
+	 * branch chegou nesse commit e, se chegou, adota esta base em vez da antiga. Some quando o sync termina.
+	 */
+	pending?: PendingPush;
+}
+
+/** O que valeria como base se a publicação de `commit` (feita a partir de `parent`) tivesse dado certo. */
+export interface PendingPush {
+	/** O `head` salvo neste estado quando o registro foi escrito: o registro só vale para essa base. */
+	from: string | null;
+	/** O commit de onde o envio partiu (o head lido do GitHub; pode ser mais novo que `from`). */
+	parent: string;
+	commit: string;
+	base: Record<string, string>;
+	baseFolders?: string[];
 }
 
 export const emptyState = (repoKey = ""): SyncState => ({

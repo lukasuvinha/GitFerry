@@ -155,3 +155,11 @@ export function urlHost(url: string): string | null {
 		return null;
 	}
 }
+
+/**
+ * AUD-1: um sha de commit ou blob vai direto para URLs da API do GitHub (compare/<a>...<b>,
+ * git/blobs/<sha>), com o token. Só letras e números, até 64 (sha-1 tem 40, sha-256 tem 64): assim
+ * um valor vindo de arquivo adulterado não consegue levar "/", "..", "?" ou "#" e mudar o endereço.
+ */
+export const SHA_RE = /^[A-Za-z0-9]{1,64}$/;
+export const isShaLike = (v: unknown): v is string => typeof v === "string" && SHA_RE.test(v);

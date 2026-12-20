@@ -23,11 +23,12 @@ import type {
 	ConflictInfo,
 	DeleteGuardChoice,
 	LocalChanges,
+	PendingPush,
 	SyncOptions,
 	SyncState,
 	VaultSyncSettings,
 } from "./types.ts";
-import { asText, conflictCopyPath, encodeText, errMsg, gitBlobSha, isHiddenPath, pool, portableNameProblem, sleep } from "./util.ts";
+import { asText, conflictCopyPath, encodeText, errMsg, gitBlobSha, isHiddenPath, isShaLike, pool, portableNameProblem, sleep, SHA_RE } from "./util.ts";
 import { parsePointer } from "./lfs-guard.ts";
 import { configPatterns } from "./scope-config.ts";
 import { configPathAllowed } from "./config-guard.ts";
@@ -196,6 +197,24 @@ const EOL_MAX = 2 * 1024 * 1024;
 function safePath(p: string): boolean {
 	if (!p || p.startsWith("/") || p.includes("\\") || p.includes("\0")) return false;
 	return !p.split("/").some((seg) => seg === "" || seg === "." || seg === "..");
+}
+
+
+/**
+ * Issue #2: o registro pendente vem do arquivo de estado, que pode estar corrompido ou adulterado. Só
+ * vale com a forma exata; qualquer outra coisa é descartada (cai no comportamento antigo, que não perde
+ * nada) e nunca chega a uma requisição.
+ */
+function isPendingPush(p: unknown): p is PendingPush {
+	if (!p || typeof p !== "object" || Array.isArray(p)) return false;
+	const r = p as Record<string, unknown>;
+	if (typeof r.commit !== "string" || !SHA_RE.test(r.commit)) return false;
+	if (typeof r.parent !== "string" || !SHA_RE.test(r.parent)) return false;
+	if (r.from !== null && (typeof r.from !== "string" || !SHA_RE.test(r.from))) return false;
+	if (!r.base || typeof r.base !== "object" || Array.isArray(r.base)) return false;
+	for (const [k, v] of Object.entries(r.base as Record<string, unknown>)) if (!safePath(k) || typeof v !== "string" || !SHA_RE.test(v)) return false;
+	if (r.baseFolders !== undefined && (!Array.isArray(r.baseFolders) || !r.baseFolders.every((f) => typeof f === "string" && safePath(f)))) return false;
+	return true;
 }
 
 export class SyncEngine {
@@ -783,6 +802,16 @@ export class SyncEngine {
 			this.host.log(`Repository changed to ${this.repoKey}. Starting from a fresh baseline (no deletions).`);
 			Object.assign(state, emptyState(this.repoKey));
 		}
+		// AUD-1: o head salvo vai para a URL do compare. O readState já recusa um head fora do formato,
+		// mas o estado pode chegar à memória por outro caminho; aqui é a segunda camada. Recomeçar do
+		// zero é o mesmo caminho seguro da troca de repositório: nada é apagado.
+		if (state.head != null && !isShaLike(state.head)) {
+			this.host.log("The saved sync state has an invalid commit id. Starting from a fresh baseline (no deletions).");
+			Object.assign(state, emptyState(this.repoKey));
+		}
+		// Antes de tudo (inclusive da leitura local, que usa a base): resolver um envio anterior cuja
+		// resposta se perdeu.
+		if (state.pending !== undefined) await this.settlePending();
 		const baseScope = this.buildScope();
 		const maxBytes = this.s.maxFileSizeMB * 1024 * 1024;
 		const skipped: string[] = [];
@@ -1067,6 +1096,38 @@ export class SyncEngine {
 		return { scope, skipPaths, skipped, skipNotes, localShas, cacheNext, head, treeSha, remote, remoteShas, upToDate: false, base, eolSame, covered, remoteOnly, scopeSig, unknownLocal, caseRenames, foldersSha, win };
 	}
 
+	/**
+	 * Issue #2 (commit fantasma). O sync anterior gravou `pending` antes de mover o branch e não chegou a
+	 * terminar. Se o branch está no commit pendente, ou num commit que o contém (outro aparelho publicou
+	 * em cima), aquele envio chegou ao GitHub: a base dele passa a valer. Se não está, o envio não chegou
+	 * e o registro é descartado (as mudanças serão enviadas de novo pela base antiga). Se o GitHub não
+	 * responde, o erro sobe e o registro fica para o próximo sync: falhar ao conferir não é motivo para
+	 * esquecer.
+	 */
+	private async settlePending(): Promise<void> {
+		const state = this.host.state;
+		const p: unknown = state.pending;
+		if (!isPendingPush(p) || p.from !== state.head) {
+			this.host.log("Ignored a record of an unfinished sync that doesn't match this device's last sync.");
+			delete state.pending;
+			return;
+		}
+		const head = await this.gh.getRef(this.s.branch);
+		let landed = head === p.commit;
+		if (!landed && head && head !== p.parent) landed = (await this.gh.compare(p.commit, head)) === "ahead";
+		if (landed) {
+			state.head = p.commit;
+			state.base = { ...p.base };
+			if (p.baseFolders) state.baseFolders = [...p.baseFolders];
+			// Compara tudo uma vez (o atalho "nada mudou" não vale para uma base adotada).
+			state.dirty = true;
+			this.host.log(`The previous sync reached ${this.gh.label} although its answer was lost (commit ${p.commit.slice(0, 7)}). Continuing from it.`);
+		} else {
+			this.host.log(`The previous sync didn't reach ${this.gh.label}; its changes will be sent again.`);
+		}
+		delete state.pending;
+	}
+
 	private async initRemote(): Promise<string> {
 		const repo = await this.gh.getRepo();
 		if (!repo) throw new SyncError("repoNotFound", { repo: `${this.s.owner}/${this.s.repo}` });
@@ -1114,6 +1175,7 @@ export class SyncEngine {
 
 		if (ctx.upToDate) {
 			report.upToDate = true;
+			delete state.pending;
 			state.cache = cacheNext;
 			state.codecFingerprint = this.codec.fingerprint;
 			state.lastSync = Date.now();
@@ -1381,7 +1443,15 @@ export class SyncEngine {
 		const folderUpsert = foldersUpdate?.upload ?? null;
 		if (mode !== "pull" && (uploads.length || remoteDeletes.length || folderUpsert !== null) && ctx.head && ctx.treeSha) {
 			this.checkAlive();
-			const pushed = await this.push(ctx.head, ctx.treeSha, uploads, remoteDeletes, remote, device, renames, folderUpsert);
+			const parent = ctx.head;
+			const pushed = await this.push(ctx.head, ctx.treeSha, uploads, remoteDeletes, remote, device, renames, folderUpsert, async (sha) => {
+				// Issue #2: a mesma base que este sync gravaria no fim, guardada antes de mover o branch.
+				const pendingBase = { ...next };
+				for (const u of uploads) pendingBase[u.path] = u.sha;
+				for (const p of remoteDeletes) delete pendingBase[p];
+				state.pending = { from: state.head, parent, commit: sha, base: pendingBase, ...(foldersUpdate ? { baseFolders: [...foldersUpdate.base] } : {}) };
+				await host.saveState();
+			});
 			newHead = pushed.sha;
 			// If the host merged us onto a newer head, our baseline is incomplete: compare fully next time.
 			if (!pushed.fastForward) dirtyNext = true;
@@ -1418,6 +1488,7 @@ export class SyncEngine {
 
 		state.head = newHead;
 		state.base = next;
+		delete state.pending;
 		if (foldersUpdate) state.baseFolders = foldersUpdate.base;
 		state.remoteOnly = ctx.remoteOnly;
 		state.scopeSig = ctx.scopeSig;
@@ -1684,6 +1755,7 @@ export class SyncEngine {
 		device: string,
 		renames: string[] = [],
 		foldersJson: string | null = null,
+		beforeMove?: (sha: string) => Promise<void>,
 	): Promise<{ sha: string; fastForward: boolean }> {
 		const codec = this.codec;
 		const upserts: Upsert[] = [];
@@ -1722,6 +1794,7 @@ export class SyncEngine {
 			// Metadata files too: hosts that create-or-update per file must update them (multi-host legacy; harmless on GitHub).
 			existing: new Map([...this.treePaths, ...[...remote.values()].map((e): [string, string] => [e.raw, e.sha]), ...this.metaShas]),
 			progress: (done, total) => this.host.progress?.(t("p.uploading", { done, total })),
+			beforeMove,
 		});
 		this.host.log(`Pushed commit ${res.sha.slice(0, 7)} (${uploads.length} changed, ${deletes.length} deleted).`);
 		return res;
@@ -1919,6 +1992,7 @@ export class SyncEngine {
 		for (const p of ctx.skipPaths) if (ctx.base[p]) base[p] = ctx.base[p];
 		state.head = head;
 		state.base = base;
+		delete state.pending;
 		state.baseNorm = {};
 		for (const [p, sha] of Object.entries(base)) if (cacheNext[p]?.h === sha && cacheNext[p].n) state.baseNorm[p] = cacheNext[p].n!;
 		state.cache = cacheNext;
@@ -1955,16 +2029,25 @@ export class SyncEngine {
 		const device = this.host.deviceName();
 		const head = ctx.head;
 		let newHead = head;
-		if (head && ctx.treeSha) newHead = (await this.push(head, ctx.treeSha, uploads, plan.remove, remote, device)).sha;
-		else throw new SyncError("overwriteEmpty");
 		// The repository now equals this device: that is the new baseline.
-		const base: Record<string, string> = {};
-		const removed = new Set(plan.remove);
-		for (const [p, sha] of ctx.remoteShas) if (!removed.has(p)) base[p] = sha;
-		for (const u of uploads) base[u.path] = u.sha;
-		for (const p of ctx.skipPaths) if (ctx.base[p]) base[p] = ctx.base[p];
+		const newBase = (): Record<string, string> => {
+			const base: Record<string, string> = {};
+			const removed = new Set(plan.remove);
+			for (const [p, sha] of ctx.remoteShas) if (!removed.has(p)) base[p] = sha;
+			for (const u of uploads) base[u.path] = u.sha;
+			for (const p of ctx.skipPaths) if (ctx.base[p]) base[p] = ctx.base[p];
+			return base;
+		};
+		if (head && ctx.treeSha) {
+			// Issue #2: registrado antes de mover o branch, como no sync normal.
+			newHead = (await this.push(head, ctx.treeSha, uploads, plan.remove, remote, device, [], null, async (sha) => {
+				state.pending = { from: state.head, parent: head, commit: sha, base: newBase() };
+				await this.host.saveState();
+			})).sha;
+		} else throw new SyncError("overwriteEmpty");
 		state.head = newHead;
-		state.base = base;
+		state.base = newBase();
+		delete state.pending;
 		state.cache = ctx.cacheNext;
 		state.lastSync = Date.now();
 		state.dirty = true; // compare fully once more, to settle line-ending and encoding details

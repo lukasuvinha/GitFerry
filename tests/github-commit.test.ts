@@ -45,3 +45,28 @@ test("GitHub.commit: reuses known blob shas and reports non-fast-forward", async
 	);
 	assert.deepEqual(calls.trees[0], [{ path: "a", mode: "100644", type: "blob", sha: "abc" }]);
 });
+
+// Commit fantasma (issue #2): o cliente real avisa o motor com o sha do commit novo DEPOIS de criá-lo e
+// ANTES de mover o branch, para o motor gravar o registro pendente. Se o aviso falha, o branch não se move.
+test("GitHub.commit: beforeMove gets the new commit after it is created and before the branch is moved", async () => {
+	const { gh } = client();
+	const order: string[] = [];
+	Object.assign(gh, {
+		createCommit: async () => (order.push("createCommit"), "c-new"),
+		getRef: async () => (order.push("getRef"), "p"),
+		updateRef: async (_b: string, sha: string) => (order.push(`updateRef ${sha}`), true),
+	});
+	await gh.commit({ branch: "main", parent: "p", parentTree: "pt", message: "m", upserts: [], deletes: ["x"], beforeMove: async (sha: string) => void order.push(`beforeMove ${sha}`) });
+	assert.deepEqual(order, ["createCommit", "getRef", "beforeMove c-new", "updateRef c-new"]);
+});
+
+test("GitHub.commit: when beforeMove fails, the branch is not moved", async () => {
+	const { gh } = client();
+	let moved = false;
+	Object.assign(gh, { updateRef: async () => ((moved = true), true) });
+	await assert.rejects(
+		() => gh.commit({ branch: "main", parent: "p", parentTree: "pt", message: "m", upserts: [], deletes: ["x"], beforeMove: async () => { throw new Error("disk full"); } }),
+		/disk full/,
+	);
+	assert.equal(moved, false);
+});

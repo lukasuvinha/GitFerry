@@ -7,7 +7,7 @@ import { webBase } from "./auth.ts";
 import { NotFastForward, RemoteError } from "./remote.ts";
 import { codedRemoteError, SyncError } from "./errors.ts";
 import type { CommitFile, CommitInfo, CommitRequest, CommitResult, Relation, Remote, TreeEntry, WebLink } from "./remote.ts";
-import { gitBlobSha, pool, sleep } from "./util.ts";
+import { gitBlobSha, isShaLike, pool, sleep } from "./util.ts";
 
 export type { CommitInfo, TreeEntry } from "./remote.ts";
 
@@ -151,6 +151,8 @@ export class GitHub implements Remote {
 		// commit while we were uploading (a rollback), our commit would still fast-forward from there and
 		// silently undo it. Only move the branch from exactly the commit we built on.
 		if ((await this.getRef(req.branch)) !== req.parent) throw new NotFastForward();
+		// Issue #2: o motor registra o commit antes do passo que pode "dar certo sem avisar" (o PATCH).
+		await req.beforeMove?.(sha);
 		if (!(await this.updateRef(req.branch, sha))) throw new NotFastForward();
 		return { sha, fastForward: true, blobShas };
 	}
@@ -365,6 +367,8 @@ export class GitHub implements Remote {
 	 * "identical", "diverged" (history rewritten), or "missing" (base commit no longer exists).
 	 */
 	async compare(base: string, head: string): Promise<Relation> {
+		// AUD-1, terceira camada: um sha fora do formato mudaria o endereço pedido com o token.
+		if (!isShaLike(base) || !isShaLike(head)) throw new Error("Invalid commit id: refusing to call the GitHub compare API.");
 		const res = await this.request("GET", `${this.repoPath}/compare/${base}...${head}?per_page=1`, undefined, {
 			okStatuses: [404],
 		});
@@ -400,6 +404,8 @@ export class GitHub implements Remote {
 	}
 
 	async getBlob(sha: string): Promise<ArrayBuffer> {
+		// AUD-1: os shas da base salva também chegam aqui (marcas de alteração no editor).
+		if (!isShaLike(sha)) throw new Error("Invalid blob id: refusing to call the GitHub blobs API.");
 		const res = await this.request("GET", `${this.repoPath}/git/blobs/${sha}`, undefined, {
 			accept: "application/vnd.github.raw+json",
 		});
