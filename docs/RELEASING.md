@@ -6,11 +6,11 @@ Since May 2026, plugins are listed through the **Obsidian Community directory** 
 
 ## Language
 
-Release notes (the `CHANGELOG.md` section that becomes the release description) are written in English. The documentation is in English with a Portuguese version kept alongside; see [CONTRIBUTING.md](../CONTRIBUTING.md#documentation-language).
+Release notes are written in English with a Portuguese version: the version's section in `CHANGELOG.md` and the same section in `CHANGELOG.pt-BR.md`. `scripts/release-notes.ts` joins them into the release description (English, a rule, then "Português") and fails if either is missing. The documentation is in English with a Portuguese version kept alongside; see [CONTRIBUTING.md](../CONTRIBUTING.md#documentation-language).
 
 ## Every release
 
-1. Bump `version` in `manifest.json` and `package.json`. Add `"<version>": "<minAppVersion>"` to `versions.json` and a `## <version>` section to `CHANGELOG.md`.
+1. Bump `version` in `manifest.json` and `package.json`. Add `"<version>": "<minAppVersion>"` to `versions.json` and a `## <version>` section to `CHANGELOG.md` and to `CHANGELOG.pt-BR.md` (same heading, Portuguese text).
 2. Run `npm run build && npm run lint && npm test` (lint must show 0 errors).
 3. Commit, push, then tag **exactly the version, with no `v`**:
 
@@ -25,7 +25,7 @@ Release notes (the `CHANGELOG.md` section that becomes the release description) 
 
    Why the betas are `0.1.1-beta.N` and not `0.1.0-beta.N`: `0.1.0` was published without a suffix, and semantic versioning puts a suffixed version *before* the same version without one (`0.1.0-beta.2` < `0.1.0`), so BRAT would see it as older and not offer it. A beta must always sort after the last release.
 
-4. The **Release** workflow checks the tag against the manifest, then builds, lints and tests. On a public repository it also attests build provenance. It then publishes a GitHub release with `main.js`, `manifest.json`, `styles.css` and `SHA256SUMS`, using the changelog section as notes.
+4. The **Release** workflow checks the tag against the manifest, then builds, lints and tests. On a public repository it also attests build provenance. It then publishes a GitHub release with `main.js`, `manifest.json`, `styles.css` and `SHA256SUMS`, using both changelog sections as notes. It stops before building if the Portuguese section is missing.
 
 The directory re-scans every new release. If a release fails review, it is hidden from search until a fixed version ships.
 

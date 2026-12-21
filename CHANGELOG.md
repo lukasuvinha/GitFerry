@@ -1,5 +1,7 @@
 # Changelog
 
+**English** · [Português (Brasil)](CHANGELOG.pt-BR.md)
+
 ## 0.1.1-beta.2 (2026-12-20)
 
 > **Beta (pre-release).** Keep a backup of your vault and try it on a test vault first.

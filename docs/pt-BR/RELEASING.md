@@ -6,11 +6,11 @@ Desde maio de 2026, os plugins são listados pelo **diretório da comunidade do 
 
 ## Idioma
 
-As notas de versão (a seção do `CHANGELOG.md` que vira a descrição da release) são escritas em inglês. A documentação é em inglês, com uma versão em português mantida ao lado; veja [CONTRIBUTING.pt-BR.md](../../CONTRIBUTING.pt-BR.md#idioma-da-documentação).
+As notas de versão são escritas em inglês com uma versão em português: a seção da versão no `CHANGELOG.md` e a mesma seção no `CHANGELOG.pt-BR.md`. O `scripts/release-notes.ts` junta as duas na descrição da release (inglês, uma linha e depois "Português") e falha se faltar uma delas. A documentação é em inglês, com uma versão em português mantida ao lado; veja [CONTRIBUTING.pt-BR.md](../../CONTRIBUTING.pt-BR.md#idioma-da-documentação).
 
 ## A cada versão
 
-1. Suba o `version` no `manifest.json` e no `package.json`. Acrescente `"<versão>": "<minAppVersion>"` ao `versions.json` e uma seção `## <versão>` ao `CHANGELOG.md`.
+1. Suba o `version` no `manifest.json` e no `package.json`. Acrescente `"<versão>": "<minAppVersion>"` ao `versions.json` e uma seção `## <versão>` ao `CHANGELOG.md` e ao `CHANGELOG.pt-BR.md` (mesmo título, texto em português).
 2. Rode `npm run build && npm run lint && npm test` (o lint deve mostrar 0 erros).
 3. Faça o commit, o push e depois a tag **exatamente com a versão, sem `v`**:
 
@@ -25,7 +25,7 @@ As notas de versão (a seção do `CHANGELOG.md` que vira a descrição da relea
 
    Por que as betas são `0.1.1-beta.N` e não `0.1.0-beta.N`: a `0.1.0` foi publicada sem sufixo, e o versionamento semântico coloca uma versão com sufixo *antes* da mesma versão sem sufixo (`0.1.0-beta.2` < `0.1.0`), então o BRAT a veria como mais antiga e não a ofereceria. Uma beta precisa sempre vir depois da última versão publicada.
 
-4. O workflow **Release** confere a tag com o manifest e depois faz o build, o lint e os testes. Num repositório público, ele também gera o atestado de procedência do build. Então publica uma release no GitHub com `main.js`, `manifest.json`, `styles.css` e `SHA256SUMS`, usando a seção do changelog como notas.
+4. O workflow **Release** confere a tag com o manifest e depois faz o build, o lint e os testes. Num repositório público, ele também gera o atestado de procedência do build. Então publica uma release no GitHub com `main.js`, `manifest.json`, `styles.css` e `SHA256SUMS`, usando as duas seções do changelog como notas. Ele para antes do build se faltar a seção em português.
 
 O diretório verifica de novo cada versão nova. Se uma versão for reprovada, ela some da busca até sair uma versão corrigida.
 
