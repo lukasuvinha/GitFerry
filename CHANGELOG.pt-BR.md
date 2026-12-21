@@ -2,6 +2,34 @@
 
 [English](CHANGELOG.md) · **Português (Brasil)**
 
+## 0.1.1-beta.3 (2026-12-21)
+
+> **Beta (pre-release).** Faça backup do seu cofre e teste antes num cofre de teste.
+
+> **Token.** Nos nossos testes no Android, um token **fine-grained** não sincronizou, e um token **clássico** funcionou bem. Com um token fine-grained, confira **Repository access** (o repositório do seu cofre selecionado) e **Contents: Read and write**. Com um token clássico, use só o escopo `repo` e uma validade curta, e revogue o token quando parar de testar.
+
+**Novo: a Central do GitFerry** (o painel de status, aberto pelo ícone da faixa lateral)
+- **Agora:** um estado claro (não configurado, sincronizando, precisa de atenção, pausado, erro, conflitos, nunca sincronizou, em dia). O ícone da faixa muda junto.
+- **Sincronizar agora fica sempre visível.** Quando uma configuração bloqueia o sync, o botão fica desativado com o motivo, e o botão que resolve aparece ao lado.
+- **Próximo sync:** quando e por quê (pausado até, economia de bateria, depois da sua edição, periódico, ao abrir ou voltar, só manual).
+- **Último sync** e **histórico** das últimas 20 execuções, com filtros Todos, Erros, Pulados e Conflitos. O histórico fica neste aparelho, na pasta do plugin, que nunca sincroniza.
+- **Mensagens explicadas:** cada erro mostra o que significa e o que fazer.
+- **Arquivos pulados** com o motivo, e **Tentar de novo** nos motivos passageiros (editado durante o sync, deixado de fora na revisão e parecidos), só dentro do escopo do sync.
+- **Diagnóstico:** ver log, copiar diagnóstico (o token sai removido, agora também pelo texto exato), **copiar o plano do próximo sync** (nomes de arquivo e contagens, nunca conteúdo; com criptografia, só contagens) e um botão só, **Apagar log e histórico**.
+
+**Corrigido**
+- **Tentar de novo respeita a revisão:** com *Revisar antes da sincronização manual* ligado, o botão abre a revisão só com aquele arquivo, em vez de enviar direto.
+- **Apagar log e histórico nas configurações pede confirmação**, como na Central.
+
+**Testar a Central** (num cofre de teste, não no seu cofre real; no PC e no Android)
+1. Instale esta pre-release pelo BRAT (ou copie `main.js`, `manifest.json` e `styles.css` para `.obsidian/plugins/gitferry/`).
+2. Abra o painel pelo ícone da faixa lateral. Sincronize algumas vezes e confira *Agora*, *Próximo sync*, *Último sync* e os filtros do histórico.
+3. Tire o token por um momento: *Sincronizar agora* deve continuar visível, mas desativado, com o motivo e um botão de correção ao lado. Coloque o token de volta.
+4. **Tentar de novo com revisão:** ligue *Revisar antes da sincronização manual*, edite uma nota durante um sync para ela ser pulada e toque em *Tentar de novo* ao lado dela. A revisão deve abrir só com aquele arquivo.
+5. **Apagar nas configurações:** Configurações → Log da sincronização → *Apagar log e histórico* deve perguntar antes de apagar.
+6. **Velocidade num cofre grande:** num celular com um cofre grande (milhares de notas), digite por um tempo e observe a barra de status e a digitação. Avise se ficar lento.
+7. *Copiar o plano do próximo sync* com e sem criptografia: com criptografia, só contagens.
+
 ## 0.1.1-beta.2 (2026-12-20)
 
 > **Beta (pre-release).** Faça backup do seu cofre e teste antes num cofre de teste.

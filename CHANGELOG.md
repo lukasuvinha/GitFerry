@@ -2,6 +2,34 @@
 
 **English** · [Português (Brasil)](CHANGELOG.pt-BR.md)
 
+## 0.1.1-beta.3 (2026-12-21)
+
+> **Beta (pre-release).** Keep a backup of your vault and try it on a test vault first.
+
+> **Token.** In our Android tests a **fine-grained** token did not sync, and a **classic** token worked well. With a fine-grained token, check **Repository access** (your vault repository selected) and **Contents: Read and write**. With a classic token, use only the `repo` scope and a short expiration, and revoke it when you stop testing.
+
+**New: the GitFerry Central** (the status panel, opened from the ribbon icon)
+- **Now:** one clear state (not set up, syncing, needs attention, paused, error, conflicts, never synced, up to date). The ribbon icon changes with it.
+- **Sync now is always visible.** When a setting blocks sync, the button is disabled with the reason, and the button that fixes it sits next to it.
+- **Next sync:** when and why (paused until, battery saver, after your edit, interval, on start or resume, manual only).
+- **Last sync** and a **history** of the last 20 runs, with filters All, Errors, Skipped and Conflicts. The history stays on this device, in the plugin's folder, which never syncs.
+- **Explained messages:** each error shows what it means and what to do.
+- **Skipped files** with the reason, and **Try again** for reasons that can pass (edited during the sync, left out in the review, and similar), only inside the sync scope.
+- **Diagnostics:** view log, copy diagnostics (the token is removed, now also by its exact text), **copy the next sync plan** (file names and counts, never content; with encryption, counts only) and one **Clear log and history** button.
+
+**Fixed**
+- **Try again respects the review:** with *Review before manual sync* on, *Try again* opens the review with that file only, instead of sending it straight away.
+- **Clear log and history in the settings asks for confirmation**, like the Central.
+
+**Testing the Central** (a test vault, not your real one; on desktop and Android)
+1. Install this pre-release with BRAT (or copy `main.js`, `manifest.json` and `styles.css` into `.obsidian/plugins/gitferry/`).
+2. Open the panel from the ribbon icon. Sync a few times and check *Now*, *Next sync*, *Last sync* and the history filters.
+3. Remove the token for a moment: *Sync now* must stay visible but disabled, with the reason and a fix button next to it. Put the token back.
+4. **Try again with review:** turn on *Review before manual sync*, edit a note while a sync is running so it gets skipped, then tap *Try again* next to it. The review must open with that file only.
+5. **Clear in the settings:** Settings → Sync log → *Clear log and history* must ask before clearing.
+6. **Speed on a big vault:** on a phone with a large vault (thousands of notes), type for a while and watch the status bar and the typing. Report it if it gets slow.
+7. *Copy the next sync plan* with and without encryption: with encryption, only counts.
+
 ## 0.1.1-beta.2 (2026-12-20)
 
 > **Beta (pre-release).** Keep a backup of your vault and try it on a test vault first.
