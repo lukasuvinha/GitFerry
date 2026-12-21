@@ -103,3 +103,12 @@ export class PersistentLog {
 		while (size > LOG_MAX_BYTES && this.lines.length) size -= JSON.stringify(this.lines.shift()).length + 1;
 	}
 }
+
+/**
+ * Texto de "Copiar diagnóstico" (Central, etapa 8). Antes só passava pela lista de formatos de token;
+ * agora cada linha passa pela mesma limpeza do log, que também tira os segredos atuais pelo texto exato
+ * (pega um formato que a lista não conhece) e as quebras de linha dentro de uma linha.
+ */
+export function diagnosticsText(lines: string[], secrets: string[]): string {
+	return lines.map((l) => sanitizeLogLine(l, secrets)).join("\n");
+}

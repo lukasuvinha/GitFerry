@@ -76,7 +76,12 @@ import { dropRemovedHosts, mainSyncBlocked, removedHostNotice, syncableSharedFol
 import { localizeError, skippedLines, syncProblems } from "./errors.ts";
 import { noticeVisible } from "./notice-level.ts";
 import { type ConfigIssue, type IssueAction, SkipReporter } from "./skip-notice.ts";
-import { PersistentLog } from "./sync-log.ts";
+import { PersistentLog, diagnosticsText } from "./sync-log.ts";
+import { SyncRuns, clearLogAndHistory, clearWithConfirm, type RunInput } from "./sync-runs.ts";
+import { nowState, stateIcon, retryPlan, reviewDecisionsFor, retryAfterReview, type NowInput } from "./central-model.ts";
+import { nextSync, type NextSync } from "./next-sync.ts";
+import { errorCodeOf } from "./message-help.ts";
+import { planText } from "./sync-plan-text.ts";
 import type { SyncOutcome } from "./errors.ts";
 import { asText, conflictCopyOriginal, errMsg, portableNameProblem, redactSecrets, restoredCopyPath, sleep, stamp, tokenLooksLike } from "./util.ts";
 
@@ -112,22 +117,24 @@ export default class VaultSyncPlugin extends Plugin implements SyncHost {
 	private io!: VaultIO;
 	private statusEl: HTMLElement | null = null;
 	private ribbonEl: HTMLElement | null = null;
+	private statusRibbonEl: HTMLElement | null = null;
+	private statusRibbonIcon = "";
 	private syncing = false;
 	private changedDuringSync = false;
 	private lastFailed = false;
 	private queued: { mode: SyncMode; opts: SyncOptions; manual: boolean } | null = null;
 	private logLines: string[] = [];
 	/** Log gravado em sync-log.json, na pasta do plugin, que nunca sincroniza (018, proposta 2). */
-	readonly plog = new PersistentLog(
-		{
-			exists: (p) => this.app.vault.adapter.exists(p),
-			read: (p) => this.app.vault.adapter.read(p),
-			write: (p, text) => this.app.vault.adapter.write(p, text),
-			remove: (p) => this.app.vault.adapter.remove(p),
-		},
-		`${this.manifest.dir ?? `${this.app.vault.configDir}/plugins/${this.manifest.id}`}/sync-log.json`,
-		() => this.logSecrets(),
-	);
+	private readonly pluginStore = {
+		exists: (p: string) => this.app.vault.adapter.exists(p),
+		read: (p: string) => this.app.vault.adapter.read(p),
+		write: (p: string, text: string) => this.app.vault.adapter.write(p, text),
+		remove: (p: string) => this.app.vault.adapter.remove(p),
+	};
+	private readonly pluginDir = this.manifest.dir ?? `${this.app.vault.configDir}/plugins/${this.manifest.id}`;
+	readonly plog = new PersistentLog(this.pluginStore, `${this.pluginDir}/sync-log.json`, () => this.logSecrets());
+	/** Central, etapa 5: as últimas 20 execuções em sync-runs.json, na mesma pasta que nunca sincroniza. */
+	readonly runs = new SyncRuns(this.pluginStore, `${this.pluginDir}/sync-runs.json`, () => this.logSecrets());
 	/** Causa do último sync automático pulado por configuração e a regra do aviso (018, proposta 4). */
 	readonly skips = new SkipReporter();
 	private onChangeDebounced: Debouncer<[], void> | null = null;
@@ -162,6 +169,7 @@ export default class VaultSyncPlugin extends Plugin implements SyncHost {
 		// 018, proposta 2: o log da sessão anterior volta (o Android costuma fechar o app sem aviso).
 		await this.plog.load();
 		this.logLines = [...this.plog.lines];
+		await this.runs.load();
 		await this.loadState();
 		this.engine = new SyncEngine(this);
 		this.io = new VaultIO(this.app, this.heldPluginsStore);
@@ -204,7 +212,8 @@ export default class VaultSyncPlugin extends Plugin implements SyncHost {
 			});
 		});
 		this.ribbonEl = this.addRibbonIcon("refresh-cw", t("ribbon.sync"), () => this.sync("manual"));
-		this.addRibbonIcon("activity", t("ribbon.status"), () => this.openHealth());
+		// Central, etapa 3: o ícone do painel muda conforme o estado e é a porta de entrada da Central.
+		this.statusRibbonEl = this.addRibbonIcon("activity", t("ribbon.status"), () => this.openHealth());
 		this.addRibbonIcon("history", t("ribbon.history"), () => void this.openHistory());
 		if (!Platform.isMobile) {
 			this.statusEl = this.addStatusBarItem();
@@ -260,7 +269,7 @@ export default class VaultSyncPlugin extends Plugin implements SyncHost {
 				if (!this.settings.syncOnChange) return;
 				// Our own writes during a sync also land here; that only costs one cheap no-op sync later.
 				if (this.syncing) this.changedDuringSync = true;
-				else this.onChangeDebounced?.();
+				else this.queueChangeSync();
 			};
 			this.registerEvent(this.app.vault.on("modify", (f) => onVaultChange(f)));
 			this.registerEvent(this.app.vault.on("create", (f) => onVaultChange(f)));
@@ -310,6 +319,7 @@ export default class VaultSyncPlugin extends Plugin implements SyncHost {
 	onunload() {
 		this.unloaded = true;
 		void this.plog.flush();
+		void this.runs.flush();
 		this.badgeTimer?.cancel();
 		this.pendingTimer?.cancel();
 		this.badges?.destroy();
@@ -1284,6 +1294,7 @@ export default class VaultSyncPlugin extends Plugin implements SyncHost {
 
 	rescheduleTriggers() {
 		this.onChangeDebounced?.cancel();
+		this.changeDueAt = 0;
 		this.onChangeDebounced = debounce(() => this.sync("change"), this.settings.changeDebounceSec * 1000, true);
 		if (this.intervalId !== null) window.clearInterval(this.intervalId);
 		this.intervalId = null;
@@ -1300,6 +1311,43 @@ export default class VaultSyncPlugin extends Plugin implements SyncHost {
 	}
 	nextScheduledSync(): number {
 		return this.nextIntervalAt;
+	}
+	/** Quando o sync de uma edição pendente vai rodar (0 = nenhum); para o bloco "Próximo sync". */
+	private changeDueAt = 0;
+	/** Agenda o sync depois de uma edição (o debounce reinicia a cada chamada) e guarda o horário previsto. */
+	private queueChangeSync() {
+		if (!this.onChangeDebounced) return;
+		this.changeDueAt = Date.now() + this.settings.changeDebounceSec * 1000;
+		this.onChangeDebounced();
+	}
+	/** Central, etapa 4: quando será o próximo sync e por quê. */
+	nextSyncInfo(): NextSync {
+		const s = this.settings;
+		return nextSync({
+			now: Date.now(),
+			blocked: !!this.configIssue(),
+			pausedUntil: this.pausedUntil(),
+			batterySaver: this.batterySaver(),
+			intervalMin: s.intervalMin,
+			nextIntervalAt: this.nextIntervalAt,
+			syncOnChange: s.syncOnChange,
+			changeDebounceSec: s.changeDebounceSec,
+			changeDueAt: this.changeDueAt,
+			syncOnStartup: s.syncOnStartup,
+			syncOnResume: s.syncOnResume,
+		});
+	}
+	/** Central, etapas 1 a 3: o que o bloco "Agora", o botão e o ícone precisam saber. */
+	centralInput(): NowInput {
+		return {
+			configured: this.isConfigured(),
+			syncing: this.syncing,
+			paused: this.isPaused(),
+			issue: this.configIssue()?.code ?? null,
+			lastError: !!this.lastError,
+			conflicts: this.conflictCopies().length,
+			lastSync: this.state?.lastSync ?? 0,
+		};
 	}
 
 	// ---------------- commit context, frontmatter scope, explorer scope ----------------
@@ -1369,6 +1417,19 @@ export default class VaultSyncPlugin extends Plugin implements SyncHost {
 		this.refreshHealth();
 	}
 
+	/**
+	 * AUD-17: o caminho que as telas usam. Pergunta antes e só apaga com um "sim"; devolve se apagou.
+	 * A Central e as configurações chamam este, nunca clearLog direto (um teste confere).
+	 */
+	async clearLogConfirmed(): Promise<boolean> {
+		const ok = await clearWithConfirm(
+			() => confirmPlan(this.app, t("c.clearAll"), t("c.clearConfirm"), [], t("c.clearAll"), true),
+			() => this.clearLog(),
+		);
+		if (ok) new Notice(t("c.cleared"));
+		return ok;
+	}
+
 	/** Draws the status bar and ribbon from the last status, the pause state and the pending edits. */
 	private renderStatus() {
 		let status = this.baseStatus;
@@ -1406,6 +1467,14 @@ export default class VaultSyncPlugin extends Plugin implements SyncHost {
 			this.statusEl.setAttr("data-tooltip-position", "top");
 		}
 		this.ribbonEl?.toggleClass("vsg-spinning", status === "syncing");
+		if (this.statusRibbonEl && this.settings) {
+			const icon = stateIcon(nowState(this.centralInput()));
+			// setIcon só quando muda: renderStatus roda a cada edição e redesenhar o SVG à toa custa.
+			if (icon !== this.statusRibbonIcon) {
+				this.statusRibbonIcon = icon;
+				setIcon(this.statusRibbonEl, icon);
+			}
+		}
 		this.ribbonEl?.setAttr("aria-label", `${t("ribbon.sync")}: ${title}`);
 	}
 
@@ -1440,6 +1509,7 @@ export default class VaultSyncPlugin extends Plugin implements SyncHost {
 		this.changedDuringSync = false;
 		this.touchedDuringSync.clear();
 		this.onChangeDebounced?.cancel();
+		this.changeDueAt = 0;
 		return true;
 	}
 	private endExclusive() {
@@ -1449,7 +1519,7 @@ export default class VaultSyncPlugin extends Plugin implements SyncHost {
 		const q = this.queued;
 		this.queued = null;
 		if (q) window.setTimeout(() => void this.sync(q.manual ? "manual" : "change", q.mode, q.opts), 500);
-		else if (this.changedDuringSync) this.onChangeDebounced?.();
+		else if (this.changedDuringSync) this.queueChangeSync();
 		this.changedDuringSync = false;
 		this.refreshBadges();
 		this.pendingTimer?.();
@@ -1490,6 +1560,10 @@ export default class VaultSyncPlugin extends Plugin implements SyncHost {
 		setting?.openTabById(this.manifest.id);
 	}
 	/** Segredos que nunca podem ir para o log, pelo texto exato (pega formatos de token desconhecidos). */
+	/** Os segredos atuais, para a tela limpar textos de erro pelo texto exato (Central, etapa 1). */
+	secretsForDisplay(): string[] {
+		return this.logSecrets();
+	}
 	private logSecrets(): string[] {
 		const out: string[] = [];
 		try {
@@ -1501,10 +1575,45 @@ export default class VaultSyncPlugin extends Plugin implements SyncHost {
 		return out.filter((x) => !!x);
 	}
 
-	/** Botão "Apagar log": memória e arquivo. */
+	/**
+	 * Botão único "Apagar log e histórico" (026, decisão 2): o log (memória e sync-log.json) e o
+	 * histórico de execuções (sync-runs.json). Cada parte é limpa mesmo que a outra falhe.
+	 */
 	async clearLog() {
-		await this.plog.clear();
 		this.logLines = [];
+		await clearLogAndHistory(this.plog, this.runs);
+		this.refreshHealth();
+	}
+
+	/**
+	 * Central, etapa 11: o plano do próximo sync vai para a área de transferência, nunca para um arquivo
+	 * (um arquivo no cofre seria sincronizado). Com criptografia, só as contagens (026, decisão 3).
+	 */
+	async copySyncPlan() {
+		const problem = this.configProblem();
+		if (problem) return void new Notice(problem);
+		if (this.syncing) return void new Notice(t("notice.busy"));
+		try {
+			await this.loadGitignore();
+			const pv = await this.engine.preview(this.settings.mode);
+			const text = planText(pv.decisions, { encrypted: this.isEncrypted(), repo: `${this.settings.owner}/${this.settings.repo}`, secrets: this.logSecrets() });
+			await navigator.clipboard.writeText(text);
+			new Notice(t("c.planCopied"));
+		} catch (e) {
+			new Notice(t("m.clipboardFailed", { error: this.errorText(e) }));
+		}
+	}
+
+	/**
+	 * Central, etapa 10: "tentar de novo" num arquivo pulado. Sincroniza só esse caminho, e o motor
+	 * aplica o escopo inteiro de novo (regras fixas, .gitignore, tamanho): o botão não abre exceção.
+	 */
+	retrySkipped(path: string) {
+		// AUD-15: com "revisar antes do sync manual" ligado, abre a revisão só com este arquivo.
+		const plan = retryPlan(path, { allowed: this.syncedPathTest()(path), review: this.settings.reviewBeforeManualSync });
+		if (plan.action === "none") return;
+		if (plan.action === "review") return void this.openReview(false, plan.path);
+		void this.sync("manual", this.settings.mode, { only: new Set([plan.path]) });
 	}
 
 	openLog() {
@@ -1573,7 +1682,13 @@ export default class VaultSyncPlugin extends Plugin implements SyncHost {
 			// causa; o aviso aparece uma vez por causa (ver skip-notice.ts) e respeita o nível "silencioso".
 			else {
 				// Registra no log só quando a causa muda: um sync pulado a cada edição empurraria as linhas úteis para fora.
-				if (this.skips.isNew(issue.code)) this.log(`Automatic sync skipped (${trigger}): ${issue.code}`);
+				if (this.skips.isNew(issue.code)) {
+					this.log(`Automatic sync skipped (${trigger}): ${issue.code}`);
+					// Central, etapa 7: aparece no histórico como "pulado: causa", não como erro.
+					const now = Date.now();
+					this.runs.add({ start: now, end: now, trigger, mode, result: "skipped", up: 0, down: 0, deleted: 0, conflicts: 0, errors: 0, skipped: [], cause: issue.code });
+					void this.runs.flush();
+				}
 				if (this.skips.skipped(issue.code, this.settings.noticeLevel, Platform.isMobile)) new Notice(issue.text, 8000);
 			}
 			this.setStatus("attention", issue.text);
@@ -1602,8 +1717,11 @@ export default class VaultSyncPlugin extends Plugin implements SyncHost {
 		this.changedDuringSync = false;
 		this.touchedDuringSync.clear();
 		this.onChangeDebounced?.cancel();
+		this.changeDueAt = 0;
 		this.setStatus("syncing");
 		const started = Date.now();
+		// Central, etapa 5: o registro desta execução, completado no fim (sucesso, erro ou cancelamento).
+		const record: RunInput = { start: started, end: started, trigger, mode, result: "error", up: 0, down: 0, deleted: 0, conflicts: 0, errors: 0, skipped: [] };
 		let written = new Set<string>();
 		// What the commit message template sees: the trigger, and a message typed for this sync.
 		const typed = this.customCommitMessage;
@@ -1632,12 +1750,28 @@ export default class VaultSyncPlugin extends Plugin implements SyncHost {
 			this.lastReport = r;
 			this.lastError = null;
 			this.lastErrorCause = null;
+			Object.assign(record, {
+				result: r.upToDate ? "upToDate" : "ok",
+				up: r.uploaded.length,
+				down: r.downloaded.length,
+				deleted: r.deletedLocal.length + r.deletedRemote.length,
+				conflicts: r.conflictCopies.length,
+				errors: r.errors.length,
+				skipped: (r.skipNotes ?? []).map((n) => ({ path: n.path, code: n.code })),
+			});
 			this.afterSync(r, trigger, Date.now() - started);
 			this.lastFailed = false;
 			await this.maybeDailySnapshot();
 		} catch (e) {
 			event.error = redactSecrets(errMsg(e));
 			this.syncOutcome = { seq: ++this.syncOutcomeSeq, ok: false, problems: [this.errorText(e)] };
+			// Cancelado (ou formato trocado por outro aparelho, que sincroniza de novo sozinho) não é falha.
+			if (e instanceof SyncCancelled || e instanceof EncryptionUpgraded) record.result = "cancelled";
+			else {
+				record.error = errMsg(e);
+				const code = errorCodeOf(e);
+				if (code) record.errorCode = code;
+			}
 			if (e instanceof SyncCancelled) {
 				this.log(e.message);
 				this.setStatus("idle", this.errorText(e));
@@ -1663,6 +1797,9 @@ export default class VaultSyncPlugin extends Plugin implements SyncHost {
 			this.syncContext = { trigger: "manual", message: null };
 			// Uma gravação pequena por sync (só se houve linha nova): o log sobrevive ao app ser fechado.
 			void this.plog.flush();
+			record.end = Date.now();
+			this.runs.add(record);
+			void this.runs.flush();
 			emitSyncEvent(this.app, SYNC_DONE_EVENT, event);
 			this.updateStatusExtras();
 			this.changeMarkers?.refresh();
@@ -1674,7 +1811,7 @@ export default class VaultSyncPlugin extends Plugin implements SyncHost {
 			const q = this.queued;
 			this.queued = null;
 			if (q) window.setTimeout(() => void this.sync(q.manual ? "manual" : "change", q.mode, q.opts), 500);
-			else if (this.changedDuringSync) this.onChangeDebounced?.();
+			else if (this.changedDuringSync) this.queueChangeSync();
 			this.changedDuringSync = false;
 			this.refreshHealth(true);
 		}
@@ -1743,7 +1880,7 @@ export default class VaultSyncPlugin extends Plugin implements SyncHost {
 		return { text: asText(path, data), size: data.byteLength };
 	}
 
-	async openReview(previewOnly = false) {
+	async openReview(previewOnly = false, only?: string) {
 		const problem = this.configProblem();
 		if (problem) return void new Notice(problem);
 		if (this.syncing) return void new Notice(t("notice.busy"));
@@ -1782,6 +1919,16 @@ export default class VaultSyncPlugin extends Plugin implements SyncHost {
 				const n = await this.textOf(d.path, newData);
 				return { oldLabel, newLabel, oldText: o.text, newText: n.text, oldSize: o.size, newSize: n.size };
 			};
+			// AUD-15: vindo de "tentar de novo", a revisão mostra só o arquivo e confirma só ele.
+			if (only !== undefined) {
+				const decisions = reviewDecisionsFor(pv.decisions, only);
+				const go = (deferred: Set<string>) => {
+					const o = retryAfterReview(only, deferred);
+					if (o) void this.sync("manual", this.settings.mode, o);
+				};
+				new ReviewModal(this.app, decisions, [], loadDiff, previewOnly ? null : go).open();
+				return;
+			}
 			new ReviewModal(this.app, pv.decisions, skippedLines(pv.skipped, pv.skipNotes), loadDiff, previewOnly ? null : (deferred) => void this.sync("manual", this.settings.mode, { defer: deferred })).open();
 		} catch (e) {
 			new Notice(t("m.reviewFailed", { error: this.errorText(e) }));
@@ -2297,7 +2444,7 @@ export default class VaultSyncPlugin extends Plugin implements SyncHost {
 			...this.logLines.slice(-60),
 		];
 		try {
-			await navigator.clipboard.writeText(redactSecrets(lines.join("\n")));
+			await navigator.clipboard.writeText(diagnosticsText(lines, this.logSecrets()));
 			new Notice(t("m.diagnosticsCopied"));
 		} catch (e) {
 			new Notice(t("m.clipboardFailed", { error: this.errorText(e) }));

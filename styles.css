@@ -378,6 +378,23 @@
 	flex-wrap: wrap;
 	gap: var(--size-4-1);
 }
+/* Central: "o que significa / o que fazer", histórico e botão desativado com motivo. */
+.vsg-h-help {
+	margin-top: var(--size-4-1);
+	font-size: var(--font-ui-small);
+}
+.vsg-h-run {
+	padding: var(--size-4-1) 0;
+	border-bottom: 1px solid var(--background-modifier-border);
+	font-size: var(--font-ui-small);
+}
+.vsg-h-filters button[aria-pressed="true"] {
+	font-weight: var(--font-semibold);
+}
+.vsg-h-actions button:disabled {
+	opacity: 0.6;
+	cursor: not-allowed;
+}
 
 /* ---------- v0.3: setup wizard ---------- */
 .vsg-wizard {
