@@ -210,3 +210,19 @@ export class SyncRuns {
 export async function clearLogAndHistory(...parts: { clear(): Promise<void> }[]): Promise<void> {
 	await Promise.allSettled(parts.map((p) => p.clear()));
 }
+
+/**
+ * AUD-17: apagar log e histórico só depois de um "sim". Usado pela Central e pelas configurações, para
+ * as duas telas terem a mesma regra. Diálogo que falha conta como "não": na dúvida, não apaga.
+ */
+export async function clearWithConfirm(ask: () => Promise<boolean>, clear: () => Promise<void>): Promise<boolean> {
+	let ok = false;
+	try {
+		ok = (await ask()) === true;
+	} catch {
+		ok = false;
+	}
+	if (!ok) return false;
+	await clear();
+	return true;
+}

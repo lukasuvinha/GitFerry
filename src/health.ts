@@ -519,10 +519,7 @@ export class HealthView extends ItemView {
 		this.button(row, t("cmd.diagnostics"), () => p.copyDiagnostics());
 		if (p.isConfigured()) this.button(row, t("c.copyPlan"), () => p.copySyncPlan());
 		this.button(row, t("c.clearAll"), async () => {
-			if (!(await confirmPlan(this.app, t("c.clearAll"), t("c.clearConfirm"), [], t("c.clearAll"), true))) return;
-			await p.clearLog();
-			new Notice(t("c.cleared"));
-			this.refresh();
+			if (await p.clearLogConfirmed()) this.refresh();
 		});
 	}
 }

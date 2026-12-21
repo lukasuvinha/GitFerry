@@ -837,10 +837,8 @@ export class VaultSyncSettingTab extends PluginSettingTab {
 								.addButton((b) => b.setButtonText(t("s.syncLogOpen")).onClick(() => p.openLog()))
 								.addButton((b) =>
 									// 026, decisão 2: o mesmo botão único da Central, que limpa o log e o histórico.
-									b.setButtonText(t("c.clearAll")).onClick(async () => {
-										await p.clearLog();
-										new Notice(t("c.cleared"));
-									}),
+									// AUD-17: pede a mesma confirmação da Central antes de apagar.
+									b.setButtonText(t("c.clearAll")).onClick(() => void p.clearLogConfirmed()),
 								),
 					},
 				],

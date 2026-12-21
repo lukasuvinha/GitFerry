@@ -198,3 +198,27 @@ const CAUSE_KEY: Record<ConfigIssue, Key> = {
 export function causeKey(code: string): Key {
 	return Object.prototype.hasOwnProperty.call(CAUSE_KEY, code) ? CAUSE_KEY[code as ConfigIssue] : "health.attention";
 }
+
+// ---------- etapa 10, AUD-15: "tentar de novo" respeita a revisão ----------
+
+export type RetryPlan = { action: "none" } | { action: "review" | "sync"; path: string };
+
+/**
+ * O que o botão "Tentar de novo" faz. Fora do escopo (ou caminho vazio): nada. Com "revisar antes do
+ * sync manual" ligado: abre a revisão só com esse arquivo, porque a pessoa pediu para ver tudo antes
+ * de enviar (AUD-15: antes o botão ia direto ao sync). Desligado: sincroniza só esse caminho.
+ */
+export function retryPlan(path: string, o: { allowed: boolean; review: boolean }): RetryPlan {
+	if (!path || !o.allowed) return { action: "none" };
+	return { action: o.review ? "review" : "sync", path };
+}
+
+/** As decisões da revisão que mexem no arquivo: ele mesmo, ou um renomeio que sai dele. Não muta a lista. */
+export function reviewDecisionsFor<D extends { path: string }>(ds: readonly D[], path: string): D[] {
+	return ds.filter((d) => d.path === path || ("from" in d && (d as { from?: unknown }).from === path));
+}
+
+/** Depois de confirmar a revisão: sincroniza só o arquivo, ou nada se a pessoa o deixou de fora. */
+export function retryAfterReview(path: string, deferred: ReadonlySet<string>): { only: Set<string> } | null {
+	return deferred.has(path) ? null : { only: new Set([path]) };
+}

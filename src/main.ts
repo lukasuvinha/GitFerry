@@ -77,8 +77,8 @@ import { localizeError, skippedLines, syncProblems } from "./errors.ts";
 import { noticeVisible } from "./notice-level.ts";
 import { type ConfigIssue, type IssueAction, SkipReporter } from "./skip-notice.ts";
 import { PersistentLog, diagnosticsText } from "./sync-log.ts";
-import { SyncRuns, clearLogAndHistory, type RunInput } from "./sync-runs.ts";
-import { nowState, stateIcon, type NowInput } from "./central-model.ts";
+import { SyncRuns, clearLogAndHistory, clearWithConfirm, type RunInput } from "./sync-runs.ts";
+import { nowState, stateIcon, retryPlan, reviewDecisionsFor, retryAfterReview, type NowInput } from "./central-model.ts";
 import { nextSync, type NextSync } from "./next-sync.ts";
 import { errorCodeOf } from "./message-help.ts";
 import { planText } from "./sync-plan-text.ts";
@@ -1417,6 +1417,19 @@ export default class VaultSyncPlugin extends Plugin implements SyncHost {
 		this.refreshHealth();
 	}
 
+	/**
+	 * AUD-17: o caminho que as telas usam. Pergunta antes e só apaga com um "sim"; devolve se apagou.
+	 * A Central e as configurações chamam este, nunca clearLog direto (um teste confere).
+	 */
+	async clearLogConfirmed(): Promise<boolean> {
+		const ok = await clearWithConfirm(
+			() => confirmPlan(this.app, t("c.clearAll"), t("c.clearConfirm"), [], t("c.clearAll"), true),
+			() => this.clearLog(),
+		);
+		if (ok) new Notice(t("c.cleared"));
+		return ok;
+	}
+
 	/** Draws the status bar and ribbon from the last status, the pause state and the pending edits. */
 	private renderStatus() {
 		let status = this.baseStatus;
@@ -1596,8 +1609,11 @@ export default class VaultSyncPlugin extends Plugin implements SyncHost {
 	 * aplica o escopo inteiro de novo (regras fixas, .gitignore, tamanho): o botão não abre exceção.
 	 */
 	retrySkipped(path: string) {
-		if (!this.syncedPathTest()(path)) return;
-		void this.sync("manual", this.settings.mode, { only: new Set([path]) });
+		// AUD-15: com "revisar antes do sync manual" ligado, abre a revisão só com este arquivo.
+		const plan = retryPlan(path, { allowed: this.syncedPathTest()(path), review: this.settings.reviewBeforeManualSync });
+		if (plan.action === "none") return;
+		if (plan.action === "review") return void this.openReview(false, plan.path);
+		void this.sync("manual", this.settings.mode, { only: new Set([plan.path]) });
 	}
 
 	openLog() {
@@ -1864,7 +1880,7 @@ export default class VaultSyncPlugin extends Plugin implements SyncHost {
 		return { text: asText(path, data), size: data.byteLength };
 	}
 
-	async openReview(previewOnly = false) {
+	async openReview(previewOnly = false, only?: string) {
 		const problem = this.configProblem();
 		if (problem) return void new Notice(problem);
 		if (this.syncing) return void new Notice(t("notice.busy"));
@@ -1903,6 +1919,16 @@ export default class VaultSyncPlugin extends Plugin implements SyncHost {
 				const n = await this.textOf(d.path, newData);
 				return { oldLabel, newLabel, oldText: o.text, newText: n.text, oldSize: o.size, newSize: n.size };
 			};
+			// AUD-15: vindo de "tentar de novo", a revisão mostra só o arquivo e confirma só ele.
+			if (only !== undefined) {
+				const decisions = reviewDecisionsFor(pv.decisions, only);
+				const go = (deferred: Set<string>) => {
+					const o = retryAfterReview(only, deferred);
+					if (o) void this.sync("manual", this.settings.mode, o);
+				};
+				new ReviewModal(this.app, decisions, [], loadDiff, previewOnly ? null : go).open();
+				return;
+			}
 			new ReviewModal(this.app, pv.decisions, skippedLines(pv.skipped, pv.skipNotes), loadDiff, previewOnly ? null : (deferred) => void this.sync("manual", this.settings.mode, { defer: deferred })).open();
 		} catch (e) {
 			new Notice(t("m.reviewFailed", { error: this.errorText(e) }));
