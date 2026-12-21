@@ -1,11 +1,14 @@
 // Sync health panel: what's going on, what's pending, what needs attention, and how to fix it.
 
-import { issueAction } from "./skip-notice.ts";
 import { ItemView, Notice, setIcon, TFile, WorkspaceLeaf } from "obsidian";
 import { confirmPlan } from "./ui.ts";
 import type VaultSyncPlugin from "./main.ts";
 import { t } from "./i18n.ts";
-import { friendlyError, localizeError, skippedLines } from "./errors.ts";
+import { friendlyError, localizeError, type SkipNote } from "./errors.ts";
+import { causeKey, filterRuns, lastRunView, nowState, safeDetail, skippedItems, STATE_LOOK, syncButton, type HistoryFilter } from "./central-model.ts";
+import { errorCodeOf, helpFor, helpKind } from "./message-help.ts";
+import type { Key } from "./i18n.ts";
+import type { SyncRun } from "./sync-runs.ts";
 
 export const HEALTH_VIEW = "gitferry-health";
 
@@ -21,12 +24,34 @@ function ago(ts: number): string {
 	return t("time.day", { n: Math.round(s / 86400) });
 }
 
+/** Hora (hoje) ou data e hora (outro dia) de um registro. */
+function when(ts: number): string {
+	const d = new Date(ts);
+	return d.toDateString() === new Date().toDateString() ? d.toLocaleTimeString() : d.toLocaleString();
+}
+
+const TRIGGER_KEY: Record<string, Key> = {
+	manual: "c.trig.manual",
+	startup: "c.trig.startup",
+	change: "c.trig.change",
+	interval: "c.trig.interval",
+	resume: "c.trig.resume",
+	background: "c.trig.background",
+	open: "c.trig.open",
+	close: "c.trig.close",
+};
+function triggerLabel(trigger: string): string {
+	return Object.prototype.hasOwnProperty.call(TRIGGER_KEY, trigger) ? t(TRIGGER_KEY[trigger]) : trigger;
+}
+
 export class HealthView extends ItemView {
 	private plugin: VaultSyncPlugin;
 	private remoteInfo: { ahead: boolean | null; budget: string; devices: [string, number][]; versions: Map<string, string>; error?: string } | null = null;
 	private loadingRemote = false;
 	private remoteAgain = false;
 	private pendingOpen = false;
+	/** Filtro do histórico (Central, etapa 6); vale enquanto o painel estiver aberto. */
+	private historyFilter: HistoryFilter = "all";
 
 	constructor(leaf: WorkspaceLeaf, plugin: VaultSyncPlugin) {
 		super(leaf);
@@ -182,35 +207,40 @@ export class HealthView extends ItemView {
 		el.empty();
 		el.addClass("vsg-health");
 
-		// ---- status ----
+		// ---- Central, etapa 1: bloco "Agora" (o estado vem do modelo puro em central-model.ts) ----
+		const input = p.centralInput();
+		const state = nowState(input);
+		const look = STATE_LOOK[state];
 		const st = el.createDiv({ cls: "vsg-h-status" });
 		const icon = st.createSpan({ cls: "vsg-h-big" });
 		const text = st.createDiv();
-		let headline = t("health.upToDate");
-		let ico = "check-circle";
-		let cls = "ok";
-		if (!p.isConfigured()) [headline, ico, cls] = [t("health.notSetUp"), "settings", "warn"];
-		else if (p.isSyncing()) [headline, ico, cls] = [t("health.syncing"), "refresh-cw", "busy"];
-		else if (p.isPaused()) [headline, ico, cls] = [t("m.pausedStatus"), "pause-circle", "warn"];
-		else if (p.lastError) [headline, ico, cls] = [t("health.failed"), "alert-octagon", "err"];
-		else if (p.conflictCopies().length) [headline, ico, cls] = [t("health.attention"), "alert-triangle", "warn"];
-		else if (!p.state.lastSync) [headline, ico, cls] = [t("health.notSynced"), "cloud", "warn"];
-		setIcon(icon, ico);
-		st.addClass(`vsg-h-${cls}`);
-		text.createDiv({ cls: "vsg-h-headline", text: headline });
+		setIcon(icon, look.icon);
+		st.addClass(`vsg-h-${look.cls}`);
+		text.createDiv({ cls: "vsg-h-headline", text: t(look.headline) });
 		if (p.isConfigured()) text.createDiv({
 			cls: "vsg-muted",
 			text: `${t("h.lastSync", { ago: ago(p.state.lastSync) })} · ${p.settings.owner || "?"}/${p.settings.repo || "?"} (${p.settings.branch}) · ${p.settings.mode === "sync" ? t("s.modeSync") : p.settings.mode === "push" ? t("s.modePush") : t("s.modePull")}${p.isEncrypted() ? ` · 🔒 ${t("health.encrypted")}` : ""}`,
 		});
-		const acts = el.createDiv({ cls: "vsg-h-actions" });
 		const issue = p.configIssue();
-		if (issue) {
-			// 018, proposta 4: a causa exata e o botão que a corrige (antes era sempre o assistente).
-			text.createDiv({ cls: "vsg-h-accent", text: issue.text });
-			const action = issueAction(issue.code);
+		if (issue) text.createDiv({ cls: "vsg-h-accent", text: issue.text });
+
+		// ---- Central, etapa 2: "Sincronizar agora" sempre visível ----
+		// Antes, com um problema de configuração, o botão era trocado pelo de correção (024 §5). Agora ele
+		// fica, desativado e com o motivo, e o botão de correção aparece ao lado.
+		const acts = el.createDiv({ cls: "vsg-h-actions" });
+		const sb = syncButton(input);
+		const syncBtn = this.button(acts, t("health.syncNow"), () => p.sync("manual"), sb.enabled);
+		if (!sb.enabled) {
+			syncBtn.disabled = true;
+			const why = sb.reason === "syncing" ? t("health.syncing") : (issue?.text ?? t("h.setupHint"));
+			syncBtn.setAttr("aria-label", `${t("health.syncNow")}: ${why}`);
+			syncBtn.setAttr("title", why);
+		}
+		if (sb.fix) {
+			const action = sb.fix;
 			const label = action === "confirmDest" ? t("dest.confirm") : action === "plugins" ? t("h.openPlugins") : action === "settings" ? t("health.openSettings") : t("health.wizard");
 			this.button(acts, label, () => void p.fixConfigIssue(action), true);
-		} else this.button(acts, t("health.syncNow"), () => p.sync("manual"), true);
+		}
 		if (p.isConfigured()) {
 			if (p.isPaused()) this.button(acts, t("h.resume"), () => {
 				p.resumeSync();
@@ -228,6 +258,8 @@ export class HealthView extends ItemView {
 			el.createDiv({ cls: "vsg-muted", text: t("h.setupHint") });
 			// Conflict copies are local files: they can be resolved without a repository.
 			this.renderConflicts();
+			this.renderHistory();
+			this.renderFooter();
 			return;
 		}
 
@@ -237,12 +269,18 @@ export class HealthView extends ItemView {
 			const s = this.section(f.title, "alert-octagon");
 			s.addClass("vsg-h-error");
 			s.createDiv({ text: f.hint });
-			const detail = localizeError(cause, p.hostLabel());
+			// Central, etapa 1 (ataque): o detalhe passa pela limpeza do log antes de aparecer na tela.
+			const detail = safeDetail(localizeError(cause, p.hostLabel()), p.secretsForDisplay());
 			s.createDiv({ cls: "vsg-muted", text: detail === f.hint ? ago(p.lastErrorAt) : `${ago(p.lastErrorAt)} · ${detail}` });
+			// Central, etapa 9: "o que significa" e "o que fazer".
+			this.renderHelp(s, errorCodeOf(cause));
 			if (f.action === "settings") this.button(s, t("health.openSettings"), () => p.openSettings(), true);
 			if (f.action === "retry") this.button(s, t("health.tryAgain"), () => p.sync("manual"), true);
 			if (f.action === "encryption") this.button(s, t("health.enterPassphrase"), () => p.openEncryption(() => void p.sync("manual")), true);
 		}
+
+		this.renderNext();
+		this.renderLast();
 
 		// ---- other sync tools ----
 		if (p.otherSync.length) {
@@ -265,13 +303,7 @@ export class HealthView extends ItemView {
 			const bits = [ds.include.length && t("h.only", { list: ds.include.join(", ") }), ds.exclude.length && t("h.excluding", { list: ds.exclude.join(", ") }), ds.maxDownloadMB && t("h.noDownloadsOver", { mb: ds.maxDownloadMB })].filter(Boolean);
 			pend.createDiv({ cls: "vsg-muted", text: t("h.deviceScope", { what: bits.join("; ") }) });
 		}
-		if (p.isPaused()) {
-			const until = p.pausedUntil();
-			pend.createDiv({ cls: "vsg-h-accent", text: until === Infinity ? t("h.pausedUntilResumed") : t("h.pausedUntil", { time: new Date(until).toLocaleTimeString() }) });
-		}
-		if (p.batterySaver()) pend.createDiv({ cls: "vsg-muted", text: t("h.batterySaverOn") });
-		const next = p.nextScheduledSync();
-		pend.createDiv({ cls: "vsg-muted", text: next ? t("health.nextSync", { time: new Date(next).toLocaleTimeString() }) : t("health.noSchedule") });
+		// A pausa, a economia de bateria e o próximo sync passaram para o bloco "Próximo sync" (Central, etapa 4).
 
 		// ---- shared folders ----
 		const shared = p.sharedHostsCached();
@@ -308,13 +340,7 @@ export class HealthView extends ItemView {
 			for (const x of badNames.slice(0, 30)) ul.createEl("li", { text: x });
 		}
 
-		// ---- skipped ----
-		const skipped = p.lastReport ? skippedLines(p.lastReport.skipped, p.lastReport.skipNotes) : [];
-		if (skipped.length) {
-			const s = this.section(t("health.skipped", { n: skipped.length }), "eye-off");
-			const ul = s.createEl("ul", { cls: "vsg-list" });
-			for (const x of skipped.slice(0, 50)) ul.createEl("li", { text: x });
-		}
+		this.renderSkipped();
 
 		// ---- devices ----
 		if (this.remoteInfo?.devices.length) {
@@ -351,12 +377,152 @@ export class HealthView extends ItemView {
 		this.button(tl, t("health.freeSpace"), () => p.freeUpSpace());
 		this.button(tl, t("link.addDevice"), () => p.openSetupLink());
 		this.button(tl, t("health.wizard"), () => p.openWizard());
-		this.button(tl, t("health.log"), () => p.openLog());
-		this.button(tl, t("cmd.diagnostics"), () => p.copyDiagnostics());
 		this.button(tl, p.batterySaver() ? t("h.batterySaverOff") : t("h.batterySaverTurnOn"), () => {
 			p.setBatterySaver(!p.batterySaver());
 			this.refresh();
 		});
 		this.button(tl, t("health.settings"), () => p.openSettings());
+
+		this.renderHistory();
+		this.renderFooter();
+	}
+
+	/** Central, etapa 9: as duas frases fixas do catálogo para o código do erro. */
+	private renderHelp(parent: HTMLElement, code: string | null | undefined) {
+		const h = helpFor(helpKind(code));
+		parent.createDiv({ cls: "vsg-h-help", text: t("c.means", { text: t(h.means) }) });
+		parent.createDiv({ cls: "vsg-h-help", text: t("c.todo", { text: t(h.todo) }) });
+	}
+
+	/** Central, etapa 4: quando será o próximo sync e por quê. */
+	private renderNext() {
+		const p = this.plugin;
+		const n = p.nextSyncInfo();
+		const time = (at: number) => new Date(at).toLocaleTimeString();
+		let line: string;
+		switch (n.kind) {
+			case "blocked":
+				line = t("c.next.blocked");
+				break;
+			case "paused":
+				line = n.until === Infinity ? t("c.next.pausedForever") : t("c.next.paused", { time: time(n.until) });
+				break;
+			case "batterySaver":
+				line = t("c.next.battery");
+				break;
+			case "afterEdit":
+				line = t("c.next.afterEdit", { time: time(n.at) });
+				break;
+			case "interval":
+				line = t("c.next.interval", { time: time(n.at), n: p.settings.intervalMin });
+				break;
+			case "onEdit":
+				line = t("c.next.onEdit", { n: n.seconds });
+				break;
+			case "onStartOrResume":
+				line = t("c.next.onStart");
+				break;
+			default:
+				line = t("c.next.manual");
+		}
+		const s = this.section(t("c.nextTitle"), "clock");
+		s.createDiv({ cls: n.kind === "paused" || n.kind === "blocked" ? "vsg-h-accent" : "vsg-muted", text: line });
+	}
+
+	/** Central, etapa 7: o último sync, com o gatilho e as contagens. */
+	private renderLast() {
+		const p = this.plugin;
+		const v = lastRunView(p.runs.runs);
+		const s = this.section(t("c.lastTitle"), "history");
+		if (v.kind === "none") return void s.createDiv({ cls: "vsg-muted", text: t("c.last.none") });
+		s.createDiv({ cls: "vsg-muted", text: t("c.last.when", { time: when(v.at), trigger: triggerLabel(v.trigger) }) });
+		if (v.kind === "skipped") return void s.createDiv({ cls: "vsg-h-accent", text: t("c.last.skipped", { cause: this.causeText(v.cause) }) });
+		const head: Record<typeof v.kind, Key> = { error: "c.last.error", upToDate: "c.last.upToDate", done: "c.last.done", fileErrors: "c.last.fileErrors", cancelled: "c.last.cancelled" };
+		s.createDiv({ cls: v.kind === "error" || v.kind === "fileErrors" ? "vsg-h-accent" : "", text: t(head[v.kind]) });
+		if (v.kind !== "upToDate" && v.kind !== "cancelled") s.createDiv({ cls: "vsg-muted", text: t("c.last.counts", { up: v.up, down: v.down, deleted: v.deleted, conflicts: v.conflicts }) });
+		if (v.kind === "error") {
+			if (v.error) s.createDiv({ cls: "vsg-muted", text: safeDetail(v.error, p.secretsForDisplay()) });
+			this.renderHelp(s, v.errorCode);
+		}
+	}
+
+	private causeText(code: string): string {
+		const p = this.plugin;
+		return t(causeKey(code), { repo: `${p.settings.owner}/${p.settings.repo}` });
+	}
+
+	/** Central, etapa 10: arquivos pulados no último sync, com o motivo e "tentar de novo" quando adianta. */
+	private renderSkipped() {
+		const p = this.plugin;
+		const notes: SkipNote[] = p.lastReport?.skipNotes ?? [];
+		if (!notes.length) return;
+		const byKey = new Map(notes.map((n) => [`${n.code}\u0000${n.path}`, n]));
+		const exists = (path: string) => !!this.app.vault.getAbstractFileByPath(path);
+		const items = skippedItems(notes, exists, p.syncedPathTest());
+		if (!items.length) return;
+		const s = this.section(t("health.skipped", { n: items.length }), "eye-off");
+		for (const it of items.slice(0, 50)) {
+			const note = byKey.get(`${it.code}\u0000${it.path}`);
+			const row = s.createDiv({ cls: "vsg-h-row" });
+			row.createDiv({ cls: "vsg-h-path", text: `${it.path} (${t(`skip.${it.code}` as Key, note?.params ?? {})})` });
+			if (it.retry) {
+				const b = row.createDiv({ cls: "vsg-h-row-actions" });
+				this.button(b, t("c.retry"), () => p.retrySkipped(it.path));
+			}
+		}
+		if (items.length > 50) s.createDiv({ cls: "vsg-muted", text: t("u.andMore", { n: items.length - 50 }) });
+	}
+
+	/** Central, etapa 6: histórico das últimas execuções com filtros. */
+	private renderHistory() {
+		const p = this.plugin;
+		const all = p.runs.runs;
+		const s = this.section(t("c.historyTitle", { n: all.length }), "list");
+		if (!all.length) return void s.createDiv({ cls: "vsg-muted", text: t("c.history.empty") });
+		const bar = s.createDiv({ cls: "vsg-h-actions vsg-h-filters" });
+		const filters: [HistoryFilter, Key][] = [["all", "c.f.all"], ["errors", "c.f.errors"], ["skipped", "c.f.skipped"], ["conflicts", "c.f.conflicts"]];
+		for (const [f, key] of filters) {
+			const b = bar.createEl("button", { text: t(key), cls: f === this.historyFilter ? "mod-cta" : "" });
+			b.setAttr("aria-pressed", String(f === this.historyFilter));
+			b.onClickEvent(() => {
+				this.historyFilter = f;
+				this.render();
+			});
+		}
+		const shown = filterRuns(all, this.historyFilter);
+		if (!shown.length) return void s.createDiv({ cls: "vsg-muted", text: t("c.history.emptyFilter") });
+		for (const r of shown) this.renderRun(s, r);
+	}
+
+	private renderRun(parent: HTMLElement, r: SyncRun) {
+		const p = this.plugin;
+		const row = parent.createDiv({ cls: "vsg-h-run" });
+		const v = lastRunView([r]);
+		const result =
+			v.kind === "skipped"
+				? t("c.last.skipped", { cause: this.causeText(v.cause) })
+				: v.kind === "none"
+					? ""
+					: t(({ error: "c.last.error", upToDate: "c.last.upToDate", done: "c.last.done", fileErrors: "c.last.fileErrors", cancelled: "c.last.cancelled" } as const)[v.kind]);
+		row.createDiv({ text: `${when(r.end)} · ${triggerLabel(r.trigger)} · ${result}` });
+		if (r.result === "ok" || r.result === "error") row.createDiv({ cls: "vsg-muted", text: t("c.last.counts", { up: r.up, down: r.down, deleted: r.deleted, conflicts: r.conflicts }) });
+		if (r.error) row.createDiv({ cls: "vsg-muted", text: safeDetail(r.error, p.secretsForDisplay()) });
+		if (r.skipped.length) row.createDiv({ cls: "vsg-muted", text: `${t("health.skipped", { n: r.skipped.length + r.skippedMore })}: ${r.skipped.slice(0, 5).map((x) => x.path).join(", ")}${r.skipped.length + r.skippedMore > 5 ? " …" : ""}` });
+	}
+
+	/** Central, etapas 8 e 11: rodapé de diagnóstico. */
+	private renderFooter() {
+		const p = this.plugin;
+		const s = this.section(t("c.footer"), "stethoscope");
+		const row = s.createDiv({ cls: "vsg-h-actions" });
+		this.button(row, t("health.log"), () => p.openLog());
+		this.button(row, t("cmd.diagnostics"), () => p.copyDiagnostics());
+		if (p.isConfigured()) this.button(row, t("c.copyPlan"), () => p.copySyncPlan());
+		this.button(row, t("c.clearAll"), async () => {
+			if (!(await confirmPlan(this.app, t("c.clearAll"), t("c.clearConfirm"), [], t("c.clearAll"), true))) return;
+			await p.clearLog();
+			new Notice(t("c.cleared"));
+			this.refresh();
+		});
 	}
 }
