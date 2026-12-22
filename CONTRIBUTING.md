@@ -37,6 +37,16 @@ The live suite runs against the real GitHub API in a repository you are happy to
 VSG_LIVE_TOKEN=$(gh auth token) VSG_LIVE_REPO=owner/throwaway-repo npm run test:live
 ```
 
+The end-to-end suite runs the real Obsidian desktop app (Linux) with the plugin's build, headless, in a Docker container, driven by [wdio-obsidian-service](https://webdriver.io/docs/wdio-obsidian-service). It needs no token: the test connects the plugin, in its throwaway test vault only, to an in-memory GitHub (`FakeGitHub` from `tests/support/fakes.ts`); the plugin's API address stays pinned to github.com and nothing goes to the network except downloading Obsidian. It covers upload, download, a conflict, a 40 MB file, Review of a renamed 40 MB file, Pending, and the status panel, on the oldest supported Obsidian and the newest, and prints Obsidian's memory and CPU use per test.
+
+```bash
+npm run e2e:obsidian                                   # needs Docker
+E2E_VERSIONS=latest npm run e2e:obsidian               # newest Obsidian only
+E2E_PLUGIN_BUILD=path/to/build npm run e2e:obsidian    # test another build (main.js, manifest.json, styles.css)
+```
+
+The project is mounted read-only in the container; only `e2e/.obsidian-cache/` (the downloaded Obsidian) and `e2e/results/` (logs, resource samples, summary) are writable. It doesn't run in public CI.
+
 ## Project layout
 
 | File | Purpose |
@@ -51,6 +61,7 @@ VSG_LIVE_TOKEN=$(gh auth token) VSG_LIVE_REPO=owner/throwaway-repo npm run test:
 | `src/main.ts`, `src/settings-tab.ts`, `src/wizard.ts`, `src/health.ts`, `src/ui.ts` | Plugin, settings, setup wizard, status panel and dialogs |
 | `src/central-model.ts`, `src/next-sync.ts`, `src/sync-runs.ts`, `src/message-help.ts`, `src/sync-plan-text.ts`, `src/panel-ui.ts` | Rules of the status panel, kept free of Obsidian so they can be tested: the current state, the next sync, the run history, explained errors, the copyable sync plan, and the panel's icons and sidebar tab |
 | `src/locales/` | Translations |
+| `e2e/` | End-to-end tests with the real Obsidian in Docker (wdio-obsidian-service) |
 
 ## Rules for changes
 

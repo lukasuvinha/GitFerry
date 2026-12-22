@@ -1,0 +1,10 @@
+{
+  "owner": "me",
+  "repo": "vault",
+  "wizardShown": true,
+  "syncOnStartup": false,
+  "syncOnChange": false,
+  "syncOnResume": false,
+  "syncOnBackground": false,
+  "intervalMin": 0
+}

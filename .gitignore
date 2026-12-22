@@ -4,3 +4,8 @@ main.js
 .DS_Store
 test-vault/
 claude-outputs/
+
+# Testes com Obsidian de verdade (e2e/): cache do Obsidian baixado, build do GitHub de mentira, resultados
+e2e/.obsidian-cache/
+e2e/.build/
+e2e/results/
