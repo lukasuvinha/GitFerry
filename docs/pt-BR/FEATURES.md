@@ -57,7 +57,7 @@ Quando um arquivo mudou dos dois lados, escolha o que acontece: **mesclar automa
 - **Diffs visuais:** lado a lado no computador, em uma coluna no celular.
 - **Revisar alterações e sincronizar:** cada mudança pendente com uma caixa de seleção e um diff. Arquivos desmarcados ficam como estão, dos dois lados, até o próximo sync. Ligue *Revisar antes da sincronização manual* para tornar isso o padrão.
 - **Pré-visualizar sincronização (simulação)** lista o que o próximo sync faria, com diffs, e não muda nada.
-- **Painel de status da sincronização** (ícone na faixa lateral, o comando *Abrir painel de status da sincronização*, ou clique na barra de status). O ícone da faixa muda conforme o estado.
+- **Painel de status da sincronização**. Abra pelo ícone na faixa lateral (um branch do Git), pelo comando *Abrir painel de status da sincronização* (com o mesmo ícone na barra de ferramentas do celular), pelo botão **Abrir status** no topo das configurações do GitFerry, ou pela barra de status no computador. No celular, ele fica como aba na barra lateral esquerda, ao lado do explorador de arquivos, e abre sem nenhuma nota aberta; escolha o lado, ou *Só quando for aberto*, em Configurações → *Somente este dispositivo* → *Aba do painel de status*. O ícone da faixa mantém o desenho e muda de cor conforme o estado, com um ponto quando precisa de atenção e um "!" num erro, para o estado não depender só da cor; a dica diz qual é o estado. A aba e o botão das configurações são acréscimos: o ícone da faixa, o comando e a barra de status continuam onde estavam.
   - **Agora:** um estado (não configurado, sincronizando, precisa de atenção, pausado, erro, conflitos, nunca sincronizou, em dia). **Sincronizar agora** fica sempre visível: quando uma configuração bloqueia o sync, ele fica desativado com o motivo, e o botão que resolve aparece ao lado.
   - **Próximo sync:** quando e por quê (pausado até, economia de bateria, depois da sua edição, periódico, ao abrir ou voltar, só manual).
   - **Último sync** e **histórico** das últimas 20 execuções, com filtros Todos, Erros, Pulados e Conflitos. O histórico fica neste aparelho, na pasta do plugin, que nunca sincroniza.
@@ -69,7 +69,7 @@ Quando um arquivo mudou dos dois lados, escolha o que acontece: **mesclar automa
   - **Diagnóstico:** ver o log, copiar o diagnóstico (sem os tokens), copiar o plano do próximo sync (nomes de arquivo e contagens, nunca conteúdo; com criptografia, só contagens) e **Apagar log e histórico** (pergunta antes)
 - **Explorador de arquivos:** um ponto nos arquivos editados desde o último sync, um alerta nas cópias de conflito, e os arquivos que não sincronizam esmaecidos com *Não sincronizado* (pode ser desligado). O menu do arquivo ganha *Git: Deixar este arquivo fora da sincronização* e *Git: Incluir na sincronização*.
 - **Notificações:** por padrão, um aviso curto quando um sync mudou arquivos no celular (que não tem barra de status), e só erros no computador. Os erros aparecem no seu idioma, com uma dica da causa provável (login vencido, repositório não encontrado, limite de requisições, problema no servidor ou na rede).
-- **Log de sync**, barra de status (computador; opcionalmente com o tempo até o próximo sync e o nome do branch) e um ícone girando na faixa lateral durante o sync.
+- **Log de sync**, barra de status (computador; opcionalmente com o tempo até o próximo sync e o nome do branch) e o ícone de sincronizar girando na faixa lateral durante o sync. Os ícones de sincronizar, de status e de histórico têm desenhos do Git (comparar, branch, commit), para não serem confundidos com o Obsidian Sync.
 
 ## Criptografia de ponta a ponta
 
@@ -89,7 +89,8 @@ Configurações → *Somente este dispositivo*. Ficam guardadas no aparelho e nu
 - Sincronize só algumas pastas (por exemplo `Daily/` no celular) e exclua mais padrões.
 - **Anexos sob demanda:** arquivos acima de um limite de tamanho ficam no repositório e aparecem numa lista, em vez de serem baixados. No celular, o padrão é 25 MB. Baixe-os pelo painel de status, por **Baixar arquivos que não estão neste dispositivo**, ou pelo botão **Baixar** que o modo de leitura mostra no lugar de um anexo que falta. Um arquivo baixado continua sincronizado naquele aparelho.
 - **Liberar espaço** remove cópias locais de que este aparelho não precisa, mas só quando são idênticas à cópia do repositório.
-- Mudar qualquer uma dessas opções dispara uma comparação completa no próximo sync.
+- **Aba do painel de status:** mantém o painel de status como aba na barra lateral esquerda ou direita, ou só o abre quando pedido. No celular o padrão é a barra lateral esquerda; no computador, *Só quando for aberto*.
+- Mudar as opções de escopo do sync acima dispara uma comparação completa no próximo sync.
 
 ## Pastas compartilhadas
 

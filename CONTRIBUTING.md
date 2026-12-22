@@ -49,6 +49,7 @@ VSG_LIVE_TOKEN=$(gh auth token) VSG_LIVE_REPO=owner/throwaway-repo npm run test:
 | `src/codec.ts`, `src/crypto.ts`, `src/lfs-guard.ts`, `src/ghformat.ts` | Shared-folder mapping, encryption, the guard against Git LFS pointers, and GitHub-friendly Markdown layers |
 | `src/conflict-editor.ts` | Keep/keep-both buttons on conflict markers in the editor |
 | `src/main.ts`, `src/settings-tab.ts`, `src/wizard.ts`, `src/health.ts`, `src/ui.ts` | Plugin, settings, setup wizard, status panel and dialogs |
+| `src/central-model.ts`, `src/next-sync.ts`, `src/sync-runs.ts`, `src/message-help.ts`, `src/sync-plan-text.ts`, `src/panel-ui.ts` | Rules of the status panel, kept free of Obsidian so they can be tested: the current state, the next sync, the run history, explained errors, the copyable sync plan, and the panel's icons and sidebar tab |
 | `src/locales/` | Translations |
 
 ## Rules for changes

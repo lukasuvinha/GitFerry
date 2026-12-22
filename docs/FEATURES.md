@@ -57,7 +57,7 @@ When a file changed on both sides, choose what happens: **merge automatically** 
 - **Visual diffs:** side by side on desktop, single column on mobile.
 - **Review changes and sync:** every pending change with a checkbox and a diff. Unticked files are left alone on both sides until the next sync. Turn on *Review before manual sync* to make this the default.
 - **Preview sync (dry run)** lists what the next sync would do, with diffs, and changes nothing.
-- **Sync status panel** (ribbon icon, the command *Open sync status panel*, or click the status bar). Its ribbon icon changes with the state.
+- **Sync status panel**. Open it from its ribbon icon (a Git branch), the command *Open sync status panel* (it has the same icon in the mobile toolbar), the **Open status** button at the top of GitFerry's settings, or the status bar on desktop. On phones it stays as a tab in the left sidebar, next to the file explorer, so it opens with no note open; choose the side, or *Only when opened*, in Settings → *This device only* → *Status panel tab*. The ribbon icon keeps its shape and changes color with the state, with a dot when it needs attention and a "!" on an error, so the state doesn't depend on color alone; its tooltip names the state. The tab and the settings button are additions: the ribbon icon, the command and the status bar stay where they were.
   - **Now:** one state (not set up, syncing, needs attention, paused, error, conflicts, never synced, up to date). **Sync now** is always visible: when a setting blocks sync it is disabled with the reason, and the button that fixes it sits next to it.
   - **Next sync:** when and why (paused until, battery saver, after your edit, interval, on start or resume, manual only).
   - **Last sync** and a **history** of the last 20 runs, with filters All, Errors, Skipped and Conflicts. The history is kept on this device, in the plugin's folder, which never syncs.
@@ -69,7 +69,7 @@ When a file changed on both sides, choose what happens: **merge automatically** 
   - **Diagnostics:** view the log, copy diagnostics (tokens removed), copy the next sync plan (file names and counts, never content; with encryption, counts only) and **Clear log and history** (asks first)
 - **File explorer:** a dot on files edited since the last sync, a warning on conflict copies, and files that aren't synced shown greyed out with *Not synced* (can be turned off). The file menu adds *Git: Exclude this file from sync* and *Git: Include in sync*.
 - **Notifications:** by default a short notice when a sync changed files on phones (which have no status bar), and only errors on desktop. Errors are shown in your language with a hint for the likely cause (sign-in expired, repository not found, rate limit, server or network trouble).
-- **Sync log**, status bar (desktop; optionally with the time until the next sync and the branch name) and a spinning ribbon icon while syncing.
+- **Sync log**, status bar (desktop; optionally with the time until the next sync and the branch name) and a spinning sync icon on the ribbon while syncing. The sync, status and history icons use Git shapes (compare, branch, commit), so they are not mistaken for Obsidian Sync.
 
 ## End-to-end encryption
 
@@ -89,7 +89,8 @@ Settings → *This device only*. These are stored on the device and never synced
 - Sync only some folders (for example `Daily/` on your phone) and exclude more patterns.
 - **Attachments on demand:** files above a size limit stay in the repository and are listed instead of downloaded. Phones default to 25 MB. Download them from the status panel, from **Download files that aren't on this device**, or from the **Download** button that reading view shows in place of a missing embed. A downloaded file then stays in sync on that device.
 - **Free up space** removes local copies this device doesn't need, but only when they are identical to the repository copy.
-- Changing any of these triggers a full comparison on the next sync.
+- **Status panel tab:** keep the status panel as a tab in the left or right sidebar, or open it only when asked. Phones default to the left sidebar, desktop to *Only when opened*.
+- Changing the sync scope settings above triggers a full comparison on the next sync.
 
 ## Shared folders
 
