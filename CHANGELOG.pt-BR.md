@@ -2,12 +2,18 @@
 
 [English](CHANGELOG.md) · **Português (Brasil)**
 
-## Unreleased
+## 0.1.1-beta.6 (2026-12-22)
+
+> **Beta (pre-release).** Faça backup do seu cofre e teste antes num cofre de teste.
+
+> **Token.** Nos nossos testes no Android, um token **fine-grained** não sincronizou, e um token **clássico** funcionou bem. Com um token fine-grained, confira **Repository access** (o repositório do seu cofre selecionado) e **Contents: Read and write**. Com um token clássico, use só o escopo `repo` e uma validade curta, e revogue o token quando parar de testar.
+
+> **Se você está atualizando no celular:** o limite padrão do celular agora é 20 MB por arquivo (era 25 MB para downloads). Um arquivo de 20 a 25 MB que o celular já tinha baixado passa a ficar suspenso ali: nada se perde, e aumentar o limite do celular para 25 mantém o sync dele.
 
 **Painel de status**
 - **Botões alinhados**, no celular e no computador em qualquer largura: cada grupo é uma grade uniforme (mesma largura e altura, no estilo Material 3), **Sincronizar agora** ocupa a linha inteira, e os filtros do histórico são um botão segmentado.
 - **O botão de atualizar não parece mais "sincronizar"**: é um ícone no canto do cartão de status, chamado *Atualizar painel*, com uma dica dizendo que ele consulta o GitHub de novo e não sincroniza.
-- **As ações dos aparelhos foram para um menu ⋯** na linha de cada aparelho: **Esconder**, **Mostrar de novo**, **Juntar com…** e **Separar** continuam todas lá.
+- **As ações dos aparelhos foram para um menu ⋮** na linha de cada aparelho: **Esconder**, **Mostrar de novo**, **Juntar com…** e **Separar** continuam todas lá.
 
 **Correções de issues do plugin original** (revistas uma por uma antes de corrigir)
 - **Arquivos grandes não fecham mais o Obsidian no celular** (issues #1 e #2 do Vault Sync for Git). O celular agora pula arquivos acima de **20 MB** nos dois sentidos: um arquivo maior no celular não é lido nem enviado, e um arquivo maior no repositório fica lá, sob demanda. Os pulados aparecem com o motivo, no resultado do sync e no painel de status, e nunca são apagados de nenhum lado. Mude o limite em *Somente este dispositivo* (**Não enviar arquivos maiores que este número de megabytes**; 0 = só o limite geral). O computador mantém o limite geral (50 MB por padrão). Arquivos grandes agora são enviados um de cada vez. O padrão do limite de download do celular passa de 25 MB para 20 MB.
@@ -15,6 +21,20 @@
   - **Se você está atualizando:** um arquivo de 20 a 25 MB que o celular já tinha baixado passa a ficar suspenso nesse celular (o limite de download antigo era 25 MB). Nada se perde; aumente o limite do celular para 25 para continuar sincronizando-o ali.
 - **"Pendentes" não lista mais uma nota criada e apagada antes do sync** (issue #3). Uma nota que foi sincronizada e depois apagada continua na lista, como exclusão pendente.
 - **Repositórios no formato SHA-256 do Git são recusados com uma mensagem clara**, antes de qualquer envio ou exclusão (issue #7). O GitFerry confere os arquivos com ids SHA-1 e ainda não consegue sincronizá-los com segurança; o suporte completo está planejado.
+
+**Testando o limite de 20 MB no celular** (num cofre de teste, no celular)
+1. Coloque um arquivo maior que 20 MB no repositório (pelo computador) e sincronize o celular: ele não é baixado, e o painel de status mostra o arquivo com o motivo. Nada é apagado.
+2. Copie um arquivo maior que 20 MB para o cofre no celular e sincronize: ele não é enviado, e o painel diz que a sincronização dele está suspensa e como liberar.
+3. Renomeie ou apague esse arquivo grande no celular e sincronize: o repositório e os outros aparelhos continuam com ele, no nome antigo.
+4. Em *Somente este dispositivo*, aumente o limite acima do tamanho do arquivo e sincronize: ele sincroniza normalmente.
+5. No computador, um arquivo de 40 MB (abaixo do limite geral de 50 MB) continua sincronizando.
+
+**Testando o painel de status** (celular e computador)
+1. Os botões ficam em colunas iguais, com a mesma altura, no celular e no computador; mude o tamanho da janela ou do painel lateral e eles continuam alinhados. **Sincronizar agora** ocupa a linha inteira; os filtros do histórico (Todos, Erros, Pulados, Conflitos) ficam numa linha só.
+2. O ícone de atualizar no canto do cartão de status mostra *Atualizar painel* ao passar o mouse ou segurar o dedo, e não começa um sync.
+3. A linha de cada outro aparelho tem um botão **⋮**: ele abre **Esconder** e **Juntar com…** (e **Separar** para nomes juntados). Um aparelho escondido oferece **Mostrar de novo**. A linha deste aparelho não tem ⋮, a não ser que tenha nomes juntados.
+4. Pelo teclado: Tab chega ao botão ⋮ com o contorno de foco visível, e Enter abre o menu logo abaixo.
+5. **Tema escuro** (Configurações → Aparência → Escuro) e, se você usa, um tema da comunidade: os botões continuam legíveis, alinhados e com foco visível. Isso não foi conferido antes da publicação.
 
 ## 0.1.1-beta.5 (2026-12-22)
 

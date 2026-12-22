@@ -2,12 +2,18 @@
 
 **English** · [Português (Brasil)](CHANGELOG.pt-BR.md)
 
-## Unreleased
+## 0.1.1-beta.6 (2026-12-22)
+
+> **Beta (pre-release).** Keep a backup of your vault and try it on a test vault first.
+
+> **Token.** In our Android tests a **fine-grained** token did not sync, and a **classic** token worked well. With a fine-grained token, check **Repository access** (your vault repository selected) and **Contents: Read and write**. With a classic token, use only the `repo` scope and a short expiration, and revoke it when you stop testing.
+
+> **If you are updating on a phone:** the phone's default limit is now 20 MB per file (it was 25 MB for downloads). A file of 20 to 25 MB that the phone already downloaded becomes suspended there: nothing is lost, and raising the phone's limit to 25 keeps syncing it.
 
 **Status panel**
 - **Buttons are aligned**, on phones and on desktop at any width: each group is an even grid (same width and height, Material 3 style), **Sync now** takes the whole row, and the history filters are one segmented button.
 - **The refresh button no longer looks like "sync"**: it is an icon in the corner of the status card, named *Refresh panel*, with a tip saying it checks GitHub again and doesn't sync.
-- **Device actions moved to a ⋯ menu** on each device's row: **Hide**, **Show again**, **Join with…** and **Separate** are all still there.
+- **Device actions moved to a ⋮ menu** on each device's row: **Hide**, **Show again**, **Join with…** and **Separate** are all still there.
 
 **Fixes for issues of the original plugin** (reviewed one by one before fixing)
 - **Big files no longer close Obsidian on phones** (issues #1 and #2 of Vault Sync for Git). Phones now skip files over **20 MB** in both directions: a bigger file on the phone is not read or sent, and a bigger file in the repository stays there, on demand. Skipped files are listed with the reason, in the sync result and in the status panel, and are never deleted on either side. Change the limit in *This device only* (**Skip sending files larger than this many megabytes**; 0 = only the general limit). Desktops keep the general limit (50 MB by default). Big files are now sent one at a time. The phone's download limit default changes from 25 MB to 20 MB.
@@ -15,6 +21,20 @@
   - **If you are updating:** a file of 20 to 25 MB that a phone already downloaded becomes suspended on that phone (the old download limit was 25 MB). Nothing is lost; raise the phone's limit to 25 to keep syncing it there.
 - **Pending no longer lists a note created and deleted before syncing** (issue #3). A note that was synced and then deleted is still listed, as a pending deletion.
 - **Repositories in Git's SHA-256 object format are refused with a clear message**, before anything is sent or deleted (issue #7). GitFerry checks files with SHA-1 ids and can't sync them safely yet; full support is planned.
+
+**Testing the 20 MB phone limit** (a test vault, on a phone)
+1. Put a file larger than 20 MB in the repository (from a computer) and sync the phone: it is not downloaded, and the status panel lists it with the reason. Nothing is deleted.
+2. Copy a file larger than 20 MB into the vault on the phone and sync: it is not sent, and the panel says sync of that file is suspended and how to release it.
+3. Rename or delete that big file on the phone and sync: the repository and your other devices still have it under the old name.
+4. In *This device only*, raise the limit above the file's size and sync: it syncs normally.
+5. On a computer, a file of 40 MB (under the general 50 MB limit) still syncs.
+
+**Testing the status panel** (phone and computer)
+1. Buttons line up in even columns, with the same height, on the phone and on the computer; resize the window or the side panel and they stay aligned. **Sync now** takes the whole row; the history filters (All, Errors, Skipped, Conflicts) are one row.
+2. The refresh icon in the corner of the status card shows *Refresh panel* when you hover or long-press it, and does not start a sync.
+3. Each other device's row has a **⋮** button: it opens **Hide** and **Join with…** (and **Separate** for joined names). A hidden device offers **Show again**. This device's row has no ⋮ unless it has joined names.
+4. With the keyboard: Tab reaches the ⋮ button with a visible focus ring, and Enter opens the menu under it.
+5. **Dark theme** (Settings → Appearance → Dark) and, if you use one, a community theme: the buttons stay readable, aligned and with visible focus. These were not checked before release.
 
 ## 0.1.1-beta.5 (2026-12-22)
 
