@@ -1,6 +1,6 @@
 // Sync health panel: what's going on, what's pending, what needs attention, and how to fix it.
 
-import { ItemView, Notice, setIcon, TFile, WorkspaceLeaf } from "obsidian";
+import { ItemView, Menu, Notice, setIcon, setTooltip, TFile, WorkspaceLeaf } from "obsidian";
 import { confirmPlan } from "./ui.ts";
 import type VaultSyncPlugin from "./main.ts";
 import { t } from "./i18n.ts";
@@ -9,7 +9,7 @@ import { causeKey, filterRuns, lastRunView, nowState, safeDetail, skippedItems, 
 import { errorCodeOf, helpFor, helpKind } from "./message-help.ts";
 import type { Key } from "./i18n.ts";
 import type { SyncRun } from "./sync-runs.ts";
-import { DEFAULT_DEVICE_LIST, hideDevice, mergeDevice, readDeviceList, seenFromCommits, setStaleDays, showDevice, STALE_CHOICES, summarizeDevices, unmergeDevice, type DeviceList, type DeviceRow, type SeenDevice } from "./devices.ts";
+import { DEFAULT_DEVICE_LIST, deviceMenu, hideDevice, mergeDevice, readDeviceList, seenFromCommits, setStaleDays, showDevice, STALE_CHOICES, summarizeDevices, unmergeDevice, type DeviceList, type DeviceRow, type SeenDevice } from "./devices.ts";
 
 export const HEALTH_VIEW = "gitferry-health";
 
@@ -180,31 +180,38 @@ export class HealthView extends ItemView {
 
 	private deviceRow(parent: HTMLElement, row: DeviceRow, list: DeviceList, names: string[]) {
 		const p = this.plugin;
-		const el = parent.createDiv({ cls: "vsg-h-row" });
-		const info = el.createDiv();
+		const el = parent.createDiv({ cls: "vsg-h-row vsg-h-device" });
+		const info = el.createDiv({ cls: "vsg-h-device-info" });
 		info.createDiv({ text: row.name + (row.thisDevice ? ` ${t("health.thisDevice")}` : "") + (row.version ? ` · ${row.version}` : "") });
 		const meta = [t("health.lastSynced", { ago: ago(row.ts) })];
 		if (row.aka.length) meta.push(t("dev.aka", { names: row.aka.join(", ") }));
 		if (row.hidden === "manual") meta.push(t("dev.hiddenManual"));
 		if (row.hidden === "stale") meta.push(t("dev.hiddenStale", { n: list.staleDays }));
 		info.createDiv({ cls: "vsg-muted", text: meta.join(" · ") });
-		const actions = el.createDiv({ cls: "vsg-h-row-actions" });
-		if (!row.thisDevice) {
-			if (row.hidden === "manual") this.button(actions, t("dev.show"), () => p.updateDevices((l) => showDevice(l, row.name)));
-			else if (!row.hidden) this.button(actions, t("dev.hide"), () => p.updateDevices((l) => hideDevice(l, row.name)));
-			// Este aparelho não tem o seletor (nunca some dentro de outro), mas pode receber um nome antigo dele.
-			const targets = names.filter((n) => n !== row.name);
-			if (targets.length) {
-				const select = actions.createEl("select", { cls: "dropdown", attr: { "aria-label": `${t("dev.mergeInto")} ${row.name}` } });
-				select.createEl("option", { text: t("dev.mergeInto"), value: "" });
-				for (const n of targets) select.createEl("option", { text: n, value: n });
-				select.addEventListener("change", () => {
-					const to = select.value;
-					if (to) void p.updateDevices((l) => mergeDevice(l, row.name, to));
+		// Revisão visual: Esconder, Juntar com… e Separar ficam num menu "⋯" discreto (as mesmas ações de
+		// antes, ver deviceMenu). Sem ação possível, não há botão.
+		const items = deviceMenu(row, names);
+		if (!items.length) return;
+		const label = t("dev.options", { name: row.name });
+		const more = el.createEl("button", { cls: "clickable-icon vsg-h-more", attr: { "aria-label": label, "aria-haspopup": "menu" } });
+		setIcon(more, "more-vertical");
+		setTooltip(more, label);
+		more.addEventListener("click", (evt) => {
+			const menu = new Menu();
+			for (const it of items) {
+				menu.addItem((mi) => {
+					if (it.kind === "hide") mi.setTitle(t("dev.hide")).setIcon("eye-off").onClick(() => void p.updateDevices((l) => hideDevice(l, row.name)));
+					else if (it.kind === "show") mi.setTitle(t("dev.show")).setIcon("eye").onClick(() => void p.updateDevices((l) => showDevice(l, row.name)));
+					else if (it.kind === "merge") mi.setTitle(t("dev.mergeWith", { name: it.target })).setIcon("merge").onClick(() => void p.updateDevices((l) => mergeDevice(l, row.name, it.target)));
+					else mi.setTitle(t("dev.unmerge", { name: it.target })).setIcon("split").onClick(() => void p.updateDevices((l) => unmergeDevice(l, it.target)));
 				});
 			}
-		}
-		for (const old of row.aka) this.button(actions, t("dev.unmerge", { name: old }), () => p.updateDevices((l) => unmergeDevice(l, old)));
+			// Pelo teclado (Enter/Espaço) não há posição do mouse: abre logo abaixo do botão.
+			if (evt.detail === 0) {
+				const r = more.getBoundingClientRect();
+				menu.showAtPosition({ x: r.left, y: r.bottom });
+			} else menu.showAtMouseEvent(evt);
+		});
 	}
 
 	/** Edited files, collapsed by default: compare each with the repository or take the repository's version. */
@@ -228,6 +235,16 @@ export class HealthView extends ItemView {
 			});
 		}
 		if (paths.length > max) box.createDiv({ cls: "vsg-muted", text: t("u.andMore", { n: paths.length - max }) });
+	}
+
+	/** Botão só de ícone que busca de novo o estado no GitHub e redesenha o painel (não sincroniza). */
+	private refreshButton(parent: HTMLElement) {
+		const label = t("h.refresh");
+		const b = parent.createEl("button", { cls: "clickable-icon vsg-h-refresh", attr: { "aria-label": t("h.refresh") } });
+		setIcon(b, this.plugin.icon("refresh"));
+		setTooltip(b, `${label}: ${t("h.refreshTip")}`);
+		b.addEventListener("click", () => void this.refresh(true));
+		return b;
 	}
 
 	private section(title: string, icon: string): HTMLElement {
@@ -280,11 +297,13 @@ export class HealthView extends ItemView {
 		});
 		const issue = p.configIssue();
 		if (issue) text.createDiv({ cls: "vsg-h-accent", text: issue.text });
+		// Revisão visual: atualizar fica no canto do cartão, só com ícone, longe de "Sincronizar agora".
+		this.refreshButton(st);
 
 		// ---- Central, etapa 2: "Sincronizar agora" sempre visível ----
 		// Antes, com um problema de configuração, o botão era trocado pelo de correção (024 §5). Agora ele
 		// fica, desativado e com o motivo, e o botão de correção aparece ao lado.
-		const acts = el.createDiv({ cls: "vsg-h-actions" });
+		const acts = el.createDiv({ cls: "vsg-h-actions vsg-h-main" });
 		const sb = syncButton(input);
 		const syncBtn = this.button(acts, t("health.syncNow"), () => p.sync("manual"), sb.enabled);
 		if (!sb.enabled) {
@@ -309,7 +328,6 @@ export class HealthView extends ItemView {
 			});
 		}
 		this.button(acts, t("health.review"), () => p.openReview());
-		this.button(acts, "↻", () => this.refresh(true)).setAttr("aria-label", t("h.refresh"));
 		if (!p.isConfigured()) {
 			// Nothing to show until a host and repository are set up.
 			el.createDiv({ cls: "vsg-muted", text: t("h.setupHint") });
@@ -525,7 +543,8 @@ export class HealthView extends ItemView {
 		const all = p.runs.runs;
 		const s = this.section(t("c.historyTitle", { n: all.length }), "list");
 		if (!all.length) return void s.createDiv({ cls: "vsg-muted", text: t("c.history.empty") });
-		const bar = s.createDiv({ cls: "vsg-h-actions vsg-h-filters" });
+		// Botão segmentado (Material 3): os 4 filtros numa linha só, o escolhido marcado.
+		const bar = s.createDiv({ cls: "vsg-h-filters", attr: { role: "group", "aria-label": t("c.historyTitle", { n: all.length }) } });
 		const filters: [HistoryFilter, Key][] = [["all", "c.f.all"], ["errors", "c.f.errors"], ["skipped", "c.f.skipped"], ["conflicts", "c.f.conflicts"]];
 		for (const [f, key] of filters) {
 			const b = bar.createEl("button", { text: t(key), cls: f === this.historyFilter ? "mod-cta" : "" });

@@ -4,6 +4,11 @@
 
 ## Unreleased
 
+**Status panel**
+- **Buttons are aligned**, on phones and on desktop at any width: each group is an even grid (same width and height, Material 3 style), **Sync now** takes the whole row, and the history filters are one segmented button.
+- **The refresh button no longer looks like "sync"**: it is an icon in the corner of the status card, named *Refresh panel*, with a tip saying it checks GitHub again and doesn't sync.
+- **Device actions moved to a ⋯ menu** on each device's row: **Hide**, **Show again**, **Join with…** and **Separate** are all still there.
+
 **Fixes for issues of the original plugin** (reviewed one by one before fixing)
 - **Big files no longer close Obsidian on phones** (issues #1 and #2 of Vault Sync for Git). Phones now skip files over **20 MB** in both directions: a bigger file on the phone is not read or sent, and a bigger file in the repository stays there, on demand. Skipped files are listed with the reason, in the sync result and in the status panel, and are never deleted on either side. Change the limit in *This device only* (**Skip sending files larger than this many megabytes**; 0 = only the general limit). Desktops keep the general limit (50 MB by default). Big files are now sent one at a time. The phone's download limit default changes from 25 MB to 20 MB.
   - **Sync is suspended on the phone for a file over its limit**: its changes, renames and deletions are not synced from that phone, so renaming or deleting it there never removes it from the repository or your other devices. The status panel says so and how to release it: raise the limit in *This device only*, or change the file on a computer.
