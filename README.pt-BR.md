@@ -6,7 +6,7 @@
 
 Seu cofre fica num repositório do GitHub que é seu. Todos os aparelhos sincronizam por esse repositório, que também guarda o histórico completo de cada mudança. O GitFerry se concentra num único serviço, o GitHub, para que cada recurso possa ser testado de ponta a ponta, e trata a segurança e a proteção dos dados como os recursos principais.
 
-> **Estado: 0.1.1-beta.1, em validação.** O GitFerry é uma continuação do [Vault Sync for Git](https://github.com/x-o-r-r-o/vault-sync-git), de Fadi (MIT), reduzido só ao GitHub e em processo de reforço. Espere mudanças antes da 1.0.
+> **Estado: 0.1.1-beta.3, em validação.** O GitFerry é uma continuação do [Vault Sync for Git](https://github.com/x-o-r-r-o/vault-sync-git), de Fadi (MIT), reduzido só ao GitHub e em processo de reforço. Espere mudanças antes da 1.0.
 
 ## Destaques
 
@@ -15,7 +15,7 @@ Seu cofre fica num repositório do GitHub que é seu. Todos os aparelhos sincron
 - **Mesclagem de verdade.** Edições de dois aparelhos são mescladas linha a linha; canvas e frontmatter são mesclados pela estrutura. Quando as mesmas linhas mudam, as duas versões são guardadas, ou você escolhe mudança por mudança.
 - **Seguro por padrão.** Edição vence exclusão, arquivos apagados vão para a lixeira, uma trava impede exclusões em massa, uma nota que você está editando nunca é sobrescrita, e você é avisado quando outra ferramenta de sync roda no mesmo cofre.
 - **Backups e histórico.** Restaure um arquivo, uma pasta ou o cofre inteiro a qualquer ponto anterior, recupere arquivos apagados e acompanhe o histórico de uma nota mesmo depois de renomeações.
-- **Veja antes de sincronizar.** As linhas alteradas ficam marcadas no editor, com desfazer em um clique e *quem alterou esta linha por último*. Revise as mudanças pendentes com diffs e confira tudo num painel de status.
+- **Veja antes de sincronizar.** As linhas alteradas ficam marcadas no editor, com desfazer em um clique e *quem alterou esta linha por último*. Revise as mudanças pendentes com diffs e confira tudo no painel **Status da sincronização**: o que está acontecendo agora, quando roda o próximo sync, o que o último fez e por que um arquivo foi pulado.
 - **Privado por princípio.** Criptografia de ponta a ponta opcional: o GitHub só guarda dados ilegíveis, inclusive os nomes dos arquivos. O seu token fica preso a `api.github.com` e nunca é enviado para outro lugar.
 - **Cabe em todo aparelho.** Sincronize só algumas pastas no celular, deixe anexos grandes no repositório até precisar deles, adicione um aparelho novo com um QR code e use em 8 idiomas.
 
@@ -23,7 +23,7 @@ Seu cofre fica num repositório do GitHub que é seu. Todos os aparelhos sincron
 
 > **Beta.** Todas as versões do GitFerry até agora são **pre-releases** para teste, marcadas como *Pre-release* no GitHub. Mantenha um backup do seu cofre, teste primeiro num cofre de teste e espere mudanças antes da 1.0. O Windows ainda não foi testado. Até sair a `0.1.1`, as atualizações só sobem o número da beta: `0.1.1-beta.1`, `0.1.1-beta.2`, `0.1.1-beta.3`...
 
-O GitFerry ainda não está na lista de plugins da comunidade. A versão atual é a **pre-release 0.1.1-beta.1**: [todas as versões](https://github.com/lukasuvinha/GitFerry/releases) · [0.1.1-beta.1](https://github.com/lukasuvinha/GitFerry/releases/tag/0.1.1-beta.1). Cada versão traz `main.js`, `manifest.json`, `styles.css` e `SHA256SUMS`, gerados e testados pelo workflow de release, com atestado de procedência do build. O id do plugin é `gitferry`, então ele se instala ao lado do Vault Sync for Git (`vault-sync-git`) sem substituí-lo.
+O GitFerry ainda não está na lista de plugins da comunidade. A versão atual é a **pre-release 0.1.1-beta.3**: [todas as versões](https://github.com/lukasuvinha/GitFerry/releases) · [0.1.1-beta.3](https://github.com/lukasuvinha/GitFerry/releases/tag/0.1.1-beta.3). Cada versão traz `main.js`, `manifest.json`, `styles.css` e `SHA256SUMS`, gerados e testados pelo workflow de release, com atestado de procedência do build. O id do plugin é `gitferry`, então ele se instala ao lado do Vault Sync for Git (`vault-sync-git`) sem substituí-lo.
 
 | Aparelho | Jeito mais rápido |
 |---|---|
@@ -44,7 +44,7 @@ O [BRAT](https://github.com/TfTHacker/obsidian42-brat) é um plugin da comunidad
 
 1. Configurações → Plugins da comunidade → ative os plugins da comunidade → **Procurar**, busque **BRAT** (Obsidian42 - BRAT), **Instalar** e depois **Ativar**.
 2. Abra a paleta de comandos e rode **BRAT: Add a beta plugin for testing**.
-3. Cole `https://github.com/lukasuvinha/GitFerry` e escolha **Add Plugin**. Se o BRAT pedir uma versão, escolha `0.1.1-beta.1` (ou a mais recente). Espere a mensagem do BRAT.
+3. Cole `https://github.com/lukasuvinha/GitFerry` e escolha **Add Plugin**. Se o BRAT pedir uma versão, escolha `0.1.1-beta.3` (ou a mais recente). Espere a mensagem do BRAT.
 4. Configurações → Plugins da comunidade → atualize a lista e ligue o **GitFerry**.
 5. O assistente de configuração abre: cole o token, escolha o repositório, escolha **baixar** no cofre de teste vazio e rode o primeiro sync.
 
@@ -53,13 +53,13 @@ Para atualizar, rode **BRAT: Check for updates to all beta plugins and UPDATE**,
 ### Linux
 
 ```bash
-( VAULT="$HOME/path/to/vault"; V=0.1.1-beta.1; set -e; test -d "$VAULT/.obsidian" || { echo "No $VAULT/.obsidian: check the vault path"; exit 1; }; T=$(mktemp -d); cd "$T"; for f in main.js manifest.json styles.css SHA256SUMS; do curl -fsSL -o "$f" "https://github.com/lukasuvinha/GitFerry/releases/download/$V/$f"; done; sha256sum -c SHA256SUMS; D="$VAULT/.obsidian/plugins/gitferry"; mkdir -p "$D"; cp main.js manifest.json styles.css "$D/"; echo "GitFerry $V installed in $D" )
+( VAULT="$HOME/path/to/vault"; V=0.1.1-beta.3; set -e; test -d "$VAULT/.obsidian" || { echo "No $VAULT/.obsidian: check the vault path"; exit 1; }; T=$(mktemp -d); cd "$T"; for f in main.js manifest.json styles.css SHA256SUMS; do curl -fsSL -o "$f" "https://github.com/lukasuvinha/GitFerry/releases/download/$V/$f"; done; sha256sum -c SHA256SUMS; D="$VAULT/.obsidian/plugins/gitferry"; mkdir -p "$D"; cp main.js manifest.json styles.css "$D/"; echo "GitFerry $V installed in $D" )
 ```
 
 ### macOS
 
 ```bash
-( VAULT="$HOME/path/to/vault"; V=0.1.1-beta.1; set -e; test -d "$VAULT/.obsidian" || { echo "No $VAULT/.obsidian: check the vault path"; exit 1; }; T=$(mktemp -d); cd "$T"; for f in main.js manifest.json styles.css SHA256SUMS; do curl -fsSL -o "$f" "https://github.com/lukasuvinha/GitFerry/releases/download/$V/$f"; done; shasum -a 256 -c SHA256SUMS; D="$VAULT/.obsidian/plugins/gitferry"; mkdir -p "$D"; cp main.js manifest.json styles.css "$D/"; echo "GitFerry $V installed in $D" )
+( VAULT="$HOME/path/to/vault"; V=0.1.1-beta.3; set -e; test -d "$VAULT/.obsidian" || { echo "No $VAULT/.obsidian: check the vault path"; exit 1; }; T=$(mktemp -d); cd "$T"; for f in main.js manifest.json styles.css SHA256SUMS; do curl -fsSL -o "$f" "https://github.com/lukasuvinha/GitFerry/releases/download/$V/$f"; done; shasum -a 256 -c SHA256SUMS; D="$VAULT/.obsidian/plugins/gitferry"; mkdir -p "$D"; cp main.js manifest.json styles.css "$D/"; echo "GitFerry $V installed in $D" )
 ```
 
 ### Windows (PowerShell)
@@ -67,7 +67,7 @@ Para atualizar, rode **BRAT: Check for updates to all beta plugins and UPDATE**,
 Abra o PowerShell (Iniciar → digite `PowerShell`) e cole:
 
 ```powershell
-& { $VAULT = "$HOME\Documents\MyVault"; $V = "0.1.1-beta.1"; $ErrorActionPreference = "Stop"; $ProgressPreference = "SilentlyContinue"; if (-not (Test-Path (Join-Path $VAULT ".obsidian"))) { throw "No $VAULT\.obsidian: check the vault path" }; $T = Join-Path ([IO.Path]::GetTempPath()) ([guid]::NewGuid()); New-Item -ItemType Directory $T | Out-Null; foreach ($f in "main.js","manifest.json","styles.css","SHA256SUMS") { Invoke-WebRequest -UseBasicParsing "https://github.com/lukasuvinha/GitFerry/releases/download/$V/$f" -OutFile (Join-Path $T $f) }; foreach ($l in Get-Content (Join-Path $T "SHA256SUMS")) { $h, $n = $l -split "\s+", 2; if ((Get-FileHash (Join-Path $T $n) -Algorithm SHA256).Hash -ne $h) { throw "SHA-256 mismatch: $n" }; "${n}: OK" }; $D = Join-Path $VAULT ".obsidian\plugins\gitferry"; New-Item -ItemType Directory -Force $D | Out-Null; foreach ($f in "main.js","manifest.json","styles.css") { Copy-Item (Join-Path $T $f) $D }; "GitFerry $V installed in $D" }
+& { $VAULT = "$HOME\Documents\MyVault"; $V = "0.1.1-beta.3"; $ErrorActionPreference = "Stop"; $ProgressPreference = "SilentlyContinue"; if (-not (Test-Path (Join-Path $VAULT ".obsidian"))) { throw "No $VAULT\.obsidian: check the vault path" }; $T = Join-Path ([IO.Path]::GetTempPath()) ([guid]::NewGuid()); New-Item -ItemType Directory $T | Out-Null; foreach ($f in "main.js","manifest.json","styles.css","SHA256SUMS") { Invoke-WebRequest -UseBasicParsing "https://github.com/lukasuvinha/GitFerry/releases/download/$V/$f" -OutFile (Join-Path $T $f) }; foreach ($l in Get-Content (Join-Path $T "SHA256SUMS")) { $h, $n = $l -split "\s+", 2; if ((Get-FileHash (Join-Path $T $n) -Algorithm SHA256).Hash -ne $h) { throw "SHA-256 mismatch: $n" }; "${n}: OK" }; $D = Join-Path $VAULT ".obsidian\plugins\gitferry"; New-Item -ItemType Directory -Force $D | Out-Null; foreach ($f in "main.js","manifest.json","styles.css") { Copy-Item (Join-Path $T $f) $D }; "GitFerry $V installed in $D" }
 ```
 
 O suporte ao Windows ainda não foi testado nesta pre-release.
@@ -77,7 +77,7 @@ O suporte ao Windows ainda não foi testado nesta pre-release.
 ## Começo rápido
 
 1. Instale e ative o plugin. O **assistente de configuração** abre.
-2. Cole um token fine-grained limitado ao repositório do cofre (o assistente tem um link para uma página do GitHub já preenchida).
+2. Cole um token **clássico** só com o escopo `repo` e uma validade curta (veja o aviso sobre o token acima). O assistente também tem um link para uma página de token fine-grained já preenchida; se usar um, confira as duas configurações do aviso sobre o token.
 3. Escolha ou crie um repositório **privado**.
 4. Escolha se este aparelho envia, baixa ou mescla, e rode o primeiro sync.
 5. Nos outros aparelhos, use **Adicionar outro dispositivo** (QR code ou link), ou rode o assistente com o mesmo repositório.

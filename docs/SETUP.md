@@ -9,7 +9,9 @@ The quickest way is the **setup wizard**. It opens on first launch, or run **Run
 ## With an access token (recommended for now)
 
 1. Create a **private** repository on GitHub, or use **Create private repository** in the settings.
-2. Create a [fine-grained token](https://github.com/settings/personal-access-tokens/new) (the wizard and settings link to a prefilled page): *Only select repositories* → your vault repository, **Contents: Read and write**. Add **Administration: Read and write** only if you want the plugin to create the repository; you can remove it afterwards.
+2. Create a token. **For now, use a classic token:** in our Android tests a fine-grained token did not sync, and a classic token worked well.
+   - **Classic token** ([create one](https://github.com/settings/tokens/new)): only the **`repo`** scope and a **short expiration** (for example 30 days). It reaches all your repositories, so revoke it on GitHub when you stop testing.
+   - **Fine-grained token** ([create one](https://github.com/settings/personal-access-tokens/new); the wizard and settings link to a prefilled page): *Only select repositories* → your vault repository, **Contents: Read and write**. Add **Administration: Read and write** only if you want the plugin to create the repository; you can remove it afterwards. A token that can read but not write shows a notice that names the missing permission.
 3. In Obsidian, open Settings → GitFerry, paste the token, set owner and repository (or select **Choose** next to *Repository* to pick from your repositories), then select **Test connection**.
 4. Run **Sync now** (ribbon icon, status bar or command palette).
 
