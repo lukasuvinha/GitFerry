@@ -6,7 +6,7 @@ import type { RequestUrlParam, RequestUrlResponse } from "obsidian";
 import { webBase } from "./auth.ts";
 import { FileTooLarge, NotFastForward, RemoteError } from "./remote.ts";
 import { codedRemoteError, SyncError } from "./errors.ts";
-import type { BlobHint, CommitFile, CommitInfo, CommitRequest, CommitResult, Relation, Remote, TreeEntry, WebLink } from "./remote.ts";
+import type { BlobHint, CommitFile, CommitInfo, CommitRequest, CommitResult, Relation, Remote, TreeEntry, Upsert, WebLink } from "./remote.ts";
 import { gitBlobSha, isShaLike, pool, sleep, TimedOut, withTimeout } from "./util.ts";
 
 export type { CommitInfo, TreeEntry } from "./remote.ts";
@@ -47,6 +47,17 @@ const INLINE_MAX = 400 * 1024;
 const TREE_CHUNK_BYTES = 3 * 1024 * 1024;
 const TREE_CHUNK_ENTRIES = 400;
 const UPLOAD_BATCH = 8;
+/**
+ * Issue #2: acima deste tamanho, um arquivo é enviado sozinho. Ler, cifrar, converter para base64 e
+ * montar o corpo JSON cria várias cópias inteiras dele; dois desses ao mesmo tempo dobram o pico de
+ * memória, e no celular é o pico que faz o sistema encerrar o Obsidian.
+ */
+export const LARGE_UPLOAD_BYTES = 4 * 1024 * 1024;
+/** Issue #7: um id de 64 caracteres hexadecimais é de um repositório no formato SHA-256. */
+const SHA256_ID = /^[0-9a-f]{64}$/i;
+function refuseSha256(sha: unknown): void {
+	if (typeof sha === "string" && SHA256_ID.test(sha)) throw new SyncError("sha256Repo", { host: "GitHub" });
+}
 
 function header(res: RequestUrlResponse, name: string): string | undefined {
 	const h = res.headers ?? {};
@@ -149,8 +160,11 @@ export class GitHub implements Remote {
 		const ups = req.upserts;
 		for (let i = 0; i < ups.length; i += UPLOAD_BATCH) {
 			req.progress?.(Math.min(i + UPLOAD_BATCH, ups.length), ups.length);
+			const batch = ups.slice(i, i + UPLOAD_BATCH);
+			const isLarge = (u: Upsert) => !u.sha && (u.size ?? 0) > LARGE_UPLOAD_BYTES;
 			// Low concurrency for writes: GitHub's secondary rate limit punishes parallel content creation.
-			await pool(ups.slice(i, i + UPLOAD_BATCH), 2, async (u) => {
+			// Issue #2: os pequenos vão 2 de cada vez; os grandes, depois, um de cada vez.
+			const one = async (u: Upsert) => {
 				if (u.sha) {
 					chunk.push({ path: u.path, mode: u.mode, type: "blob", sha: u.sha });
 					chunkBytes += 100;
@@ -167,7 +181,9 @@ export class GitHub implements Remote {
 					chunk.push({ path: u.path, mode: u.mode, type: "blob", sha });
 					chunkBytes += 100;
 				}
-			});
+			};
+			await pool(batch.filter((u) => !isLarge(u)), 2, one);
+			for (const u of batch.filter(isLarge)) await one(u);
 			if (chunkBytes >= TREE_CHUNK_BYTES || chunk.length >= TREE_CHUNK_ENTRIES) await flush();
 		}
 		for (const p of req.deletes) {
@@ -377,7 +393,11 @@ export class GitHub implements Remote {
 			okStatuses: [404, 409],
 		});
 		if (res.status === 404 || res.status === 409) return null;
-		return (res.json as GhRef).object.sha;
+		const sha = (res.json as GhRef).object.sha;
+		// Issue #7: todo sync, envio, histórico e gravação começa pelo commit do branch. Recusar aqui para
+		// antes de qualquer envio ou exclusão.
+		refuseSha256(sha);
+		return sha;
 	}
 
 	async createRef(ref: string, sha: string): Promise<void> {
@@ -473,7 +493,10 @@ export class GitHub implements Remote {
 	async createCommit(message: string, tree: string, parents: string[], author?: { name: string; email: string }): Promise<string> {
 		const body: Record<string, unknown> = { message, tree, parents };
 		if (author) body.author = { name: author.name, email: author.email, date: new Date().toISOString() };
-		return (await this.json<GhSha>("POST", `${this.repoPath}/git/commits`, body)).sha;
+		const sha = (await this.json<GhSha>("POST", `${this.repoPath}/git/commits`, body)).sha;
+		// Issue #7 (repositório vazio): o commit criado fica solto e o branch não é movido.
+		refuseSha256(sha);
+		return sha;
 	}
 
 	/** Creates the first commit in an empty repo (the Git Data API refuses to work on empty repos). */
@@ -559,6 +582,9 @@ export class GitHub implements Remote {
 		if (res.status === 404) return null;
 		const e = res.json as { type?: string; sha?: string; size?: unknown } | null;
 		if (!e || e.type !== "file" || !e.sha) return null;
+		// Issue #7: a conferência abaixo é SHA-1. Num repositório SHA-256 ela nunca bate: dizer a causa real
+		// em vez de "download incompleto", e sem baixar nada.
+		refuseSha256(e.sha);
 		// AUD-23: com limite, o tamanho vem dos metadados e um arquivo grande (ou sem tamanho válido) é
 		// recusado antes de baixar o conteúdo.
 		if (opts?.maxBytes !== undefined) {

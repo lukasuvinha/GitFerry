@@ -87,7 +87,8 @@ Settings → *End-to-end encryption*, or in the setup wizard.
 Settings → *This device only*. These are stored on the device and never synced.
 
 - Sync only some folders (for example `Daily/` on your phone) and exclude more patterns.
-- **Attachments on demand:** files above a size limit stay in the repository and are listed instead of downloaded. Phones default to 25 MB. Download them from the status panel, from **Download files that aren't on this device**, or from the **Download** button that reading view shows in place of a missing embed. A downloaded file then stays in sync on that device.
+- **Attachments on demand:** files above a size limit stay in the repository and are listed instead of downloaded. Phones default to 20 MB. Download them from the status panel, from **Download files that aren't on this device**, or from the **Download** button that reading view shows in place of a missing embed. A downloaded file then stays in sync on that device.
+- **Size limit per device for sending:** files on this device above **Skip sending files larger than this many megabytes** (*This device only*) are not read or sent, so a big file can't run a phone out of memory. They are listed as skipped, in the sync result and in the status panel, and are never deleted on either side. Sync of such a file is suspended on that device: renaming or deleting it there is not synced either, so the repository and your other devices keep it. Phones default to 20 MB; desktops use only the general limit (50 MB by default). Large files are sent one at a time.
 - **Free up space** removes local copies this device doesn't need, but only when they are identical to the repository copy.
 - **Status panel tab:** keep the status panel as a tab in the left or right sidebar, or open it only when asked. Phones default to the left sidebar, desktop to *Only when opened*.
 - Changing the sync scope settings above triggers a full comparison on the next sync.

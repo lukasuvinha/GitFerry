@@ -38,6 +38,11 @@ export interface Upsert {
 	mode: string;
 	sha?: string;
 	load: () => Promise<ArrayBuffer>;
+	/**
+	 * Tamanho aproximado do arquivo, quando quem chama sabe (issue #2): arquivos grandes são enviados um de
+	 * cada vez, para nunca haver dois deles inteiros na memória.
+	 */
+	size?: number;
 	/** UTF-8 text form, when the host may send it inline (plain text files only). */
 	text?: (bytes: ArrayBuffer) => string | null;
 }
