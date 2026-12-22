@@ -1,0 +1,128 @@
+// Beta.4, revisão dos painéis (parte 1): a Central fácil de achar no celular e ícones com cara de Git.
+// Teste do Android (0.1.1-beta.3, 22/12): a Central só foi achada pela paleta de comandos; o ícone da
+// faixa pode ficar escondido no celular, o de sincronizar (setas) parece o do Obsidian Sync, o do painel
+// era um batimento cardíaco, e o comando de abrir o status aparecia com "?" (sem ícone).
+//
+// A regra fica em src/panel-ui.ts (puro, sem Obsidian); o main.ts só aplica.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { ICONS, COMMAND_ICONS, pickIcon, ribbonLook, statusTabPlan, openPlan, STATUS_TAB_CHOICES } from "../src/panel-ui.ts";
+import { STATE_LOOK, type CentralState } from "../src/central-model.ts";
+
+const all = () => true;
+const none = () => false;
+const only = (...ids: string[]) => (id: string) => ids.includes(id);
+const main = readFileSync(new URL("../src/main.ts", import.meta.url), "utf8");
+
+// ---------- ícones ----------
+
+test("icons: the panel and sync icons look like Git, not a heartbeat or arrows", () => {
+	assert.match(ICONS.status[0], /^git-/);
+	assert.match(ICONS.sync[0], /^git-/);
+	for (const list of Object.values(ICONS)) {
+		assert.notEqual(list[0], "activity");
+		assert.notEqual(list[0], "refresh-cw");
+	}
+});
+
+test("icons: pickIcon takes the first icon this Obsidian has", () => {
+	assert.equal(pickIcon(["git-compare-arrows", "git-compare", "refresh-cw"], all), "git-compare-arrows");
+	assert.equal(pickIcon(["git-compare-arrows", "git-compare", "refresh-cw"], only("git-compare", "refresh-cw")), "git-compare");
+});
+
+test("icons bad input: no icon available falls back to the last name, never empty", () => {
+	assert.equal(pickIcon(["git-compare-arrows", "refresh-cw"], none), "refresh-cw");
+	assert.equal(pickIcon([], all), "git-branch");
+});
+
+test("icons bad input: a lookup that throws counts as not available", () => {
+	const boom = (id: string) => {
+		if (id === "git-branch") throw new Error("no icon set");
+		return true;
+	};
+	assert.equal(pickIcon(["git-branch", "activity"], boom), "activity");
+});
+
+test("icons: every list ends with an icon older Obsidian versions have", () => {
+	const old = new Set(["refresh-cw", "activity", "history", "file-diff", "git-branch"]);
+	for (const [k, list] of Object.entries(ICONS)) assert.ok(old.has(list[list.length - 1] ?? ""), `${k} has no safe fallback`);
+});
+
+// ---------- ícone da faixa: fixo, o estado vai na cor ----------
+
+test("ribbon: the status icon stays the same in every state, so it is easy to recognise", () => {
+	const states = Object.keys(STATE_LOOK) as CentralState[];
+	const icons = new Set(states.map((s) => ribbonLook(s).iconKey));
+	assert.deepEqual([...icons], ["status"]);
+	for (const s of states) assert.equal(ribbonLook(s).cls, `vsg-state-${STATE_LOOK[s].cls}`);
+	for (const s of states) assert.equal(ribbonLook(s).headline, STATE_LOOK[s].headline);
+});
+
+test("ribbon attack: an unknown state (or a prototype key) gets the warning look, not a crash", () => {
+	for (const bad of ["__proto__", "toString", "", "constructor"]) {
+		const r = ribbonLook(bad as CentralState);
+		assert.equal(r.iconKey, "status");
+		assert.equal(r.cls, "vsg-state-warn");
+		assert.equal(r.headline, "health.attention");
+	}
+});
+
+// ---------- aba fixa do painel ----------
+
+test("status tab: by default a phone keeps the panel as a tab in the left sidebar; desktop only opens it on demand", () => {
+	assert.deepEqual(statusTabPlan(null, true), { choice: "left", side: "left", keep: true });
+	assert.deepEqual(statusTabPlan(null, false), { choice: "off", side: "right", keep: false });
+});
+
+test("status tab: the device's choice wins on any platform", () => {
+	assert.deepEqual(statusTabPlan("right", true), { choice: "right", side: "right", keep: true });
+	assert.deepEqual(statusTabPlan("left", false), { choice: "left", side: "left", keep: true });
+	assert.deepEqual(statusTabPlan("off", true), { choice: "off", side: "left", keep: false });
+	assert.deepEqual([...STATUS_TAB_CHOICES], ["left", "right", "off"]);
+});
+
+test("status tab attack: a stored value that is not an allowed choice is ignored", () => {
+	for (const bad of ["__proto__", "LEFT", " left", "top", "x".repeat(10_000), ""]) {
+		assert.deepEqual(statusTabPlan(bad, true), statusTabPlan(null, true), bad.slice(0, 20));
+		assert.deepEqual(statusTabPlan(bad, false), statusTabPlan(null, false), bad.slice(0, 20));
+	}
+});
+
+test("open: an existing panel is revealed where it is; otherwise it is created on the chosen side", () => {
+	assert.deepEqual(openPlan(true, statusTabPlan(null, true)), { action: "reveal" });
+	assert.deepEqual(openPlan(false, statusTabPlan(null, true)), { action: "create", side: "left" });
+	assert.deepEqual(openPlan(false, statusTabPlan("right", true)), { action: "create", side: "right" });
+	assert.deepEqual(openPlan(false, statusTabPlan(null, false)), { action: "create", side: "right" });
+});
+
+// ---------- comandos com ícone ----------
+
+test("commands: open status and sync now have icons (the phone toolbar showed '?')", () => {
+	assert.ok(COMMAND_ICONS["open-status"]);
+	assert.ok(COMMAND_ICONS["sync-now"]);
+	for (const list of Object.values(COMMAND_ICONS)) assert.ok(list.length > 0);
+});
+
+test("commands wiring: every command id in COMMAND_ICONS is registered with an icon", () => {
+	for (const id of Object.keys(COMMAND_ICONS)) {
+		const line = main.split("\n").find((l) => l.includes(`id: "${id}"`));
+		assert.ok(line, `command ${id} not found`);
+		assert.match(line, /icon: this\.icon\(/, `command ${id} has no icon`);
+	}
+});
+
+// ---------- ligação na tela ----------
+
+test("wiring: the settings tab has an 'Open status' button and a per-device tab choice", () => {
+	const src = readFileSync(new URL("../src/settings-tab.ts", import.meta.url), "utf8");
+	assert.match(src, /p\.openHealth\(\)/);
+	assert.match(src, /setStatusTab\(/);
+});
+
+test("wiring: the ribbon and the panel tab use the Git icons, not 'activity' or 'refresh-cw' literals", () => {
+	assert.doesNotMatch(main, /addRibbonIcon\("activity"/);
+	assert.doesNotMatch(main, /addRibbonIcon\("refresh-cw"/);
+	const health = readFileSync(new URL("../src/health.ts", import.meta.url), "utf8");
+	assert.doesNotMatch(health, /return "activity"/);
+});

@@ -197,6 +197,12 @@ export class VaultSyncSettingTab extends PluginSettingTab {
 						desc: t("s.wizardDesc"),
 						render: (st) => st.addButton((b) => b.setButtonText(t("s.wizardBtn")).setCta().onClick(() => p.openWizard())),
 					},
+					// Beta.4: no celular a Central era difícil de achar; daqui ela abre com um toque.
+					{
+						name: t("s.statusPanel"),
+						desc: t("s.statusPanelDesc"),
+						render: (st) => st.addButton((b) => b.setButtonText(t("s.statusPanelBtn")).onClick(() => void p.openHealth())),
+					},
 				],
 			},
 			{
@@ -578,6 +584,20 @@ export class VaultSyncSettingTab extends PluginSettingTab {
 				collapsed: true,
 				items: [
 					{ name: "", desc: t("s.deviceIntro"), render: () => undefined, searchable: false },
+					{
+						// Beta.4: aba fixa do painel, escolhida por aparelho (padrão: esquerda no celular).
+						name: t("s.statusTab"),
+						desc: t("s.statusTabDesc"),
+						render: (st) =>
+							st.addDropdown((d) =>
+								d
+									.addOptions({ left: t("s.statusTabLeft"), right: t("s.statusTabRight"), off: t("s.statusTabOff") })
+									.setValue(p.statusTab().choice)
+									.onChange((v) => {
+										if (v === "left" || v === "right" || v === "off") void p.setStatusTab(v);
+									}),
+							),
+					},
 					{
 						name: t("s.battery"),
 						desc: t("s.batteryDesc"),
