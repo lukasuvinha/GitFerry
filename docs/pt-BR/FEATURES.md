@@ -55,14 +55,18 @@ Quando um arquivo mudou dos dois lados, escolha o que acontece: **mesclar automa
 ## Veja antes de sincronizar
 
 - **Diffs visuais:** lado a lado no computador, em uma coluna no celular.
-- **Revisar alterações e sincronizar:** cada mudança pendente com uma caixa de seleção e um diff. Arquivos desmarcados ficam como estão, dos dois lados, até o próximo sync. Ligue *Revisar antes do sync manual* para tornar isso o padrão.
+- **Revisar alterações e sincronizar:** cada mudança pendente com uma caixa de seleção e um diff. Arquivos desmarcados ficam como estão, dos dois lados, até o próximo sync. Ligue *Revisar antes da sincronização manual* para tornar isso o padrão.
 - **Pré-visualizar sincronização (simulação)** lista o que o próximo sync faria, com diffs, e não muda nada.
-- **Painel de status da sincronização** (ícone na faixa lateral, ou clique na barra de status):
-  - o estado atual, e o último erro em linguagem simples com um botão de correção
+- **Painel de status da sincronização** (ícone na faixa lateral, o comando *Abrir painel de status da sincronização*, ou clique na barra de status). O ícone da faixa muda conforme o estado.
+  - **Agora:** um estado (não configurado, sincronizando, precisa de atenção, pausado, erro, conflitos, nunca sincronizou, em dia). **Sincronizar agora** fica sempre visível: quando uma configuração bloqueia o sync, ele fica desativado com o motivo, e o botão que resolve aparece ao lado.
+  - **Próximo sync:** quando e por quê (pausado até, economia de bateria, depois da sua edição, periódico, ao abrir ou voltar, só manual).
+  - **Último sync** e **histórico** das últimas 20 execuções, com filtros Todos, Erros, Pulados e Conflitos. O histórico fica neste aparelho, na pasta do plugin, que nunca sincroniza.
+  - cada erro explicado: o que significa e o que fazer, com um botão de correção
   - arquivos editados desde o último sync, e se o repositório tem mudanças mais novas
   - cópias de conflito, com os botões **Resolver** (escolha mudança por mudança, depois a cópia vai para a lixeira), Comparar, Abrir e Apagar cópia
-  - arquivos pulados no último sync e o motivo, e arquivos mantidos só no repositório
-  - quando cada aparelho sincronizou pela última vez, a cota da API (GitHub) e o próximo sync agendado
+  - arquivos pulados no último sync e o motivo, com **Tentar de novo** nos motivos passageiros (editado durante o sync, deixado de fora na revisão e parecidos), só dentro do escopo do sync; com *Revisar antes da sincronização manual* ligado, ele abre a revisão só com aquele arquivo. Os arquivos mantidos só no repositório também aparecem.
+  - quando cada aparelho sincronizou pela última vez e a cota da API (GitHub)
+  - **Diagnóstico:** ver o log, copiar o diagnóstico (sem os tokens), copiar o plano do próximo sync (nomes de arquivo e contagens, nunca conteúdo; com criptografia, só contagens) e **Apagar log e histórico** (pergunta antes)
 - **Explorador de arquivos:** um ponto nos arquivos editados desde o último sync, um alerta nas cópias de conflito, e os arquivos que não sincronizam esmaecidos com *Não sincronizado* (pode ser desligado). O menu do arquivo ganha *Git: Deixar este arquivo fora da sincronização* e *Git: Incluir na sincronização*.
 - **Notificações:** por padrão, um aviso curto quando um sync mudou arquivos no celular (que não tem barra de status), e só erros no computador. Os erros aparecem no seu idioma, com uma dica da causa provável (login vencido, repositório não encontrado, limite de requisições, problema no servidor ou na rede).
 - **Log de sync**, barra de status (computador; opcionalmente com o tempo até o próximo sync e o nome do branch) e um ícone girando na faixa lateral durante o sync.
@@ -144,7 +148,7 @@ Os nomes abaixo são os que aparecem com o Obsidian em português.
 | Pré-visualizar sincronização (simulação) | Mostrar o que um sync faria |
 | Somente baixar (receber alterações) | Baixar sem enviar |
 | Somente backup (enviar alterações) | Enviar sem mudar os arquivos locais (um arquivo que o repositório também mudou guarda a versão do repositório como cópia de conflito ao lado) |
-| Abrir painel de status da sincronização | Estado, mudanças pendentes, conflitos e aparelhos |
+| Abrir painel de status da sincronização | Estado, próximo e último sync, histórico, mudanças pendentes, conflitos e aparelhos |
 | Executar assistente de configuração | Conectar um serviço e um repositório |
 | Criptografia de ponta a ponta: ativar ou desbloquear | Definir ou digitar a senha; num aparelho que já tem a chave, mostra que a criptografia está ligada, com *Bloquear este dispositivo* |
 | Baixar arquivos que não estão neste dispositivo | Anexos sob demanda |

@@ -23,6 +23,10 @@ As notas de versão são escritas em inglês com uma versão em português: a se
 
    **Numeração das betas.** Enquanto uma beta não virou versão normal e o trabalho continua nas mesmas mudanças, **sobe só o número da beta**: `0.1.1-beta.1`, `0.1.1-beta.2`, `0.1.1-beta.3`... até a `0.1.1` final. Os números antes do sufixo só mudam quando sai uma versão normal (aí as próximas betas são `0.1.2-beta.1`, `0.1.2-beta.2`...); o número do meio (`0.2.0`) não é usado para a beta seguinte. **Se não estiver claro qual número usar, pergunte ao mantenedor antes de publicar.** Tags e versões publicadas nunca são renomeadas.
 
+   **Quando uma beta avança e quando sai a final** (regra do mantenedor, dezembro de 2026). As betas continuam como pre-release. A beta seguinte pode sair quando a atual for aprovada em **pelo menos um** aparelho; um aparelho que ficou sem teste numa beta é testado numa beta seguinte. Uma versão sem sufixo (para o usuário, só `0.1.1`) só sai depois de **testada e aprovada em todos os aparelhos-alvo**: Android, Linux (Linux Mint 22.3) e Windows (incluindo a linha de instalação do PowerShell).
+
+   **Revisar a documentação ao fim de cada etapa** (regra do mantenedor, dezembro de 2026). Quando uma etapa termina, inclusive uma beta, toda a documentação (inglês e português) é revista e corrigida antes de começar a etapa seguinte.
+
    Por que as betas são `0.1.1-beta.N` e não `0.1.0-beta.N`: a `0.1.0` foi publicada sem sufixo, e o versionamento semântico coloca uma versão com sufixo *antes* da mesma versão sem sufixo (`0.1.0-beta.2` < `0.1.0`), então o BRAT a veria como mais antiga e não a ofereceria. Uma beta precisa sempre vir depois da última versão publicada.
 
 4. O workflow **Release** confere a tag com o manifest e depois faz o build, o lint e os testes. Num repositório público, ele também gera o atestado de procedência do build. Então publica uma release no GitHub com `main.js`, `manifest.json`, `styles.css` e `SHA256SUMS`, usando as duas seções do changelog como notas. Ele para antes do build se faltar a seção em português.

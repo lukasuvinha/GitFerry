@@ -9,7 +9,9 @@ O jeito mais rápido é o **assistente de configuração**. Ele abre na primeira
 ## Com um token de acesso (recomendado por enquanto)
 
 1. Crie um repositório **privado** no GitHub, ou use **Criar repositório privado** nas configurações.
-2. Crie um [token fine-grained](https://github.com/settings/personal-access-tokens/new) (o assistente e as configurações têm um link para uma página já preenchida): *Only select repositories* → o repositório do cofre, **Contents: Read and write**. Acrescente **Administration: Read and write** só se quiser que o plugin crie o repositório; você pode tirar depois.
+2. Crie um token. **Por enquanto, use um token clássico:** nos nossos testes no Android, um token fine-grained não sincronizou, e um token clássico funcionou bem.
+   - **Token clássico** ([criar](https://github.com/settings/tokens/new)): só o escopo **`repo`** e uma **validade curta** (por exemplo, 30 dias). Ele alcança todos os seus repositórios, então revogue-o no GitHub quando parar de testar.
+   - **Token fine-grained** ([criar](https://github.com/settings/personal-access-tokens/new); o assistente e as configurações têm um link para uma página já preenchida): *Only select repositories* → o repositório do cofre, **Contents: Read and write**. Acrescente **Administration: Read and write** só se quiser que o plugin crie o repositório; você pode tirar depois. Um token que lê mas não grava mostra um aviso com o nome da permissão que falta.
 3. No Obsidian, abra Configurações → GitFerry, cole o token, informe o dono e o repositório (ou use **Escolher** ao lado de *Repositório* para escolher entre os seus) e depois **Testar conexão**.
 4. Rode **Sincronizar agora** (ícone na faixa lateral, barra de status ou paleta de comandos).
 

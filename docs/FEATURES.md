@@ -57,12 +57,16 @@ When a file changed on both sides, choose what happens: **merge automatically** 
 - **Visual diffs:** side by side on desktop, single column on mobile.
 - **Review changes and sync:** every pending change with a checkbox and a diff. Unticked files are left alone on both sides until the next sync. Turn on *Review before manual sync* to make this the default.
 - **Preview sync (dry run)** lists what the next sync would do, with diffs, and changes nothing.
-- **Sync status panel** (ribbon icon, or click the status bar):
-  - the current state, and the last error in plain language with a fix button
+- **Sync status panel** (ribbon icon, the command *Open sync status panel*, or click the status bar). Its ribbon icon changes with the state.
+  - **Now:** one state (not set up, syncing, needs attention, paused, error, conflicts, never synced, up to date). **Sync now** is always visible: when a setting blocks sync it is disabled with the reason, and the button that fixes it sits next to it.
+  - **Next sync:** when and why (paused until, battery saver, after your edit, interval, on start or resume, manual only).
+  - **Last sync** and a **history** of the last 20 runs, with filters All, Errors, Skipped and Conflicts. The history is kept on this device, in the plugin's folder, which never syncs.
+  - each error explained: what it means and what to do, with a fix button
   - files edited since the last sync, and whether the repository has newer changes
   - conflict copies, with **Resolve** (pick change by change, then the copy goes to the trash), Compare, Open and Delete copy buttons
-  - files skipped in the last sync and why, and files kept in the repository only
-  - when each device last synced, the API budget (GitHub) and the next scheduled sync
+  - files skipped in the last sync and why, with **Try again** for reasons that can pass (edited during the sync, left out in the review, and similar), only inside the sync scope; with *Review before manual sync* on, it opens the review with that file only. Files kept in the repository only are listed too.
+  - when each device last synced and the API budget (GitHub)
+  - **Diagnostics:** view the log, copy diagnostics (tokens removed), copy the next sync plan (file names and counts, never content; with encryption, counts only) and **Clear log and history** (asks first)
 - **File explorer:** a dot on files edited since the last sync, a warning on conflict copies, and files that aren't synced shown greyed out with *Not synced* (can be turned off). The file menu adds *Git: Exclude this file from sync* and *Git: Include in sync*.
 - **Notifications:** by default a short notice when a sync changed files on phones (which have no status bar), and only errors on desktop. Errors are shown in your language with a hint for the likely cause (sign-in expired, repository not found, rate limit, server or network trouble).
 - **Sync log**, status bar (desktop; optionally with the time until the next sync and the branch name) and a spinning ribbon icon while syncing.
@@ -142,7 +146,7 @@ Counts are numbers of files in the main repository's sync; `error` is set when t
 | Preview sync (dry run) | Show what a sync would do |
 | Pull only (download changes) | Download without uploading |
 | Back up only (upload changes) | Upload without changing local files (a file the repository also changed keeps its repository version as a conflict copy next to it) |
-| Open sync status panel | State, pending changes, conflicts and devices |
+| Open sync status panel | State, next and last sync, history, pending changes, conflicts and devices |
 | Run setup wizard | Connect a host and repository |
 | End-to-end encryption: turn on or unlock | Set or enter the passphrase; on a device that already has the key, shows that encryption is on, with *Lock this device* |
 | Download files that aren't on this device | Attachments on demand |
