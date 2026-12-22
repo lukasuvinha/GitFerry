@@ -22,7 +22,8 @@
 - Shared folders are not end-to-end encrypted. A redesigned, opt-in secure sharing is planned.
 - Empty folders aren't kept while end-to-end encryption is on, or with the vault in a folder of the repository.
 - Closing a desktop window starts a last upload of pending edits, but a closing window can't wait for network requests, so a large or slow upload may not finish; the edits then simply sync next time. Use **Sync and close Obsidian** to be sure.
-- With the vault in a folder of the repository, the vault's end-to-end encryption marker lives in its folder (`<folder>/.vault-sync/encryption.json`).
+- With the vault in a folder of the repository, the vault's end-to-end encryption marker lives in its folder (`<folder>/.vault-sync/encryption.json`), and so does its device list (`<folder>/.vault-sync/devices.json`).
+- **The device list only sees the latest 50 commits** of the branch. A device whose last sync is older than that disappears from the panel, hidden or not. Device names are not authenticated: anyone who can write to the repository can make commits under any device name.
 - `sync: false` is read from Obsidian's metadata cache; a note Obsidian hasn't indexed yet waits for the next sync instead of being uploaded.
 - On Windows, a note renamed elsewhere to a name Windows can't store (such as `a:b.md`) is kept under its old name here, and the status panel lists the name to fix.
 - **What has been tested on real devices.** GitFerry is tested on Android: in the first beta tests a fine-grained token did not sync and a classic token worked (see [Setup](SETUP.md)), and on 0.1.1-beta.3 (December 22, 2026) the status panel worked and showed everything it should. **Not tested yet on 0.1.1-beta.3 or 0.1.1-beta.4:** Linux desktop (Linux Mint 22.3), Windows (including the PowerShell install line), macOS and iOS. The original plugin was tested on Android (Obsidian 1.14.4, Android 13).
