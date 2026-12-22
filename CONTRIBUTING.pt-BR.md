@@ -49,6 +49,7 @@ VSG_LIVE_TOKEN=$(gh auth token) VSG_LIVE_REPO=owner/throwaway-repo npm run test:
 | `src/codec.ts`, `src/crypto.ts`, `src/lfs-guard.ts`, `src/ghformat.ts` | Mapeamento das pastas compartilhadas, criptografia, a guarda contra ponteiros do Git LFS e as camadas de Markdown amigável ao GitHub |
 | `src/conflict-editor.ts` | Botões de manter/manter ambos nos marcadores de conflito no editor |
 | `src/main.ts`, `src/settings-tab.ts`, `src/wizard.ts`, `src/health.ts`, `src/ui.ts` | Plugin, configurações, assistente, painel de status e diálogos |
+| `src/central-model.ts`, `src/next-sync.ts`, `src/sync-runs.ts`, `src/message-help.ts`, `src/sync-plan-text.ts`, `src/panel-ui.ts` | Regras do painel de status, sem Obsidian para poderem ser testadas: o estado atual, o próximo sync, o histórico de execuções, os erros explicados, o plano copiável e os ícones e a aba lateral do painel |
 | `src/locales/` | Traduções da interface |
 
 ## Regras para mudanças

@@ -64,7 +64,8 @@ export class HealthView extends ItemView {
 		return t("health.title");
 	}
 	getIcon() {
-		return "activity";
+		// Beta.4: o mesmo branch do Git da faixa e do comando (antes, um batimento cardíaco).
+		return this.plugin.icon("status");
 	}
 	async onOpen() {
 		this.render();

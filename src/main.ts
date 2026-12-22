@@ -1,4 +1,4 @@
-import { apiVersion, debounce, Debouncer, normalizePath, Notice, Platform, Plugin, setIcon, TAbstractFile, TFile, TFolder } from "obsidian";
+import { apiVersion, debounce, Debouncer, getIcon, normalizePath, Notice, Platform, Plugin, setIcon, TAbstractFile, TFile, TFolder } from "obsidian";
 import { GITHUB_API, HOSTS, makeRemote } from "./hosts.ts";
 import type { Remote } from "./remote.ts";
 import { HEALTH_VIEW, HealthView } from "./health.ts";
@@ -77,8 +77,9 @@ import { localizeError, skippedLines, syncProblems } from "./errors.ts";
 import { noticeVisible } from "./notice-level.ts";
 import { type ConfigIssue, type IssueAction, SkipReporter } from "./skip-notice.ts";
 import { PersistentLog, diagnosticsText } from "./sync-log.ts";
+import { ICONS, COMMAND_ICONS, pickIcon, ribbonLook, statusTabPlan, openPlan, SerialQueue, extraTabs, type IconKey, type StatusTabChoice, type StatusTabPlan } from "./panel-ui.ts";
 import { SyncRuns, clearLogAndHistory, clearWithConfirm, type RunInput } from "./sync-runs.ts";
-import { nowState, stateIcon, retryPlan, reviewDecisionsFor, retryAfterReview, type NowInput } from "./central-model.ts";
+import { nowState, retryPlan, reviewDecisionsFor, retryAfterReview, type NowInput } from "./central-model.ts";
 import { nextSync, type NextSync } from "./next-sync.ts";
 import { errorCodeOf } from "./message-help.ts";
 import { planText } from "./sync-plan-text.ts";
@@ -118,7 +119,12 @@ export default class VaultSyncPlugin extends Plugin implements SyncHost {
 	private statusEl: HTMLElement | null = null;
 	private ribbonEl: HTMLElement | null = null;
 	private statusRibbonEl: HTMLElement | null = null;
-	private statusRibbonIcon = "";
+	private statusRibbonCls = "";
+	private statusRibbonBadge: string | null = null;
+	/** AUD-19: criar, mover e abrir a aba do painel, uma operação de cada vez. */
+	private tabQueue = new SerialQueue();
+	/** Ícone escolhido para cada lista (pickIcon consulta o Obsidian uma vez por lista). */
+	private iconCache = new Map<string, string>();
 	private syncing = false;
 	private changedDuringSync = false;
 	private lastFailed = false;
@@ -211,10 +217,11 @@ export default class VaultSyncPlugin extends Plugin implements SyncHost {
 				embed.after(box);
 			});
 		});
-		this.ribbonEl = this.addRibbonIcon("refresh-cw", t("ribbon.sync"), () => this.sync("manual"));
-		// Central, etapa 3: o ícone do painel muda conforme o estado e é a porta de entrada da Central.
-		this.statusRibbonEl = this.addRibbonIcon("activity", t("ribbon.status"), () => this.openHealth());
-		this.addRibbonIcon("history", t("ribbon.history"), () => void this.openHistory());
+		// Beta.4: ícones com cara de Git (o de setas parecia o do Obsidian Sync; o do painel era um batimento).
+		this.ribbonEl = this.addRibbonIcon(this.icon("sync"), t("ribbon.sync"), () => this.sync("manual"));
+		// Central: a porta de entrada do painel. O desenho é fixo; o estado vai na cor e na dica (renderStatus).
+		this.statusRibbonEl = this.addRibbonIcon(this.icon("status"), t("ribbon.status"), () => this.openHealth());
+		this.addRibbonIcon(this.icon("history"), t("ribbon.history"), () => void this.openHistory());
 		if (!Platform.isMobile) {
 			this.statusEl = this.addStatusBarItem();
 			this.statusEl.addClass("vsg-status");
@@ -249,6 +256,8 @@ export default class VaultSyncPlugin extends Plugin implements SyncHost {
 		this.registerEvent(this.app.workspace.on("layout-change", () => this.refreshBadges()));
 		this.app.workspace.onLayoutReady(() => {
 			this.refreshBadges();
+			// Beta.4: no celular (padrão) o painel fica como aba fixa na barra lateral esquerda.
+			void this.ensureStatusTab();
 			void this.checkOtherSync();
 			const touch = (path: string) => {
 				// The sync's own temporary names (case-only renames go through "<name>.<id>.renaming").
@@ -1446,7 +1455,7 @@ export default class VaultSyncPlugin extends Plugin implements SyncHost {
 		this.schedulePauseEnd();
 		const icons: Record<Status, string> = {
 			idle: "cloud",
-			syncing: "refresh-cw",
+			syncing: this.icon("sync"),
 			ok: "cloud",
 			error: "cloud-off",
 			offline: "wifi-off",
@@ -1468,12 +1477,20 @@ export default class VaultSyncPlugin extends Plugin implements SyncHost {
 		}
 		this.ribbonEl?.toggleClass("vsg-spinning", status === "syncing");
 		if (this.statusRibbonEl && this.settings) {
-			const icon = stateIcon(nowState(this.centralInput()));
-			// setIcon só quando muda: renderStatus roda a cada edição e redesenhar o SVG à toa custa.
-			if (icon !== this.statusRibbonIcon) {
-				this.statusRibbonIcon = icon;
-				setIcon(this.statusRibbonEl, icon);
+			const look = ribbonLook(nowState(this.centralInput()));
+			// Só mexe quando a cor muda: renderStatus roda a cada edição.
+			if (look.cls !== this.statusRibbonCls) {
+				if (this.statusRibbonCls) this.statusRibbonEl.removeClass(this.statusRibbonCls);
+				this.statusRibbonEl.addClass(look.cls);
+				this.statusRibbonCls = look.cls;
 			}
+			// AUD-20: a marca (ponto ou "!") diz o estado também para quem não distingue as cores.
+			if (look.badge !== this.statusRibbonBadge) {
+				if (this.statusRibbonBadge) this.statusRibbonEl.removeClass(this.statusRibbonBadge);
+				if (look.badge) this.statusRibbonEl.addClass(look.badge);
+				this.statusRibbonBadge = look.badge;
+			}
+			this.statusRibbonEl.setAttr("aria-label", `${t("ribbon.status")}: ${t(look.headline)}`);
 		}
 		this.ribbonEl?.setAttr("aria-label", `${t("ribbon.sync")}: ${title}`);
 	}
@@ -1620,11 +1637,55 @@ export default class VaultSyncPlugin extends Plugin implements SyncHost {
 		new LogModal(this.app, this.logLines).open();
 	}
 	async openHealth() {
-		const existing = this.app.workspace.getLeavesOfType(HEALTH_VIEW)[0];
-		const leaf = existing ?? this.app.workspace.getRightLeaf(false);
-		if (!leaf) return;
-		if (!existing) await leaf.setViewState({ type: HEALTH_VIEW, active: true });
-		await this.app.workspace.revealLeaf(leaf);
+		await this.tabQueue.run(async () => {
+			const existing = this.app.workspace.getLeavesOfType(HEALTH_VIEW)[0];
+			const plan = openPlan(!!existing, this.statusTab());
+			if (plan.action === "reveal" && existing) return void (await this.app.workspace.revealLeaf(existing));
+			if (plan.action === "create") await this.app.workspace.ensureSideLeaf(HEALTH_VIEW, plan.side, { active: true, reveal: true });
+		});
+	}
+
+	/**
+	 * Ícone Lucide de uma lista de ICONS (ou de COMMAND_ICONS): o primeiro que este Obsidian tem.
+	 * O Lucide muda com a versão do app; o último da lista existe em todas (ver panel-ui.ts).
+	 */
+	icon(key: IconKey | readonly string[]): string {
+		const list = typeof key === "string" ? ICONS[key] : key;
+		const id = list.join("|");
+		let v = this.iconCache.get(id);
+		if (v === undefined) {
+			v = pickIcon(list, (name) => getIcon(name) !== null);
+			this.iconCache.set(id, v);
+		}
+		return v;
+	}
+
+	/** Onde o painel fica neste aparelho (guardado só nele, nunca sincronizado). */
+	statusTab(): StatusTabPlan {
+		return statusTabPlan(this.localGet("statusTab"), Platform.isMobile);
+	}
+
+	/** Troca o lugar do painel neste aparelho. Uma aba aberta no lado antigo vai para o novo. */
+	async setStatusTab(choice: StatusTabChoice) {
+		await this.tabQueue.run(async () => {
+			this.localSet("statusTab", choice);
+			const plan = this.statusTab();
+			if (!plan.keep) return;
+			for (const leaf of this.app.workspace.getLeavesOfType(HEALTH_VIEW)) leaf.detach();
+			await this.app.workspace.ensureSideLeaf(HEALTH_VIEW, plan.side, { active: false, reveal: false });
+		});
+	}
+
+	/** Com a aba fixa ligada, garante uma aba do painel no lado escolhido, sem roubar o foco. */
+	async ensureStatusTab() {
+		await this.tabQueue.run(async () => {
+			const leaves = this.app.workspace.getLeavesOfType(HEALTH_VIEW);
+			// AUD-19: abas a mais (de uma corrida antiga, ou de um workspace copiado) são fechadas.
+			for (const extra of extraTabs(leaves)) extra.detach();
+			const plan = this.statusTab();
+			if (!plan.keep || leaves.length) return;
+			await this.app.workspace.ensureSideLeaf(HEALTH_VIEW, plan.side, { active: false, reveal: false });
+		});
 	}
 
 	// ---------------- sync ----------------
@@ -2286,10 +2347,10 @@ export default class VaultSyncPlugin extends Plugin implements SyncHost {
 	// ---------------- commands ----------------
 
 	private registerCommands() {
-		this.addCommand({ id: "sync-now", name: t("cmd.sync"), callback: () => this.sync("manual") });
+		this.addCommand({ id: "sync-now", name: t("cmd.sync"), icon: this.icon(COMMAND_ICONS["sync-now"] ?? ICONS.sync), callback: () => this.sync("manual") });
 		this.addCommand({ id: "confirm-destination", name: t("cmd.confirmDest"), callback: () => void this.confirmDestination() });
-		this.addCommand({ id: "review", name: t("cmd.review"), callback: () => this.openReview() });
-		this.addCommand({ id: "open-status", name: t("cmd.status"), callback: () => this.openHealth() });
+		this.addCommand({ id: "review", name: t("cmd.review"), icon: this.icon(COMMAND_ICONS.review ?? ICONS.review), callback: () => this.openReview() });
+		this.addCommand({ id: "open-status", name: t("cmd.status"), icon: this.icon(COMMAND_ICONS["open-status"] ?? ICONS.status), callback: () => this.openHealth() });
 		this.addCommand({ id: "pull-now", name: t("cmd.pull"), callback: () => this.sync("manual", "pull") });
 		this.addCommand({ id: "push-now", name: t("cmd.push"), callback: () => this.sync("manual", "push") });
 		this.addCommand({ id: "preview", name: t("cmd.preview"), callback: () => this.openReview(true) });
@@ -2321,7 +2382,7 @@ export default class VaultSyncPlugin extends Plugin implements SyncHost {
 				return true;
 			},
 		});
-		this.addCommand({ id: "open-history", name: t("cmd.openHistory"), callback: () => void this.openHistory() });
+		this.addCommand({ id: "open-history", name: t("cmd.openHistory"), icon: this.icon(COMMAND_ICONS["open-history"] ?? ICONS.history), callback: () => void this.openHistory() });
 		this.addCommand({
 			id: "use-repository-version",
 			name: t("cmd.useRepo"),

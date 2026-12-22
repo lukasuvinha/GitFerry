@@ -920,3 +920,35 @@
 .vsg-attention {
 	color: var(--text-warning);
 }
+
+/* Beta.4: o ícone do painel na faixa é sempre o mesmo (branch do Git); o estado aparece na cor. */
+.side-dock-ribbon-action.vsg-state-ok svg { color: var(--text-success); }
+.side-dock-ribbon-action.vsg-state-busy svg { color: var(--interactive-accent); }
+.side-dock-ribbon-action.vsg-state-warn svg { color: var(--text-warning); }
+.side-dock-ribbon-action.vsg-state-err svg { color: var(--text-error); }
+
+/* AUD-20: além da cor, uma marca no canto do ícone do painel: ponto em "atenção", "!" em "erro". */
+.side-dock-ribbon-action.vsg-badge-attention,
+.side-dock-ribbon-action.vsg-badge-error {
+	position: relative;
+}
+.side-dock-ribbon-action.vsg-badge-attention::after {
+	content: "";
+	position: absolute;
+	top: 3px;
+	right: 3px;
+	width: 6px;
+	height: 6px;
+	border-radius: 50%;
+	background: var(--text-warning);
+}
+.side-dock-ribbon-action.vsg-badge-error::after {
+	content: "!";
+	position: absolute;
+	top: 0;
+	right: 1px;
+	font-size: 10px;
+	font-weight: 700;
+	line-height: 1;
+	color: var(--text-error);
+}
