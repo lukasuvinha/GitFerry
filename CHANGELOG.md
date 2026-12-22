@@ -2,6 +2,31 @@
 
 **English** · [Português (Brasil)](CHANGELOG.pt-BR.md)
 
+## 0.1.1-beta.4 (2026-12-22)
+
+> **Beta (pre-release).** Keep a backup of your vault and try it on a test vault first.
+
+> **Token.** In our Android tests a **fine-grained** token did not sync, and a **classic** token worked well. With a fine-grained token, check **Repository access** (your vault repository selected) and **Contents: Read and write**. With a classic token, use only the `repo` scope and a short expiration, and revoke it when you stop testing.
+
+**The Central is easy to find on phones** (in the 0.1.1-beta.3 test on Android it was found only through the command palette)
+- **A tab in the left sidebar on phones**, next to the file explorer, so the Central opens with no note open. Choose the left or right sidebar, or *Only when opened*, in Settings → *This device only* → *Status panel tab*. Phones default to the left sidebar, desktop to *Only when opened*.
+- **Open status button** at the top of GitFerry's settings.
+- **Git-shaped icons:** the status panel uses a Git branch (instead of a heartbeat), sync uses two compared versions (instead of circular arrows, which looked like Obsidian Sync), and history uses a commit. If your Obsidian is too old to have an icon, the previous one is used.
+- **A mark on the ribbon icon:** a dot when it needs attention (or is paused) and a "!" on an error, so the state doesn't depend on color alone.
+- **Commands have icons**, so *Open sync status panel* no longer shows "?" in the mobile toolbar.
+- **Nothing was taken away:** the ribbon icon, the command and the status bar still open the Central as before. The tab and the button are additions.
+
+**Fixed (found in our own review)**
+- Switching the tab's side quickly, or several starts at once, no longer leaves two tabs: the tab changes run one at a time and extra tabs are closed.
+
+**Testing on a phone** (a test vault, not your real one)
+1. Install this pre-release with BRAT (or copy `main.js`, `manifest.json` and `styles.css` into `.obsidian/plugins/gitferry/`).
+2. With no note open, open the left sidebar: the Central must be there as a tab.
+3. The ribbon icon must still be there, as a Git branch, with a dot or "!" when something needs you.
+4. *Open sync status panel* in the mobile toolbar or command palette must show an icon, not "?".
+5. Settings → GitFerry: the **Open status** button at the top must open the Central.
+6. Switch *Status panel tab* between left and right a few times quickly: only one tab must remain.
+
 ## 0.1.1-beta.3 (2026-12-21)
 
 > **Beta (pre-release).** Keep a backup of your vault and try it on a test vault first.

@@ -2,6 +2,31 @@
 
 [English](CHANGELOG.md) · **Português (Brasil)**
 
+## 0.1.1-beta.4 (2026-12-22)
+
+> **Beta (pre-release).** Faça backup do seu cofre e teste antes num cofre de teste.
+
+> **Token.** Nos nossos testes no Android, um token **fine-grained** não sincronizou, e um token **clássico** funcionou bem. Com um token fine-grained, confira **Repository access** (o repositório do seu cofre selecionado) e **Contents: Read and write**. Com um token clássico, use só o escopo `repo` e uma validade curta, e revogue o token quando parar de testar.
+
+**A Central fica fácil de achar no celular** (no teste da 0.1.1-beta.3 no Android ela só foi achada pela paleta de comandos)
+- **Uma aba na barra lateral esquerda no celular**, ao lado do explorador de arquivos, então a Central abre sem nenhuma nota aberta. Escolha a barra esquerda ou direita, ou *Só quando for aberto*, em Configurações → *Somente este dispositivo* → *Aba do painel de status*. No celular o padrão é a barra esquerda; no computador, *Só quando for aberto*.
+- **Botão Abrir status** no topo das configurações do GitFerry.
+- **Ícones com desenho do Git:** o painel de status usa um branch do Git (no lugar do batimento cardíaco), sincronizar usa duas versões comparadas (no lugar das setas circulares, que pareciam o Obsidian Sync) e o histórico usa um commit. Se o seu Obsidian for antigo demais para ter um ícone, entra o anterior.
+- **Uma marca no ícone da faixa:** um ponto quando precisa de atenção (ou está pausado) e um "!" num erro, para o estado não depender só da cor.
+- **Os comandos têm ícone**, então *Abrir painel de status da sincronização* não aparece mais com "?" na barra de ferramentas do celular.
+- **Nenhum acesso saiu:** o ícone da faixa, o comando e a barra de status continuam abrindo a Central como antes. A aba e o botão são acréscimos.
+
+**Corrigido (achado na nossa revisão)**
+- Trocar o lado da aba rapidamente, ou vários inícios ao mesmo tempo, não deixa mais duas abas: as mudanças da aba rodam uma de cada vez e as abas a mais são fechadas.
+
+**Testar no celular** (num cofre de teste, não no seu cofre real)
+1. Instale esta pre-release pelo BRAT (ou copie `main.js`, `manifest.json` e `styles.css` para `.obsidian/plugins/gitferry/`).
+2. Sem nenhuma nota aberta, abra a barra lateral esquerda: a Central deve estar lá como aba.
+3. O ícone da faixa deve continuar lá, como um branch do Git, com um ponto ou "!" quando algo precisar de você.
+4. *Abrir painel de status da sincronização* na barra de ferramentas do celular ou na paleta deve mostrar um ícone, não "?".
+5. Configurações → GitFerry: o botão **Abrir status** no topo deve abrir a Central.
+6. Troque *Aba do painel de status* entre esquerda e direita algumas vezes rapidamente: deve sobrar uma aba só.
+
 ## 0.1.1-beta.3 (2026-12-21)
 
 > **Beta (pre-release).** Faça backup do seu cofre e teste antes num cofre de teste.
