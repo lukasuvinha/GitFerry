@@ -89,6 +89,11 @@ export interface DeviceScope {
 	exclude: string[];
 	/** Remote files larger than this are not downloaded to this device (0 = no limit). */
 	maxDownloadMB: number;
+	/**
+	 * Issues #1/#2: arquivos LOCAIS maiores que isto não são lidos nem enviados por este aparelho (pulados
+	 * com aviso). 0 ou ausente = só o limite global. Nunca sobe o limite global.
+	 */
+	maxLocalMB?: number;
 	/** Files downloaded on demand: always synced on this device despite the size limit. */
 	pinned?: string[];
 }
@@ -183,6 +188,8 @@ interface Upload {
 	path: string;
 	sha: string;
 	mode: string;
+	/** Tamanho local conhecido (issue #2: arquivos grandes são enviados um de cada vez). */
+	size?: number;
 	// Only set for generated content (merges, conflict copies). Plain uploads are read
 	// lazily at push time so a huge first sync never holds the whole vault in memory.
 	data?: ArrayBuffer;
@@ -555,6 +562,7 @@ export class SyncEngine {
 			ds?.include ?? [],
 			ds?.exclude ?? [],
 			ds?.maxDownloadMB ?? 0,
+			ds?.maxLocalMB ?? 0,
 			[...(ds?.pinned ?? [])].sort(),
 			this.host.extraExcludes?.() ?? [],
 			[...(this.host.frontmatterScope?.()?.out ?? [])].sort(),
@@ -817,6 +825,22 @@ export class SyncEngine {
 		if (state.pending !== undefined || state.orphans !== undefined) await this.settlePending();
 		const baseScope = this.buildScope();
 		const maxBytes = this.s.maxFileSizeMB * 1024 * 1024;
+		// Issues #1/#2: limite deste aparelho para arquivos locais (20 MB no celular). Só vale quando é menor
+		// que o global, e não vale para arquivos que a pessoa baixou sob demanda (escolha explícita dela).
+		const localDs = this.host.deviceScope?.();
+		const deviceMB = localDs?.maxLocalMB && localDs.maxLocalMB > 0 && localDs.maxLocalMB * 1024 * 1024 < maxBytes ? localDs.maxLocalMB : 0;
+		const pinnedLocal = new Set(localDs?.pinned ?? []);
+		const tooLarge = (path: string, size: number): boolean => {
+			if (deviceMB && size > deviceMB * 1024 * 1024 && !pinnedLocal.has(path)) {
+				skip(path, "deviceTooLarge", { mb: deviceMB });
+				return true;
+			}
+			if (size > maxBytes) {
+				skip(path, "localTooLarge", { mb: this.s.maxFileSizeMB });
+				return true;
+			}
+			return false;
+		};
 		const skipped: string[] = [];
 		const skipNotes: SkipNote[] = [];
 		const sink: SkipSink = { skipped, skipNotes };
@@ -871,8 +895,12 @@ export class SyncEngine {
 		let unknownLocal = false;
 		let hashed = 0;
 		for (const f of files) {
-			if (f.size > maxBytes) {
-				skip(f.path, "localTooLarge", { mb: this.s.maxFileSizeMB });
+			if (tooLarge(f.path, f.size)) {
+				// AUD-27: lembrar o tamanho atual de um arquivo da base pulado aqui, para que renomeá-lo ou
+				// apagá-lo depois continue suspenso. `m: -1` nunca bate com o arquivo: o registro jamais vale
+				// como leitura (o hash guardado é o da base, não o do conteúdo atual).
+				const old = state.cache[f.path];
+				if (old && state.base[f.path] !== undefined) cacheNext[f.path] = { ...old, m: -1, s: f.size };
 				continue;
 			}
 			const c = cacheValid ? state.cache[f.path] : undefined;
@@ -891,8 +919,7 @@ export class SyncEngine {
 		if (walksDisk && !walkConfig) {
 			for (const [p, c] of Object.entries(state.cache)) {
 				if (!onDisk(p) || !baseScope(p) || localShas.has(p)) continue;
-				if (c.s > maxBytes) skip(p, "localTooLarge", { mb: this.s.maxFileSizeMB });
-				else {
+				if (!tooLarge(p, c.s)) {
 					cacheNext[p] = c;
 					localShas.set(p, c.h);
 				}
@@ -903,6 +930,22 @@ export class SyncEngine {
 				if (onDisk(p) && baseScope(p) && !localShas.has(p) && !skipPaths.has(p) && !state.cache[p]) {
 					skipPaths.add(p);
 					unknownLocal = true;
+				}
+			}
+		}
+		// AUD-27: um arquivo da base acima do limite deste aparelho que sumiu daqui (renomeado ou apagado)
+		// fica com a sincronização SUSPENSA neste aparelho: este aparelho não consegue enviar o nome novo,
+		// então também não propaga a exclusão do antigo. O repositório e os outros aparelhos ficam com ele.
+		if (deviceMB) {
+			for (const p of Object.keys(state.base)) {
+				// Fixados (baixados sob demanda) também: renomeado aqui, o nome novo não é fixado e seria pulado,
+				// então propagar a exclusão do antigo perderia o arquivo nos outros aparelhos.
+				if (localShas.has(p) || skipPaths.has(p) || !baseScope(p)) continue;
+				const c = state.cache[p];
+				if (c && c.s > deviceMB * 1024 * 1024) {
+					skip(p, "deviceTooLarge", { mb: deviceMB });
+					// Continua suspenso nos próximos syncs (o registro nunca vale como leitura: m = -1).
+					cacheNext[p] = { ...c, m: -1 };
 				}
 			}
 		}
@@ -1372,7 +1415,7 @@ export class SyncEngine {
 		};
 		const queueUpload = async (path: string, data?: ArrayBuffer, sha?: string) => {
 			const hash = sha ?? (await this.codec.storedSha(path, data ?? (await this.io.read(path))));
-			uploads.push({ path, data, sha: hash, mode: remote.get(path)?.mode ?? "100644" });
+			uploads.push({ path, data, sha: hash, mode: remote.get(path)?.mode ?? "100644", size: data?.byteLength ?? cacheNext[path]?.s });
 		};
 		const fail = (path: string, e: unknown) => {
 			if (e instanceof EditedDuringSync) {
@@ -1844,6 +1887,7 @@ export class SyncEngine {
 			upserts.push({
 				path: remote.get(u.path)?.raw ?? (await codec.encodePath(u.path)),
 				mode: u.mode,
+				size: u.size,
 				load: async () => {
 					// Read late (bounded memory) and record the sha of exactly what was sent.
 					const plain = u.data ?? (await this.io.read(u.path));
@@ -2107,7 +2151,7 @@ export class SyncEngine {
 		if (!plan.upload.length && !plan.remove.length) return plan;
 		if (!(await confirm(plan))) throw new SyncCancelled();
 		const uploads: Upload[] = [];
-		for (const p of plan.upload) uploads.push({ path: p, sha: ctx.cacheNext[p]?.h ?? ctx.localShas.get(p)!, mode: remote.get(p)?.mode ?? "100644" });
+		for (const p of plan.upload) uploads.push({ path: p, sha: ctx.cacheNext[p]?.h ?? ctx.localShas.get(p)!, mode: remote.get(p)?.mode ?? "100644", size: ctx.cacheNext[p]?.s });
 		const device = this.host.deviceName();
 		const head = ctx.head;
 		let newHead = head;

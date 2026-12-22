@@ -155,7 +155,10 @@ export function lastRunView(runs: readonly SyncRun[]): LastRunView {
  */
 const RETRYABLE = new Set(["editedDuringSync", "frontmatterPending", "deferred", "caseRenameFailed"]);
 
-/** Motivos que falam de um arquivo deste aparelho: se ele sumiu do disco, sai da lista. */
+/**
+ * Motivos que falam de um arquivo deste aparelho: se ele sumiu do disco, sai da lista. `deviceTooLarge`
+ * fica de fora de propósito (AUD-27): renomeado ou apagado aqui, o arquivo continua suspenso e listado.
+ */
 const LOCAL_SIDE = new Set(["editedDuringSync", "frontmatterPending", "deferred", "localTooLarge", "windowsName", "pushCopyTooLarge", "caseRenameFailed"]);
 
 export interface SkippedItem {

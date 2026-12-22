@@ -29,6 +29,7 @@ export const HELP_KINDS = [
 	"lfs",
 	"configCode",
 	"newerFormat",
+	"sha256Repo",
 	"generic",
 ] as const;
 
@@ -82,6 +83,7 @@ const KIND_OF: Record<ErrCode, HelpKind> = {
 	lfsUnsupported: "lfs",
 	configCodeBlocked: "configCode",
 	newerFormat: "newerFormat",
+	sha256Repo: "sha256Repo",
 };
 
 /** A explicação de um código (de erro gravado no histórico ou tirado do erro). Desconhecido = genérico. */

@@ -1,4 +1,6 @@
 import { apiVersion, debounce, Debouncer, getIcon, normalizePath, Notice, Platform, Plugin, setIcon, TAbstractFile, TFile, TFolder } from "obsidian";
+import { parseDeviceScope } from "./device-scope.ts";
+import { pendingPaths } from "./pending.ts";
 import { GITHUB_API, HOSTS, makeRemote } from "./hosts.ts";
 import type { Remote } from "./remote.ts";
 import { HEALTH_VIEW, HealthView } from "./health.ts";
@@ -796,18 +798,15 @@ export default class VaultSyncPlugin extends Plugin implements SyncHost {
 	}
 	/** Device-local scope: never synced, so each device can choose its own folders and limits. */
 	deviceScope(): DeviceScope {
+		// Issues #1/#2: celular com limite de 20 MB por arquivo (baixar e enviar); valores ruins voltam ao
+		// padrão da plataforma. A regra fica em device-scope.ts, testada sem o Obsidian.
+		let raw: unknown = {};
 		try {
-			const raw = JSON.parse(this.localGet("scope") ?? "{}") as Partial<DeviceScope>;
-			return {
-				include: Array.isArray(raw.include) ? raw.include.map(String) : [],
-				exclude: Array.isArray(raw.exclude) ? raw.exclude.map(String) : [],
-				// Phones default to a 25 MB download limit (big files are memory-heavy on mobile); 0 = no limit.
-				maxDownloadMB: raw.maxDownloadMB === undefined ? (Platform.isMobile ? 25 : 0) : Number(raw.maxDownloadMB) || 0,
-				pinned: this.pinned(),
-			};
+			raw = JSON.parse(this.localGet("scope") ?? "{}");
 		} catch {
-			return { include: [], exclude: [], maxDownloadMB: 0 };
+			raw = {};
 		}
+		return parseDeviceScope(raw, Platform.isMobile, this.pinned());
 	}
 	/** Files this device downloaded on demand (kept in sync despite the size limit). */
 	pinned(): string[] {
@@ -1330,9 +1329,10 @@ export default class VaultSyncPlugin extends Plugin implements SyncHost {
 	}
 	/** Files edited on this device since the last sync (cheap: cached stats and vault events). */
 	pendingLocalPaths(): Set<string> {
-		const pending = new Set(this.engine.quickLocalPending());
-		for (const p of this.dirty.keys()) pending.add(p);
-		return pending;
+		// Issue #3: um caminho que só recebeu eventos (criado e apagado antes do sync) não conta. Conta se o
+		// arquivo existe ou se estava na base do último sync (exclusão pendente).
+		const base: Record<string, string> = this.state.base;
+		return pendingPaths(this.engine.quickLocalPending(), this.dirty.keys(), (p) => this.app.vault.getAbstractFileByPath(p) instanceof TFile, (p) => base[p] !== undefined && Object.prototype.hasOwnProperty.call(base, p) === true);
 	}
 
 	// ---------------- triggers ----------------

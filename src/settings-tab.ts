@@ -1,4 +1,5 @@
 import { checkAccess } from "./access-check.ts";
+import { MOBILE_FILE_LIMIT_MB } from "./device-scope.ts";
 import { App, Modal, Notice, Platform, PluginSettingTab, requireApiVersion, Setting, TextComponent } from "obsidian";
 import type { SettingDefinitionItem } from "obsidian";
 import type VaultSyncPlugin from "./main.ts";
@@ -661,9 +662,24 @@ export class VaultSyncSettingTab extends PluginSettingTab {
 								c.inputEl.type = "number";
 								onCommit(c.setValue(String(ds.maxDownloadMB)), async (v) => {
 									const n = Number(v);
-									// Empty or invalid: back to this platform's default (25 MB on phones, none on desktop).
-									const value = v.trim() === "" || !Number.isFinite(n) ? (Platform.isMobile ? 25 : 0) : Math.max(0, n);
+									// Empty or invalid: back to this platform's default (20 MB on phones, none on desktop).
+									const value = v.trim() === "" || !Number.isFinite(n) ? (Platform.isMobile ? MOBILE_FILE_LIMIT_MB : 0) : Math.max(0, n);
 									p.setDeviceScope({ ...p.deviceScope(), maxDownloadMB: value });
+									c.setValue(String(value));
+								});
+							}),
+					},
+					{
+						// Issues #1/#2: limite para arquivos locais deste aparelho (ler e enviar).
+						name: t("s.maxLocal"),
+						desc: t("s.maxLocalDesc"),
+						render: (st) =>
+							st.addText((c) => {
+								c.inputEl.type = "number";
+								onCommit(c.setValue(String(ds.maxLocalMB ?? 0)), async (v) => {
+									const n = Number(v);
+									const value = v.trim() === "" || !Number.isFinite(n) || n < 0 ? (Platform.isMobile ? MOBILE_FILE_LIMIT_MB : 0) : n;
+									p.setDeviceScope({ ...p.deviceScope(), maxLocalMB: value });
 									c.setValue(String(value));
 								});
 							}),
