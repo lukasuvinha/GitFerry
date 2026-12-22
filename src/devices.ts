@@ -1,0 +1,291 @@
+// Lista de dispositivos do painel de status (antes da 0.1.1).
+//
+// Por que existe: a seção "Dispositivos" só deduzia a lista dos últimos 50 commits (trailers Device: e
+// Plugin:). Aparelho que parou de sincronizar ficava na lista, nome trocado virava outro aparelho e um
+// aparelho ainda no Vault Sync for Git entrava no aviso de versões diferentes.
+//
+// Onde fica: .vault-sync/devices.json no repositório (ao lado do encryption.json). Não no data.json,
+// porque a pasta do próprio GitFerry nunca sincroniza: a escolha valeria só num aparelho. O sync ignora
+// .vault-sync/, então o arquivo nunca aparece no cofre. Guarda só nomes de aparelho (que já estão nos
+// commits) e o número de dias: nunca token, chave ou outro segredo.
+//
+// Módulo sem Obsidian: regras puras (testadas em tests/f4-devices) e a leitura e gravação pelo Remote
+// (testadas com aparelhos simulados em tests/f4-devices-e2e).
+
+import { NotFastForward, type Remote } from "./remote.ts";
+
+export const DEVICES_FILE = ".vault-sync/devices.json";
+
+/** Limites contra um arquivo adulterado no repositório: nome curto e listas pequenas. */
+export const LIMITS = { name: 64, entries: 200 } as const;
+
+/** Opções da tela para "esconder sem sync há mais de N dias". */
+export const STALE_CHOICES = [7, 30, 90, 365] as const;
+
+export interface DeviceList {
+	/** Aparelhos sem sync há mais que isso (dias) ficam escondidos. */
+	staleDays: number;
+	/** Nomes escondidos na mão (o nome principal, depois de juntar). */
+	hidden: string[];
+	/** Nome antigo → nome novo do mesmo aparelho. Objeto sem protótipo: "__proto__" é só um nome. */
+	aliases: Record<string, string>;
+}
+
+/** Bytes do texto num ArrayBuffer próprio (o Upsert pede ArrayBuffer, não Uint8Array). */
+function encodeUtf8(text: string): ArrayBuffer {
+	const bytes = new TextEncoder().encode(text);
+	const out = new ArrayBuffer(bytes.byteLength);
+	new Uint8Array(out).set(bytes);
+	return out;
+}
+
+const emptyAliases = (): Record<string, string> => Object.create(null) as Record<string, string>;
+
+export const DEFAULT_DEVICE_LIST: DeviceList = Object.freeze({ staleDays: 30, hidden: [], aliases: emptyAliases() });
+
+/** O arquivo de cada cofre: com o cofre numa pasta do repositório, fica dentro dela (como o encryption.json). */
+export function devicesPathFor(repoSubdir: string): string {
+	const sub = repoSubdir.replace(/^\/+|\/+$/g, "");
+	return sub ? `${sub}/${DEVICES_FILE}` : DEVICES_FILE;
+}
+
+// Controles (C0, DEL, C1) e marcas de direção/invisíveis que podem disfarçar um nome (ex.: RLO faz
+// "\u202Egpj.exe" parecer "exe.jpg"). A tela usa só textContent, então isto é contra disfarce, não XSS.
+// eslint-disable-next-line no-control-regex -- os controles são justamente o que se quer tirar do nome
+const HIDDEN_CHARS = /[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff]/g;
+
+/** Nome de aparelho limpo para guardar e mostrar: sem controles nem marcas de direção, aparado e curto. */
+export function cleanName(raw: string): string {
+	return Array.from(String(raw).replace(HIDDEN_CHARS, "").trim()).slice(0, LIMITS.name).join("").trim();
+}
+
+function clampDays(n: unknown): number | null {
+	if (typeof n !== "number" || !Number.isFinite(n)) return null;
+	return Math.min(365, Math.max(1, Math.floor(n)));
+}
+
+/** Lê o arquivo. Qualquer coisa estranha (JSON quebrado, tipo errado, lixo) volta ao padrão, campo a campo. */
+export function parseDeviceList(text: string | null): DeviceList {
+	let raw: unknown = null;
+	try {
+		raw = text ? JSON.parse(text) : null;
+	} catch {
+		raw = null;
+	}
+	const out: DeviceList = { staleDays: DEFAULT_DEVICE_LIST.staleDays, hidden: [], aliases: emptyAliases() };
+	if (!raw || typeof raw !== "object" || Array.isArray(raw)) return out;
+	const o = raw as Record<string, unknown>;
+	out.staleDays = clampDays(o.staleDays) ?? out.staleDays;
+	if (Array.isArray(o.hidden)) {
+		for (const h of o.hidden) {
+			if (out.hidden.length >= LIMITS.entries) break;
+			const n = typeof h === "string" ? cleanName(h) : "";
+			if (n && !out.hidden.includes(n)) out.hidden.push(n);
+		}
+	}
+	if (o.aliases && typeof o.aliases === "object" && !Array.isArray(o.aliases)) {
+		let count = 0;
+		for (const [k, v] of Object.entries(o.aliases as Record<string, unknown>)) {
+			if (count >= LIMITS.entries) break;
+			const from = cleanName(k);
+			const to = typeof v === "string" ? cleanName(v) : "";
+			if (!from || !to || from === to || Object.prototype.hasOwnProperty.call(out.aliases, from)) continue;
+			out.aliases[from] = to;
+			count++;
+		}
+	}
+	out.hidden.sort();
+	return out;
+}
+
+/** Texto estável (chaves e nomes em ordem): a mesma lista sempre gera o mesmo arquivo. */
+export function serializeDeviceList(list: DeviceList): string {
+	const aliases: Record<string, string> = {};
+	for (const k of Object.keys(list.aliases).sort()) Object.defineProperty(aliases, k, { value: list.aliases[k], enumerable: true });
+	return JSON.stringify({ v: 1, staleDays: list.staleDays, hidden: [...list.hidden].sort(), aliases }, null, 2) + "\n";
+}
+
+export interface SeenDevice {
+	name: string;
+	/** Hora do commit mais recente do aparelho (0 se a data não for válida: nunca parece recente). */
+	ts: number;
+	version: string | null;
+}
+
+/** Aparelhos vistos nos commits (mais novo primeiro): trailer "Device:", ou o título "Nome:" das versões antigas. */
+export function seenFromCommits(commits: readonly { message: string; date: string }[]): SeenDevice[] {
+	const out = new Map<string, SeenDevice>();
+	for (const c of commits) {
+		const raw = /^Device: (.+)$/m.exec(c.message)?.[1] ?? /^([^:\n]{1,40}):/.exec(c.message)?.[1];
+		const name = raw ? cleanName(raw) : "";
+		if (!name || out.has(name)) continue;
+		const ts = Date.parse(c.date);
+		const v = /^Plugin: (.+)$/m.exec(c.message)?.[1];
+		out.set(name, { name, ts: Number.isFinite(ts) ? ts : 0, version: v ? cleanName(v) || null : null });
+	}
+	return [...out.values()];
+}
+
+const own = (o: Record<string, string>, k: string): boolean => Object.prototype.hasOwnProperty.call(o, k) as boolean;
+
+/** Nome principal: segue os nomes juntados (A → B → C) e para num laço em vez de travar. */
+export function canonical(list: DeviceList, name: string): string {
+	let cur = name;
+	const seen = new Set<string>([cur]);
+	while (own(list.aliases, cur)) {
+		const next = list.aliases[cur];
+		if (seen.has(next) || seen.size > LIMITS.entries) break;
+		seen.add(next);
+		cur = next;
+	}
+	return cur;
+}
+
+export interface DeviceRow {
+	/** Nome principal. */
+	name: string;
+	ts: number;
+	version: string | null;
+	/** Nomes antigos juntados a este, que apareceram nos commits. */
+	aka: string[];
+	thisDevice: boolean;
+	/** null = ativo; "manual" = escondido na mão; "stale" = sem sync há mais de staleDays. */
+	hidden: null | "manual" | "stale";
+}
+
+export interface DeviceSummary {
+	active: DeviceRow[];
+	hidden: DeviceRow[];
+	/** Aparelhos ativos (não este) com outra versão do plugin: [nome, versão]. */
+	mismatch: [string, string][];
+}
+
+/**
+ * Junta o que os commits mostram com as escolhas da lista. Este aparelho nunca fica escondido (é quem
+ * está olhando). O aviso de versões só conta aparelhos ativos e não escondidos.
+ */
+export function summarizeDevices(seen: readonly SeenDevice[], list: DeviceList, opts: { now: number; thisDevice: string; myVersion: string }): DeviceSummary {
+	const me = canonical(list, cleanName(opts.thisDevice));
+	const rows = new Map<string, DeviceRow>();
+	for (const d of seen) {
+		const name = canonical(list, d.name);
+		let row = rows.get(name);
+		if (!row) {
+			row = { name, ts: d.ts, version: d.version, aka: [], thisDevice: name === me, hidden: null };
+			rows.set(name, row);
+		} else if (d.ts > row.ts) {
+			row.ts = d.ts;
+			row.version = d.version;
+		}
+		if (d.name !== name && !row.aka.includes(d.name)) row.aka.push(d.name);
+	}
+	const staleBefore = opts.now - list.staleDays * 86_400_000;
+	const active: DeviceRow[] = [];
+	const hidden: DeviceRow[] = [];
+	for (const row of rows.values()) {
+		row.aka.sort();
+		if (!row.thisDevice) row.hidden = list.hidden.includes(row.name) ? "manual" : row.ts < staleBefore ? "stale" : null;
+		(row.hidden ? hidden : active).push(row);
+	}
+	const mismatch = active.filter((r) => !r.thisDevice && r.version && r.version !== opts.myVersion).map((r): [string, string] => [r.name, r.version!]);
+	return { active, hidden, mismatch };
+}
+
+const copy = (list: DeviceList): DeviceList => {
+	const aliases = emptyAliases();
+	for (const k of Object.keys(list.aliases)) aliases[k] = list.aliases[k];
+	return { staleDays: list.staleDays, hidden: [...list.hidden], aliases };
+};
+
+export function hideDevice(list: DeviceList, name: string): DeviceList {
+	const n = canonical(list, cleanName(name));
+	if (!n || list.hidden.includes(n) || list.hidden.length >= LIMITS.entries) return list;
+	const next = copy(list);
+	next.hidden = [...next.hidden, n].sort();
+	return next;
+}
+
+export function showDevice(list: DeviceList, name: string): DeviceList {
+	const n = canonical(list, cleanName(name));
+	if (!list.hidden.includes(n)) return list;
+	const next = copy(list);
+	next.hidden = next.hidden.filter((h) => h !== n);
+	return next;
+}
+
+/** Junta o nome antigo ao novo (o aparelho foi renomeado). Recusa laço, nome vazio e o mesmo nome. */
+export function mergeDevice(list: DeviceList, oldName: string, newName: string): DeviceList {
+	const from = cleanName(oldName);
+	const to = canonical(list, cleanName(newName));
+	if (!from || !to || canonical(list, from) === to || Object.keys(list.aliases).length >= LIMITS.entries) return list;
+	const next = copy(list);
+	// Quem apontava para o nome antigo passa a apontar direto para o novo (sem cadeias longas).
+	for (const k of Object.keys(next.aliases)) if (next.aliases[k] === from) next.aliases[k] = to;
+	next.aliases[from] = to;
+	next.hidden = next.hidden.filter((h) => h !== from);
+	return next;
+}
+
+export function unmergeDevice(list: DeviceList, oldName: string): DeviceList {
+	const from = cleanName(oldName);
+	if (!own(list.aliases, from)) return list;
+	const next = copy(list);
+	delete next.aliases[from];
+	return next;
+}
+
+export function setStaleDays(list: DeviceList, days: number): DeviceList {
+	const d = clampDays(days);
+	if (d === null || d === list.staleDays) return list;
+	const next = copy(list);
+	next.staleDays = d;
+	return next;
+}
+
+/** A lista no commit `ref` (padrão se o arquivo não existe ou não se lê). */
+export async function readDeviceList(gh: Pick<Remote, "getFileAt">, path: string, ref: string): Promise<DeviceList> {
+	const data = await gh.getFileAt(path, ref).catch(() => null);
+	if (!data || data.byteLength > 256 * 1024) return parseDeviceList(null);
+	return parseDeviceList(new TextDecoder().decode(data));
+}
+
+export interface WriteDeviceListOptions {
+	branch: string;
+	path: string;
+	message: string;
+	author?: { name: string; email: string };
+}
+
+/**
+ * Grava uma escolha: relê a lista no commit atual, aplica só esta mudança e faz um commit só com o
+ * arquivo, movendo o branch só a partir desse commit (avanço rápido). Se outro aparelho gravou antes,
+ * relê e tenta de novo, até `tries` vezes: duas mudanças ao mesmo tempo não se apagam.
+ */
+export async function writeDeviceList(
+	gh: Pick<Remote, "getRef" | "getCommitTree" | "getFileAt" | "commit">,
+	opts: WriteDeviceListOptions,
+	edit: (list: DeviceList) => DeviceList,
+	tries = 3,
+): Promise<"saved" | "unchanged"> {
+	for (let i = 0; ; i++) {
+		const head = await gh.getRef(opts.branch);
+		if (!head) throw new Error(`Branch ${opts.branch} not found`);
+		const current = await readDeviceList(gh, opts.path, head);
+		const text = serializeDeviceList(edit(current));
+		if (text === serializeDeviceList(current)) return "unchanged";
+		try {
+			await gh.commit({
+				branch: opts.branch,
+				parent: head,
+				parentTree: await gh.getCommitTree(head),
+				message: opts.message,
+				upserts: [{ path: opts.path, mode: "100644", load: async () => encodeUtf8(text), text: () => text }],
+				deletes: [],
+				...(opts.author ? { author: opts.author } : {}),
+			});
+			return "saved";
+		} catch (e) {
+			if (!(e instanceof NotFastForward) || i + 1 >= tries) throw e;
+		}
+	}
+}
