@@ -294,3 +294,28 @@ export async function writeDeviceList(
 		}
 	}
 }
+
+/** Uma ação do menu "⋯" de um aparelho no painel de status. */
+export type DeviceMenuItem = { kind: "hide" } | { kind: "show" } | { kind: "merge"; target: string } | { kind: "unmerge"; target: string };
+
+/**
+ * As ações do menu "⋯" de uma linha de aparelho. São as mesmas que a linha mostrava como botões antes da
+ * revisão visual, na mesma ordem: nada some, só muda de lugar. Este aparelho nunca se esconde nem se junta
+ * a outro (só separa nomes antigos dele); um aparelho escondido por inatividade não tem Esconder nem
+ * Mostrar (ele volta sozinho ao sincronizar, ou mudando os dias).
+ */
+export function deviceMenu(row: DeviceRow, names: readonly string[]): DeviceMenuItem[] {
+	const items: DeviceMenuItem[] = [];
+	if (!row.thisDevice) {
+		if (row.hidden === "manual") items.push({ kind: "show" });
+		else if (!row.hidden) items.push({ kind: "hide" });
+		const seen = new Set<string>();
+		for (const n of names) {
+			if (!n || n === row.name || seen.has(n)) continue;
+			seen.add(n);
+			items.push({ kind: "merge", target: n });
+		}
+	}
+	for (const old of row.aka) items.push({ kind: "unmerge", target: old });
+	return items;
+}

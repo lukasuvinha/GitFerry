@@ -1,0 +1,123 @@
+// Revisão visual do painel de status no Obsidian de verdade: botões alinhados em larguras de celular,
+// intermediária e de PC (medido pelas posições reais na tela), o botão de atualizar só com ícone e o
+// menu "⋯" dos aparelhos. Tira uma captura de cada largura (e2e/results/painel-*.png).
+import { browser } from "@wdio/globals";
+import { describe, it, before } from "mocha";
+import assert from "node:assert/strict";
+import * as path from "node:path";
+import { connectFakeGitHub, remoteWrite, syncNow } from "../support/gitferry.ts";
+
+const RESULTS = process.env.E2E_RESULTS ?? path.resolve("e2e/results");
+const WIDTHS = [
+	{ name: "celular", w: 412, h: 915 },
+	{ name: "intermediaria", w: 720, h: 900 },
+	// A janela de teste tem uns 1230 px úteis: 1100 px cabe inteiro (uma aba larga no PC).
+	{ name: "pc", w: 1100, h: 900 },
+];
+
+/** Mede os grupos de botões: alturas iguais por linha, larguras iguais por grupo e nada saindo da caixa. */
+async function layoutProblems(): Promise<string[]> {
+	return browser.executeObsidian(() => {
+		const out: string[] = [];
+		const view = document.querySelector(".vsg-health") as HTMLElement | null;
+		if (!view) return ["painel não encontrado"];
+		const groups = [...view.querySelectorAll<HTMLElement>(".vsg-h-actions, .vsg-h-filters")];
+		if (!groups.length) out.push("nenhum grupo de botões");
+		for (const g of groups) {
+			const box = g.getBoundingClientRect();
+			const all = [...g.querySelectorAll<HTMLElement>(":scope > button")];
+			// A ação principal ocupa a linha inteira de propósito; as outras têm a mesma largura.
+			const bs = g.classList.contains("vsg-h-main") ? all.slice(1) : all;
+			const r = bs.map((b) => b.getBoundingClientRect());
+			for (const [i, x] of r.entries()) {
+				if (x.right > box.right + 1 || x.left < box.left - 1) out.push(`${bs[i].textContent}: sai da caixa`);
+			}
+			const widths = new Set(r.map((x) => Math.round(x.width)));
+			if (widths.size > 1) out.push(`${g.className}: larguras diferentes ${[...widths].join("/")}`);
+			const byRow = new Map<number, number[]>();
+			for (const x of r) byRow.set(Math.round(x.top), [...(byRow.get(Math.round(x.top)) ?? []), Math.round(x.height)]);
+			for (const [top, hs] of byRow) if (new Set(hs).size > 1) out.push(`${g.className}: alturas diferentes na linha ${top}`);
+			if (g.classList.contains("vsg-h-filters") && byRow.size !== 1) out.push("filtros do histórico em mais de uma linha");
+		}
+		return out;
+	});
+}
+
+describe("Painel de status: revisão visual", function () {
+	before(async function () {
+		await browser.reloadObsidian({ vault: "e2e/vault" });
+		await connectFakeGitHub();
+		// O GitHub de mentira data os commits de janeiro de 2026; aqui eles ficam com a hora atual, para os
+		// aparelhos aparecerem ativos (e não escondidos por inatividade).
+		await browser.executeObsidian(() => {
+			// eslint-disable-next-line @typescript-eslint/no-explicit-any
+			const gh = (globalThis as any).__gh;
+			const orig = gh.listCommits.bind(gh);
+			gh.listCommits = async (...a: unknown[]) => (await orig(...a)).map((c: { date: string }) => ({ ...c, date: new Date().toISOString() }));
+		});
+		await syncNow();
+		// Um segundo aparelho no repositório, para a lista de dispositivos ter uma linha com opções.
+		await remoteWrite("Do celular.md", "oi\n");
+		await syncNow();
+		await browser.executeObsidian(async ({ app }) => {
+			// eslint-disable-next-line @typescript-eslint/no-explicit-any
+			const ws = app.workspace as any;
+			ws.leftSplit?.collapse?.();
+			ws.rightSplit?.collapse?.();
+			await app.workspace.getLeaf("tab").setViewState({ type: "gitferry-health", active: true });
+		});
+		await browser.waitUntil(() => browser.executeObsidian(() => (document.querySelector(".vsg-health")?.textContent ?? "").includes("Phone")), { timeout: 15_000, timeoutMsg: "a lista de dispositivos não apareceu" });
+	});
+
+	for (const size of WIDTHS) {
+		it(`botões alinhados na largura de ${size.name} (${size.w}px)`, async function () {
+			// O chromedriver do Electron não muda o tamanho da janela ("unknown command"): a largura é a do
+			// próprio painel, que é o que muda entre celular, barra lateral e PC.
+			await browser.executeObsidian((_o, w: number) => {
+				const v = document.querySelector(".vsg-health") as HTMLElement;
+				v.style.width = `${w}px`;
+				v.style.maxWidth = `${w}px`;
+			}, size.w);
+			await browser.pause(400);
+			const problems = await layoutProblems();
+			await browser.saveScreenshot(path.join(RESULTS, `painel-${size.name}.png`));
+			assert.deepEqual(problems, []);
+		});
+	}
+
+	it("atualizar: só ícone, com nome acessível, sem o texto ↻", async function () {
+		// Volta à largura natural do painel antes dos testes seguintes.
+		await browser.executeObsidian(() => {
+			const v = document.querySelector(".vsg-health") as HTMLElement;
+			v.style.width = "";
+			v.style.maxWidth = "";
+		});
+		const r = await browser.executeObsidian(() => {
+			const b = document.querySelector(".vsg-h-refresh") as HTMLElement | null;
+			return { label: b?.getAttribute("aria-label"), text: b?.textContent ?? "", svg: !!b?.querySelector("svg"), any: document.querySelector(".vsg-health")?.textContent?.includes("↻") };
+		});
+		// setTooltip do Obsidian grava a dica também como nome acessível: o leitor de tela lê o nome e o aviso.
+		assert.equal(r.label, "Refresh panel: Checks GitHub again and redraws this panel. It doesn't sync.");
+		assert.equal(r.svg, true);
+		assert.equal(r.text.trim(), "");
+		assert.equal(r.any, false);
+	});
+
+	it("aparelhos: o menu ⋯ do outro aparelho tem Esconder e Juntar; este aparelho não tem o botão", async function () {
+		const rows = await browser.executeObsidian(() =>
+			[...document.querySelectorAll(".vsg-h-device")].map((el) => ({ text: el.textContent ?? "", more: !!el.querySelector(".vsg-h-more") })),
+		);
+		const mine = rows.find((r) => r.text.includes("E2E"));
+		const phone = rows.find((r) => r.text.includes("Phone"));
+		assert.equal(mine?.more, false, `este aparelho sem opções (nada a oferecer): ${JSON.stringify(rows)}`);
+		assert.equal(phone?.more, true, JSON.stringify(rows));
+		const btn = await browser.$(".vsg-h-device .vsg-h-more");
+		await btn.click();
+		const menu = await browser.$(".menu");
+		await menu.waitForDisplayed({ timeout: 5000 });
+		const items = await browser.executeObsidian(() => [...document.querySelectorAll(".menu .menu-item-title")].map((e) => e.textContent));
+		await browser.saveScreenshot(path.join(RESULTS, "painel-menu-dispositivo.png"));
+		await browser.keys("Escape");
+		assert.deepEqual(items, ["Hide", "Join with E2E"]);
+	});
+});

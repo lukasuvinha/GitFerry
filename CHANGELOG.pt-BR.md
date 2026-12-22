@@ -4,6 +4,11 @@
 
 ## Unreleased
 
+**Painel de status**
+- **Botões alinhados**, no celular e no computador em qualquer largura: cada grupo é uma grade uniforme (mesma largura e altura, no estilo Material 3), **Sincronizar agora** ocupa a linha inteira, e os filtros do histórico são um botão segmentado.
+- **O botão de atualizar não parece mais "sincronizar"**: é um ícone no canto do cartão de status, chamado *Atualizar painel*, com uma dica dizendo que ele consulta o GitHub de novo e não sincroniza.
+- **As ações dos aparelhos foram para um menu ⋯** na linha de cada aparelho: **Esconder**, **Mostrar de novo**, **Juntar com…** e **Separar** continuam todas lá.
+
 **Correções de issues do plugin original** (revistas uma por uma antes de corrigir)
 - **Arquivos grandes não fecham mais o Obsidian no celular** (issues #1 e #2 do Vault Sync for Git). O celular agora pula arquivos acima de **20 MB** nos dois sentidos: um arquivo maior no celular não é lido nem enviado, e um arquivo maior no repositório fica lá, sob demanda. Os pulados aparecem com o motivo, no resultado do sync e no painel de status, e nunca são apagados de nenhum lado. Mude o limite em *Somente este dispositivo* (**Não enviar arquivos maiores que este número de megabytes**; 0 = só o limite geral). O computador mantém o limite geral (50 MB por padrão). Arquivos grandes agora são enviados um de cada vez. O padrão do limite de download do celular passa de 25 MB para 20 MB.
   - **A sincronização fica suspensa no celular para um arquivo acima do limite dele**: mudanças, renomeações e exclusões desse arquivo não são sincronizadas daquele celular, então renomeá-lo ou apagá-lo ali nunca o remove do repositório nem dos outros aparelhos. O painel de status avisa, e diz como liberar: aumentar o limite em *Somente este dispositivo*, ou mexer no arquivo pelo computador.

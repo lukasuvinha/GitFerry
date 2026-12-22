@@ -45,7 +45,9 @@ test("icons bad input: a lookup that throws counts as not available", () => {
 });
 
 test("icons: every list ends with an icon older Obsidian versions have", () => {
-	const old = new Set(["refresh-cw", "activity", "history", "file-diff", "git-branch"]);
+	// rotate-ccw (plano B do ícone de atualizar o painel): vem do Feather Icons (2017), a base do Lucide que
+	// o Obsidian usa desde o início, como refresh-cw.
+	const old = new Set(["refresh-cw", "rotate-ccw", "activity", "history", "file-diff", "git-branch"]);
 	for (const [k, list] of Object.entries(ICONS)) assert.ok(old.has(list[list.length - 1] ?? ""), `${k} has no safe fallback`);
 });
 

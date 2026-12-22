@@ -302,7 +302,21 @@
 .vsg-health button {
 	white-space: normal;
 	height: auto;
-	min-height: var(--input-height);
+	/* Material 3: botões de 40 px de altura e cantos em pílula; texto centralizado que quebra por igual. */
+	min-height: 40px;
+	padding: 6px 16px;
+	border-radius: 20px;
+	line-height: 1.25;
+	text-align: center;
+	justify-content: center;
+}
+.vsg-health button.clickable-icon {
+	/* Botões só de ícone (atualizar, opções): alvo de toque de 40 px, sem moldura. */
+	min-height: 40px;
+	min-width: 40px;
+	padding: 8px;
+	border-radius: 50%;
+	flex: none;
 }
 .vsg-h-status {
 	display: flex;
@@ -333,10 +347,59 @@
 	font-size: var(--font-ui-medium);
 }
 .vsg-h-actions {
-	display: flex;
-	flex-wrap: wrap;
-	gap: var(--size-4-1);
+	/* Revisão visual: grade de colunas iguais. Todos os botões de um grupo têm a mesma largura e altura e
+	   quebram em linhas inteiras quando a largura muda, sem ficar torto (celular e PC). */
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(min(100%, 9.5rem), 1fr));
+	grid-auto-rows: 1fr;
+	gap: var(--size-4-2);
 	margin: var(--size-4-2) 0;
+}
+.vsg-h-actions > button {
+	width: 100%;
+	margin: 0;
+}
+/* "Sincronizar agora" ocupa a linha inteira: é a ação principal (botão preenchido do Material 3). */
+.vsg-h-main > button:first-child {
+	grid-column: 1 / -1;
+}
+.vsg-h-status {
+	position: relative;
+}
+.vsg-h-refresh {
+	margin-left: auto;
+	align-self: flex-start;
+	color: var(--icon-color);
+}
+/* Botão segmentado dos filtros do histórico: 4 partes iguais, unidas, a escolhida preenchida. */
+.vsg-h-filters {
+	display: grid;
+	grid-template-columns: repeat(4, 1fr);
+	margin: var(--size-4-2) 0;
+	border: 1px solid var(--background-modifier-border);
+	border-radius: 20px;
+	overflow: hidden;
+}
+.vsg-health .vsg-h-filters button {
+	border-radius: 0;
+	box-shadow: none;
+	margin: 0;
+	padding: 6px 4px;
+	min-width: 0;
+	overflow-wrap: anywhere;
+	border-left: 1px solid var(--background-modifier-border);
+}
+.vsg-health .vsg-h-filters button:first-child {
+	border-left: none;
+}
+/* Linha de aparelho: nome e detalhes à esquerda, o botão de opções à direita, sempre na mesma linha. */
+.vsg-h-device {
+	flex-wrap: nowrap;
+	align-items: center;
+}
+.vsg-h-device-info {
+	min-width: 0;
+	overflow-wrap: anywhere;
 }
 .vsg-h-section {
 	margin-top: var(--size-4-4);
@@ -390,6 +453,9 @@
 }
 .vsg-h-filters button[aria-pressed="true"] {
 	font-weight: var(--font-semibold);
+}
+.vsg-health button:focus-visible {
+	box-shadow: 0 0 0 2px var(--interactive-accent);
 }
 .vsg-h-actions button:disabled {
 	opacity: 0.6;

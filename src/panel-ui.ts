@@ -20,6 +20,11 @@ export const ICONS = {
 	sync: ["git-compare-arrows", "git-compare", "refresh-cw"],
 	/** Histórico do arquivo e linha do tempo. */
 	history: ["git-commit-horizontal", "history"],
+	/**
+	 * Atualizar o painel (buscar de novo o estado no GitHub, sem sincronizar). Uma lista com uma seta, e
+	 * nunca as setas circulares do sync, para não parecer "sincronizar".
+	 */
+	refresh: ["list-restart", "rotate-ccw"],
 	/** Revisar alterações antes do sync. */
 	review: ["git-pull-request", "file-diff"],
 } as const satisfies Record<string, readonly string[]>;
