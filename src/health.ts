@@ -9,6 +9,7 @@ import { causeKey, filterRuns, lastRunView, nowState, safeDetail, skippedItems, 
 import { errorCodeOf, helpFor, helpKind } from "./message-help.ts";
 import type { Key } from "./i18n.ts";
 import type { SyncRun } from "./sync-runs.ts";
+import { DEFAULT_DEVICE_LIST, hideDevice, mergeDevice, readDeviceList, seenFromCommits, setStaleDays, showDevice, STALE_CHOICES, summarizeDevices, unmergeDevice, type DeviceList, type DeviceRow, type SeenDevice } from "./devices.ts";
 
 export const HEALTH_VIEW = "gitferry-health";
 
@@ -46,7 +47,9 @@ function triggerLabel(trigger: string): string {
 
 export class HealthView extends ItemView {
 	private plugin: VaultSyncPlugin;
-	private remoteInfo: { ahead: boolean | null; budget: string; devices: [string, number][]; versions: Map<string, string>; error?: string } | null = null;
+	private remoteInfo: { ahead: boolean | null; budget: string; devices: SeenDevice[]; deviceList: DeviceList; error?: string } | null = null;
+	/** "Mostrar escondidos" da lista de dispositivos; vale enquanto o painel estiver aberto. */
+	private hiddenDevicesOpen = false;
 	private loadingRemote = false;
 	private remoteAgain = false;
 	private pendingOpen = false;
@@ -93,25 +96,16 @@ export class HealthView extends ItemView {
 				p.gh.rateLimit().catch(() => null),
 				p.gh.listCommits(p.settings.branch, undefined, 50).catch(() => []),
 			]);
-			const devices = new Map<string, number>();
-			const versions = new Map<string, string>();
-			for (const c of commits) {
-				const trailer = /^Device: (.+)$/m.exec(c.message)?.[1];
-				const name = trailer ?? /^([^:\n]{1,40}):/.exec(c.message)?.[1];
-				if (name && !devices.has(name)) {
-					devices.set(name, Date.parse(c.date));
-					const v = /^Plugin: (.+)$/m.exec(c.message)?.[1];
-					if (v) versions.set(name, v.trim());
-				}
-			}
+			// Lista de dispositivos: o que os commits mostram + as escolhas guardadas no repositório.
+			const deviceList = head ? await readDeviceList(p.gh, p.devicesPath(), head) : DEFAULT_DEVICE_LIST;
 			this.remoteInfo = {
 				ahead: head ? head !== p.state.head : null,
 				budget: rl ? t("h.budgetValue", { left: rl.remaining, limit: rl.limit, time: new Date(rl.reset * 1000).toLocaleTimeString() }) : t("h.unknown"),
-				devices: [...devices],
-				versions,
+				devices: seenFromCommits(commits),
+				deviceList,
 			};
 		} catch (e) {
-			this.remoteInfo = { ahead: null, budget: t("h.unknown"), devices: [], versions: new Map(), error: localizeError(e, p.hostLabel()) };
+			this.remoteInfo = { ahead: null, budget: t("h.unknown"), devices: [], deviceList: DEFAULT_DEVICE_LIST, error: localizeError(e, p.hostLabel()) };
 		} finally {
 			this.loadingRemote = false;
 			this.render();
@@ -149,6 +143,68 @@ export class HealthView extends ItemView {
 			}
 		}
 
+	}
+
+	/**
+	 * Dispositivos: ativos primeiro; os escondidos (na mão ou sem sync há mais de N dias) ficam numa caixa
+	 * fechada, com a contagem sempre visível, para ninguém esconder um aparelho sem que isso apareça.
+	 * As escolhas vão para .vault-sync/devices.json e valem em todos os aparelhos (src/devices.ts).
+	 */
+	private renderDevices(seen: SeenDevice[], list: DeviceList) {
+		const p = this.plugin;
+		const mine = p.pluginVersion;
+		const sum = summarizeDevices(seen, list, { now: Date.now(), thisDevice: p.deviceName(), myVersion: mine });
+		const s = this.section(t("health.devices"), "monitor-smartphone");
+		if (sum.mismatch.length) s.createDiv({ cls: "vsg-h-accent", text: t("h.versionMismatch", { mine, list: sum.mismatch.map(([n, v]) => `${n} (${v})`).join(", ") }) });
+		const names = [...sum.active, ...sum.hidden].map((r) => r.name);
+		for (const row of sum.active) this.deviceRow(s, row, list, names);
+
+		if (sum.hidden.length) {
+			const box = s.createEl("details", { cls: "vsg-h-pending" });
+			if (this.hiddenDevicesOpen) box.open = true;
+			box.addEventListener("toggle", () => (this.hiddenDevicesOpen = box.open));
+			box.createEl("summary", { text: t("dev.hiddenN", { n: sum.hidden.length }) });
+			for (const row of sum.hidden) this.deviceRow(box, row, list, names);
+		}
+
+		// Quantos dias sem sync escondem um aparelho (mesma escolha em todos os aparelhos).
+		const days = s.createDiv({ cls: "vsg-h-row" });
+		days.createDiv({ cls: "vsg-muted", text: t("dev.staleLabel") });
+		const select = days.createEl("select", { cls: "dropdown", attr: { "aria-label": t("dev.staleLabel") } });
+		const choices: number[] = [...STALE_CHOICES];
+		if (!choices.includes(list.staleDays)) choices.push(list.staleDays);
+		for (const d of choices.sort((a, b) => a - b)) select.createEl("option", { text: t("dev.days", { n: d }), value: String(d) });
+		select.value = String(list.staleDays);
+		select.addEventListener("change", () => void p.updateDevices((l) => setStaleDays(l, Number(select.value))));
+	}
+
+	private deviceRow(parent: HTMLElement, row: DeviceRow, list: DeviceList, names: string[]) {
+		const p = this.plugin;
+		const el = parent.createDiv({ cls: "vsg-h-row" });
+		const info = el.createDiv();
+		info.createDiv({ text: row.name + (row.thisDevice ? ` ${t("health.thisDevice")}` : "") + (row.version ? ` · ${row.version}` : "") });
+		const meta = [t("health.lastSynced", { ago: ago(row.ts) })];
+		if (row.aka.length) meta.push(t("dev.aka", { names: row.aka.join(", ") }));
+		if (row.hidden === "manual") meta.push(t("dev.hiddenManual"));
+		if (row.hidden === "stale") meta.push(t("dev.hiddenStale", { n: list.staleDays }));
+		info.createDiv({ cls: "vsg-muted", text: meta.join(" · ") });
+		const actions = el.createDiv({ cls: "vsg-h-row-actions" });
+		if (!row.thisDevice) {
+			if (row.hidden === "manual") this.button(actions, t("dev.show"), () => p.updateDevices((l) => showDevice(l, row.name)));
+			else if (!row.hidden) this.button(actions, t("dev.hide"), () => p.updateDevices((l) => hideDevice(l, row.name)));
+			// Este aparelho não tem o seletor (nunca some dentro de outro), mas pode receber um nome antigo dele.
+			const targets = names.filter((n) => n !== row.name);
+			if (targets.length) {
+				const select = actions.createEl("select", { cls: "dropdown", attr: { "aria-label": `${t("dev.mergeInto")} ${row.name}` } });
+				select.createEl("option", { text: t("dev.mergeInto"), value: "" });
+				for (const n of targets) select.createEl("option", { text: n, value: n });
+				select.addEventListener("change", () => {
+					const to = select.value;
+					if (to) void p.updateDevices((l) => mergeDevice(l, row.name, to));
+				});
+			}
+		}
+		for (const old of row.aka) this.button(actions, t("dev.unmerge", { name: old }), () => p.updateDevices((l) => unmergeDevice(l, old)));
 	}
 
 	/** Edited files, collapsed by default: compare each with the repository or take the repository's version. */
@@ -344,18 +400,7 @@ export class HealthView extends ItemView {
 		this.renderSkipped();
 
 		// ---- devices ----
-		if (this.remoteInfo?.devices.length) {
-			const s = this.section(t("health.devices"), "monitor-smartphone");
-			const mine = p.pluginVersion;
-			const other = [...this.remoteInfo.versions].filter(([name, v]) => name !== p.deviceName() && v !== mine);
-			if (other.length) s.createDiv({ cls: "vsg-h-accent", text: t("h.versionMismatch", { mine, list: other.map(([n, v]) => `${n} (${v})`).join(", ") }) });
-			for (const [name, ts] of this.remoteInfo.devices) {
-				const row = s.createDiv({ cls: "vsg-h-row" });
-				const v = this.remoteInfo.versions.get(name);
-				row.createDiv({ text: name + (name === p.deviceName() ? ` ${t("health.thisDevice")}` : "") + (v ? ` · ${v}` : "") });
-				row.createDiv({ cls: "vsg-muted", text: t("health.lastSynced", { ago: ago(ts) }) });
-			}
-		}
+		if (this.remoteInfo?.devices.length) this.renderDevices(this.remoteInfo.devices, this.remoteInfo.deviceList);
 
 		// ---- GitHub ----
 		const gh = this.section(p.hostLabel(), "server");

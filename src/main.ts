@@ -2,6 +2,7 @@ import { apiVersion, debounce, Debouncer, getIcon, normalizePath, Notice, Platfo
 import { GITHUB_API, HOSTS, makeRemote } from "./hosts.ts";
 import type { Remote } from "./remote.ts";
 import { HEALTH_VIEW, HealthView } from "./health.ts";
+import { devicesPathFor, writeDeviceList, type DeviceList } from "./devices.ts";
 import { HISTORY_VIEW, HistoryView } from "./history-view.ts";
 import type { HistoryHost } from "./history-view.ts";
 import { decodeCommitFiles, followRenames, HISTORY_PAGE, parentPathOf, replaceWithRepositoryVersion } from "./history.ts";
@@ -575,6 +576,41 @@ export default class VaultSyncPlugin extends Plugin implements SyncHost {
 		return at === null ? null : Math.floor((at - Date.now()) / 86_400_000);
 	}
 	/** Opens the host's token page (prefilled on GitHub). */
+	/** Lista de dispositivos do painel (.vault-sync/devices.json), a mesma em todos os aparelhos. */
+	devicesPath(): string {
+		return devicesPathFor(normalizeSubdir(this.settings.repoSubdir));
+	}
+	/**
+	 * Grava uma escolha da lista de dispositivos com um commit só do arquivo (src/devices.ts). Não roda
+	 * durante um sync (os dois moveriam o branch) nem no modo só baixar (este aparelho não envia nada).
+	 */
+	async updateDevices(edit: (list: DeviceList) => DeviceList): Promise<void> {
+		if (!this.isConfigured()) return void new Notice(this.configProblem()!);
+		if (this.settings.mode === "pull") return void new Notice(t("dev.pullOnly"));
+		if (!this.beginExclusive()) return;
+		try {
+			const name = (this.settings.authorName ?? "").trim();
+			const email = (this.settings.authorEmail ?? "").trim();
+			const r = await writeDeviceList(
+				this.gh,
+				{
+					branch: this.settings.branch,
+					path: this.devicesPath(),
+					message: `Device list updated\n\nDevice: ${this.deviceName()}\nPlugin: ${this.pluginVersion}`,
+					...(name && email ? { author: { name, email } } : {}),
+				},
+				edit,
+			);
+			this.log(r === "saved" ? `Device list saved (${this.devicesPath()}).` : "Device list unchanged.");
+		} catch (e) {
+			this.log(`Device list not saved: ${errMsg(e)}`);
+			new Notice(t("dev.saveFailed", { error: this.errorText(e) }));
+		} finally {
+			this.endExclusive();
+			this.refreshHealth(true);
+		}
+	}
+
 	openTokenPage() {
 		const first = HOSTS[this.settings.provider ?? "github"].tokenSteps(this.getApiBase(), this.app.vault.getName()).find((s) => s.link);
 		if (first?.link) window.open(first.link.href);
