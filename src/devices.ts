@@ -19,6 +19,9 @@ export const DEVICES_FILE = ".vault-sync/devices.json";
 /** Limites contra um arquivo adulterado no repositório: nome curto e listas pequenas. */
 export const LIMITS = { name: 64, entries: 200 } as const;
 
+/** AUD-23: maior que isso, a lista nem é baixada (o arquivo real tem poucos KB). */
+export const DEVICES_MAX_BYTES = 256 * 1024;
+
 /** Opções da tela para "esconder sem sync há mais de N dias". */
 export const STALE_CHOICES = [7, 30, 90, 365] as const;
 
@@ -244,8 +247,10 @@ export function setStaleDays(list: DeviceList, days: number): DeviceList {
 
 /** A lista no commit `ref` (padrão se o arquivo não existe ou não se lê). */
 export async function readDeviceList(gh: Pick<Remote, "getFileAt">, path: string, ref: string): Promise<DeviceList> {
-	const data = await gh.getFileAt(path, ref).catch(() => null);
-	if (!data || data.byteLength > 256 * 1024) return parseDeviceList(null);
+	// AUD-23: o limite vai junto, para um arquivo gigante ser recusado pelo tamanho, sem ser baixado.
+	// Recusado ou ilegível, a lista volta ao padrão; a próxima escolha grava um arquivo pequeno por cima.
+	const data = await gh.getFileAt(path, ref, { maxBytes: DEVICES_MAX_BYTES }).catch(() => null);
+	if (!data || data.byteLength > DEVICES_MAX_BYTES) return parseDeviceList(null);
 	return parseDeviceList(new TextDecoder().decode(data));
 }
 

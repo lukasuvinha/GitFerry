@@ -4,7 +4,7 @@
 import { arrayBufferToBase64, requestUrl } from "obsidian";
 import type { RequestUrlParam, RequestUrlResponse } from "obsidian";
 import { webBase } from "./auth.ts";
-import { NotFastForward, RemoteError } from "./remote.ts";
+import { FileTooLarge, NotFastForward, RemoteError } from "./remote.ts";
 import { codedRemoteError, SyncError } from "./errors.ts";
 import type { BlobHint, CommitFile, CommitInfo, CommitRequest, CommitResult, Relation, Remote, TreeEntry, WebLink } from "./remote.ts";
 import { gitBlobSha, isShaLike, pool, sleep, TimedOut, withTimeout } from "./util.ts";
@@ -551,14 +551,20 @@ export class GitHub implements Remote {
 	 * base64) content is transcoded when GitHub takes binary data for UTF-16 text (seen with encrypted
 	 * files: 60 bytes came back as 90), while the blob endpoint returns the stored bytes exactly.
 	 */
-	async getFileAt(path: string, ref: string): Promise<ArrayBuffer | null> {
+	async getFileAt(path: string, ref: string, opts?: { maxBytes?: number }): Promise<ArrayBuffer | null> {
 		const res = await this.request("GET", `${this.repoPath}/contents/${encPath(path)}?ref=${encodeURIComponent(ref)}`, undefined, {
 			accept: "application/vnd.github.object+json",
 			okStatuses: [404],
 		});
 		if (res.status === 404) return null;
-		const e = res.json as { type?: string; sha?: string } | null;
+		const e = res.json as { type?: string; sha?: string; size?: unknown } | null;
 		if (!e || e.type !== "file" || !e.sha) return null;
+		// AUD-23: com limite, o tamanho vem dos metadados e um arquivo grande (ou sem tamanho válido) é
+		// recusado antes de baixar o conteúdo.
+		if (opts?.maxBytes !== undefined) {
+			const size = typeof e.size === "number" && Number.isFinite(e.size) && e.size >= 0 ? e.size : Number.POSITIVE_INFINITY;
+			if (size > opts.maxBytes) throw new FileTooLarge(path, size, opts.maxBytes);
+		}
 		const data = await this.getBlob(e.sha);
 		// An older version shown or restored must be the stored bytes exactly.
 		if ((await gitBlobSha(data)) !== e.sha.toLowerCase()) throw new SyncError("incompleteDownload", { path, host: "GitHub", bytes: data.byteLength });

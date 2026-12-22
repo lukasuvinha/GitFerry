@@ -2,6 +2,38 @@
 
 **English** · [Português (Brasil)](CHANGELOG.pt-BR.md)
 
+## 0.1.1-beta.5 (2026-12-22)
+
+> **Beta (pre-release).** Keep a backup of your vault and try it on a test vault first.
+
+> **Token.** In our Android tests a **fine-grained** token did not sync, and a **classic** token worked well. With a fine-grained token, check **Repository access** (your vault repository selected) and **Contents: Read and write**. With a classic token, use only the `repo` scope and a short expiration, and revoke it when you stop testing.
+
+**New: manage the device list** (status panel → *Devices*). Until now the list came only from the latest commits, so devices no longer in use stayed on it, a renamed device showed up twice, and a device still on Vault Sync for Git counted in the "different versions" warning.
+- **Devices with no sync for more than 30 days are hidden** by default. Choose 7, 30, 90 or 365 days in the panel.
+- **Hide** takes a device off the list by hand.
+- **Join with…** joins an old name to the new name of the same device, so a renamed laptop is one device again. **Separate** undoes it.
+- Hidden devices are always counted under *N hidden devices*, with the reason and **Show again**.
+- **The version warning only counts active, visible devices.**
+- These choices apply on **every device**: they are saved in the repository (`.vault-sync/devices.json`, next to the encryption marker). The file holds only device names and the number of days, never a token, and never appears in your vault. Saving makes a small commit with only that file. It is not available on a device in pull-only mode.
+- Nothing was removed from the panel.
+
+**Security**
+- A device list file larger than 256 KB in the repository is refused from its size, before it is downloaded, and the defaults are used. The next choice saves a small file over it.
+
+**Testing on Windows** (a test vault, not your real one)
+1. Install with the PowerShell line in the README (it checks `SHA256SUMS`), or with BRAT.
+2. Run the first sync with an existing repository and check that notes, folders and attachments arrive.
+3. Edit a note on Windows and on another device, sync both, and check the merge.
+4. Rename a note to a name Windows can't store on another device (such as `a:b.md`): Windows keeps the old name and the status panel lists the name to fix.
+5. Open the status panel from the ribbon icon, the command and the *Open status* button in the settings.
+
+**Testing the device list** (on two devices)
+1. Rename a device (Settings → *Device name*) and sync: the old and new names show up as two devices.
+2. On that device, use **Join with…** on the old name and pick the new name: one device remains, with "also: old name".
+3. **Hide** a device on one device, sync the other, open its panel: it is hidden there too, under *N hidden devices*.
+4. Change the days to 7: devices with no sync for a week move to the hidden list. Put it back to 30.
+5. A device still on Vault Sync for Git that hasn't synced for more than 30 days no longer appears in the version warning.
+
 ## 0.1.1-beta.4 (2026-12-22)
 
 > **Beta (pre-release).** Keep a backup of your vault and try it on a test vault first.

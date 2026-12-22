@@ -1,6 +1,6 @@
 import { TFile, TFolder } from "obsidian";
 import { gitBlobSha } from "../../src/util.ts";
-import { NotFastForward } from "../../src/remote.ts";
+import { FileTooLarge, NotFastForward } from "../../src/remote.ts";
 import { SyncEngine } from "../../src/sync.ts";
 import type { SyncHost } from "../../src/sync.ts";
 import { DEFAULT_SETTINGS, emptyState } from "../../src/types.ts";
@@ -281,9 +281,15 @@ export class FakeGitHub {
 		if (!(await this.updateRef(req.branch, c))) throw new NotFastForward();
 		return { sha: c, fastForward: true };
 	}
-	async getFileAt(path: string, ref: string) {
+	/** Downloads of file content by getFileAt (AUD-23: a file over maxBytes must not be downloaded). */
+	fileDownloads = 0;
+	async getFileAt(path: string, ref: string, opts?: { maxBytes?: number }) {
 		const e = this.trees.get(this.commits.get(ref)!.tree)!.get(path);
-		return e ? toAB(this.blobs.get(e.sha)!) : null;
+		if (!e) return null;
+		const data = this.blobs.get(e.sha)!;
+		if (opts?.maxBytes !== undefined && data.byteLength > opts.maxBytes) throw new FileTooLarge(path, data.byteLength, opts.maxBytes);
+		this.fileDownloads++;
+		return toAB(data);
 	}
 	/** First-parent history of `branch`, newest first; with `path`, only commits that changed it. */
 	async listCommits(branch: string, path?: string, perPage = 30, page = 1) {
