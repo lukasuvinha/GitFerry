@@ -76,6 +76,17 @@ O projeto entra somente leitura no container; só `e2e/.obsidian-cache/` (o Obsi
 
 Adicionar um idioma à interface é um arquivo. Veja [docs/TRANSLATING.md](docs/pt-BR/TRANSLATING.md).
 
+## Dependências
+
+O [Dependabot](.github/dependabot.yml) abre pull requests de atualização toda segunda de manhã (horário de Brasília), e o CI roda em cada um como em qualquer outro pull request. Para que sejam poucos e fáceis de revisar:
+- **npm:** atualizações minor e patch vêm agrupadas, um pull request para produção (o que vai dentro do `main.js`, hoje só o `qrcode-generator`) e um para as ferramentas de desenvolvimento. Atualizações major vêm uma por pull request, porque podem quebrar.
+- **GitHub Actions:** todas as atualizações num pull request só. Os workflows fixam cada action num SHA de commit completo, com a versão num comentário; o Dependabot atualiza os dois.
+- **No máximo 3 pull requests de npm e 2 de Actions abertos** ao mesmo tempo.
+- **Espera (cooldown) de 7 dias:** uma versão nova espera uma semana antes de virar pull request, porque versões publicadas por engano ou por um atacante costumam ser retiradas em poucos dias. Correções de segurança não esperam.
+- **Sem atualização major automática para os testes com o Obsidian de verdade** (`@wdio/*`, `wdio-obsidian-*`, `obsidian-launcher`): esses testes só rodam na máquina do mantenedor, então o CI passaria sem testá-los. Eles sobem juntos, na mão, com `npm run e2e:obsidian`.
+
+Antes de fazer o merge de um pull request de dependência, leia as mudanças, e para ferramentas de desenvolvimento que mexem nos testes com o Obsidian de verdade rode `npm run e2e:obsidian`.
+
 ## Versões
 
 Os mantenedores publicam versões seguindo [docs/RELEASING.md](docs/pt-BR/RELEASING.md).

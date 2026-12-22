@@ -2,6 +2,11 @@
 
 **English** · [Português (Brasil)](CHANGELOG.pt-BR.md)
 
+## Unreleased
+
+**Project**
+- **Dependabot** watches dependencies: security alerts and fixes, plus weekly update pull requests for npm and GitHub Actions, grouped and with a 7-day wait for new releases. Nothing changes in the plugin itself.
+
 ## 0.1.1-beta.6 (2026-12-22)
 
 > **Beta (pre-release).** Keep a backup of your vault and try it on a test vault first.

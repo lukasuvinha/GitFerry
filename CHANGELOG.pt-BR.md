@@ -2,6 +2,11 @@
 
 [English](CHANGELOG.md) · **Português (Brasil)**
 
+## Unreleased
+
+**Projeto**
+- **Dependabot** vigia as dependências: alertas e correções de segurança, mais pull requests semanais de atualização para npm e GitHub Actions, agrupados e com espera de 7 dias para versões novas. Nada muda no plugin em si.
+
 ## 0.1.1-beta.6 (2026-12-22)
 
 > **Beta (pre-release).** Faça backup do seu cofre e teste antes num cofre de teste.
