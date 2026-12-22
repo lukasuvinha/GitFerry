@@ -2,6 +2,15 @@
 
 [English](CHANGELOG.md) · **Português (Brasil)**
 
+## Unreleased
+
+**Correções de issues do plugin original** (revistas uma por uma antes de corrigir)
+- **Arquivos grandes não fecham mais o Obsidian no celular** (issues #1 e #2 do Vault Sync for Git). O celular agora pula arquivos acima de **20 MB** nos dois sentidos: um arquivo maior no celular não é lido nem enviado, e um arquivo maior no repositório fica lá, sob demanda. Os pulados aparecem com o motivo, no resultado do sync e no painel de status, e nunca são apagados de nenhum lado. Mude o limite em *Somente este dispositivo* (**Não enviar arquivos maiores que este número de megabytes**; 0 = só o limite geral). O computador mantém o limite geral (50 MB por padrão). Arquivos grandes agora são enviados um de cada vez. O padrão do limite de download do celular passa de 25 MB para 20 MB.
+  - **A sincronização fica suspensa no celular para um arquivo acima do limite dele**: mudanças, renomeações e exclusões desse arquivo não são sincronizadas daquele celular, então renomeá-lo ou apagá-lo ali nunca o remove do repositório nem dos outros aparelhos. O painel de status avisa, e diz como liberar: aumentar o limite em *Somente este dispositivo*, ou mexer no arquivo pelo computador.
+  - **Se você está atualizando:** um arquivo de 20 a 25 MB que o celular já tinha baixado passa a ficar suspenso nesse celular (o limite de download antigo era 25 MB). Nada se perde; aumente o limite do celular para 25 para continuar sincronizando-o ali.
+- **"Pendentes" não lista mais uma nota criada e apagada antes do sync** (issue #3). Uma nota que foi sincronizada e depois apagada continua na lista, como exclusão pendente.
+- **Repositórios no formato SHA-256 do Git são recusados com uma mensagem clara**, antes de qualquer envio ou exclusão (issue #7). O GitFerry confere os arquivos com ids SHA-1 e ainda não consegue sincronizá-los com segurança; o suporte completo está planejado.
+
 ## 0.1.1-beta.5 (2026-12-22)
 
 > **Beta (pre-release).** Faça backup do seu cofre e teste antes num cofre de teste.
