@@ -81,6 +81,23 @@ export class NotFastForward extends SyncError {
 	}
 }
 
+/**
+ * AUD-23: um arquivo maior que o limite pedido (pelo tamanho nos metadados), recusado antes de baixar o
+ * conteúdo. Usado só onde o chamador pede um limite (ex.: a lista de dispositivos).
+ */
+export class FileTooLarge extends Error {
+	readonly path: string;
+	readonly size: number;
+	readonly maxBytes: number;
+	constructor(path: string, size: number, maxBytes: number) {
+		super(`${path} is too large (${size} bytes, limit ${maxBytes})`);
+		this.name = "FileTooLarge";
+		this.path = path;
+		this.size = size;
+		this.maxBytes = maxBytes;
+	}
+}
+
 export { RemoteError };
 
 export interface Remote {
@@ -116,7 +133,8 @@ export interface Remote {
 	listCommits(branch: string, path?: string, perPage?: number, page?: number): Promise<CommitInfo[]>;
 	/** Changed files of a commit vs its first parent; `previous` is the old path of a rename, when the host reports it. */
 	getCommitFiles(sha: string): Promise<{ parent: string | null; files: CommitFile[] }>;
-	getFileAt(path: string, ref: string): Promise<ArrayBuffer | null>;
+	/** Conteúdo do arquivo em `ref`; com `maxBytes`, recusa (FileTooLarge) pelo tamanho, antes de baixar. */
+	getFileAt(path: string, ref: string, opts?: { maxBytes?: number }): Promise<ArrayBuffer | null>;
 	listTags(): Promise<{ name: string; sha: string }[]>;
 	rateLimit(): Promise<{ limit: number; remaining: number; reset: number } | null>;
 	countFiles(branch: string): Promise<number>;
