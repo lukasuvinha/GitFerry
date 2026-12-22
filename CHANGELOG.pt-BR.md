@@ -2,6 +2,38 @@
 
 [English](CHANGELOG.md) · **Português (Brasil)**
 
+## 0.1.1-beta.5 (2026-12-22)
+
+> **Beta (pre-release).** Faça backup do seu cofre e teste antes num cofre de teste.
+
+> **Token.** Nos nossos testes no Android, um token **fine-grained** não sincronizou, e um token **clássico** funcionou bem. Com um token fine-grained, confira **Repository access** (o repositório do seu cofre selecionado) e **Contents: Read and write**. Com um token clássico, use só o escopo `repo` e uma validade curta, e revogue o token quando parar de testar.
+
+**Novo: gerenciar a lista de dispositivos** (painel de status → *Dispositivos*). Até agora a lista saía só dos últimos commits: aparelhos parados continuavam nela, um aparelho renomeado aparecia duas vezes e um aparelho ainda no Vault Sync for Git entrava no aviso de "versões diferentes".
+- **Aparelhos sem sync há mais de 30 dias ficam escondidos** por padrão. Escolha 7, 30, 90 ou 365 dias no painel.
+- **Esconder** tira um aparelho da lista na mão.
+- **Juntar com…** junta o nome antigo ao nome novo do mesmo aparelho, então um laptop renomeado volta a ser um aparelho só. **Separar** desfaz.
+- Os escondidos são sempre contados em *N dispositivo(s) escondido(s)*, com o motivo e **Mostrar de novo**.
+- **O aviso de versões só conta aparelhos ativos e visíveis.**
+- Essas escolhas valem em **todos os aparelhos**: ficam no repositório (`.vault-sync/devices.json`, ao lado do marcador de criptografia). O arquivo guarda só nomes de aparelho e o número de dias, nunca um token, e nunca aparece no seu cofre. Salvar faz um commit pequeno, só com esse arquivo. Não está disponível num aparelho no modo só baixar.
+- Nada saiu do painel.
+
+**Segurança**
+- Um arquivo de lista de dispositivos maior que 256 KB no repositório é recusado pelo tamanho, antes de ser baixado, e vale o padrão. A próxima escolha grava um arquivo pequeno por cima.
+
+**Testar no Windows** (num cofre de teste, não no seu cofre real)
+1. Instale pela linha do PowerShell do README (ela confere o `SHA256SUMS`) ou pelo BRAT.
+2. Faça o primeiro sync com um repositório que já existe e confira se notas, pastas e anexos chegam.
+3. Edite uma nota no Windows e em outro aparelho, sincronize os dois e confira a mesclagem.
+4. Em outro aparelho, renomeie uma nota para um nome que o Windows não aceita (como `a:b.md`): o Windows mantém o nome antigo e o painel de status lista o nome a corrigir.
+5. Abra o painel de status pelo ícone da faixa, pelo comando e pelo botão *Abrir status* nas configurações.
+
+**Testar a lista de dispositivos** (em dois aparelhos)
+1. Renomeie um aparelho (Configurações → *Nome do dispositivo*) e sincronize: o nome antigo e o novo aparecem como dois aparelhos.
+2. Nesse aparelho, use **Juntar com…** no nome antigo e escolha o nome novo: fica um aparelho só, com "também: nome antigo".
+3. **Esconda** um aparelho num aparelho, sincronize o outro e abra o painel dele: lá ele também está escondido, em *N dispositivo(s) escondido(s)*.
+4. Troque os dias para 7: aparelhos sem sync há uma semana vão para os escondidos. Volte para 30.
+5. Um aparelho ainda no Vault Sync for Git, sem sincronizar há mais de 30 dias, sai do aviso de versões.
+
 ## 0.1.1-beta.4 (2026-12-22)
 
 > **Beta (pre-release).** Faça backup do seu cofre e teste antes num cofre de teste.
