@@ -37,6 +37,16 @@ A suíte ao vivo roda contra a API real do GitHub, num repositório que você ac
 VSG_LIVE_TOKEN=$(gh auth token) VSG_LIVE_REPO=owner/throwaway-repo npm run test:live
 ```
 
+A suíte de ponta a ponta roda o Obsidian de verdade (desktop Linux) com o build do plugin, sem tela, num container Docker, controlado pelo [wdio-obsidian-service](https://webdriver.io/docs/wdio-obsidian-service). Ela não precisa de token: o teste liga o plugin, só no cofre de teste descartável, a um GitHub em memória (`FakeGitHub` de `tests/support/fakes.ts`); o endereço da API do plugin continua fixo em github.com e nada vai para a rede, fora o download do Obsidian. Ela cobre envio, recebimento, um conflito, um arquivo de 40 MB, a revisão de um arquivo de 40 MB renomeado, "Pendentes" e o painel de status, na versão mais antiga suportada do Obsidian e na mais nova, e mostra o uso de memória e CPU do Obsidian em cada teste.
+
+```bash
+npm run e2e:obsidian                                   # precisa do Docker
+E2E_VERSIONS=latest npm run e2e:obsidian               # só o Obsidian mais novo
+E2E_PLUGIN_BUILD=caminho/do/build npm run e2e:obsidian # testa outro build (main.js, manifest.json, styles.css)
+```
+
+O projeto entra somente leitura no container; só `e2e/.obsidian-cache/` (o Obsidian baixado) e `e2e/results/` (logs, amostras de recursos, resumo) podem ser gravados. Ela não roda no CI público.
+
 ## Organização do projeto
 
 | Arquivo | Função |
@@ -51,6 +61,7 @@ VSG_LIVE_TOKEN=$(gh auth token) VSG_LIVE_REPO=owner/throwaway-repo npm run test:
 | `src/main.ts`, `src/settings-tab.ts`, `src/wizard.ts`, `src/health.ts`, `src/ui.ts` | Plugin, configurações, assistente, painel de status e diálogos |
 | `src/central-model.ts`, `src/next-sync.ts`, `src/sync-runs.ts`, `src/message-help.ts`, `src/sync-plan-text.ts`, `src/panel-ui.ts` | Regras do painel de status, sem Obsidian para poderem ser testadas: o estado atual, o próximo sync, o histórico de execuções, os erros explicados, o plano copiável e os ícones e a aba lateral do painel |
 | `src/locales/` | Traduções da interface |
+| `e2e/` | Testes de ponta a ponta com o Obsidian de verdade no Docker (wdio-obsidian-service) |
 
 ## Regras para mudanças
 

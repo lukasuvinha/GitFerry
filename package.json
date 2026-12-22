@@ -18,7 +18,8 @@
     "build": "tsc -noEmit -skipLibCheck && node esbuild.config.mjs production",
     "test": "node --import ./tests/support/register.mjs --test tests/*.test.ts",
     "test:live": "node --import ./tests/support/register.mjs --test --test-concurrency=1 tests/live/live.test.ts",
-    "lint": "eslint src"
+    "lint": "eslint src",
+    "e2e:obsidian": "bash e2e/run.sh"
   },
   "license": "MIT",
   "devDependencies": {
@@ -26,13 +27,22 @@
     "@codemirror/view": "6.43.13",
     "@eslint/js": "^9.39.5",
     "@eslint/json": "^0.14.0",
+    "@types/mocha": "^10.0.10",
+    "@wdio/cli": "^10.2.0",
+    "@wdio/globals": "^10.2.0",
+    "@wdio/local-runner": "^10.2.0",
+    "@wdio/mocha-framework": "^10.2.0",
     "esbuild": "^0.25.0",
     "eslint": "^9.39.5",
     "eslint-plugin-obsidianmd": "^0.4.2",
     "globals": "^17.13.0",
+    "mocha": "^12.0.3",
     "obsidian": "1.14.4",
+    "obsidian-launcher": "^3.5.0",
     "typescript": "^5.6.0",
-    "typescript-eslint": "^8.71.1"
+    "typescript-eslint": "^8.71.1",
+    "wdio-obsidian-reporter": "^3.5.0",
+    "wdio-obsidian-service": "^3.5.0"
   },
   "overrides": {
     "moment": "^2.31.0"

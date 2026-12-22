@@ -1,0 +1,9 @@
+# Regras padrão do gitleaks, mais uma exceção: o Obsidian baixado pelos testes de ponta a ponta
+# (e2e/.obsidian-cache/, ignorado pelo git) traz textos dentro dos binários do próprio Obsidian que
+# parecem chaves. Não é código nem segredo nosso, e nunca vai para o repositório.
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Obsidian baixado pelos testes e2e (binários de terceiros, fora do git)"
+paths = ['''^e2e/\.obsidian-cache/''']
