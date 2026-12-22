@@ -25,6 +25,8 @@ Release notes are written in English with a Portuguese version: the version's se
 
    **When a beta moves on and when the final ships** (maintainer's rule, December 2026). Betas stay pre-releases. The next beta can ship once the current one is approved on **at least one** device; a device left untested in one beta is tested in a later one. A version without a suffix (for users just `0.1.1`) ships only after it has been **tested and approved on every target device**: Android, Linux (Linux Mint 22.3) and Windows (including the PowerShell install line).
 
+   **Review the documentation at the end of every stage** (maintainer's rule, December 2026). When a stage ends, a beta included, all the documentation (English and Portuguese) is reviewed and corrected before the next stage starts.
+
    Why the betas are `0.1.1-beta.N` and not `0.1.0-beta.N`: `0.1.0` was published without a suffix, and semantic versioning puts a suffixed version *before* the same version without one (`0.1.0-beta.2` < `0.1.0`), so BRAT would see it as older and not offer it. A beta must always sort after the last release.
 
 4. The **Release** workflow checks the tag against the manifest, then builds, lints and tests. On a public repository it also attests build provenance. It then publishes a GitHub release with `main.js`, `manifest.json`, `styles.css` and `SHA256SUMS`, using both changelog sections as notes. It stops before building if the Portuguese section is missing.
