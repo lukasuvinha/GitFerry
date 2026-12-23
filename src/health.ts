@@ -11,7 +11,7 @@ import { causeKey, filterRuns, lastRunView, nowState, safeDetail, skippedItems, 
 import { errorCodeOf, helpFor, helpKind } from "./message-help.ts";
 import type { Key } from "./i18n.ts";
 import type { SyncRun } from "./sync-runs.ts";
-import { DEFAULT_DEVICE_LIST, deviceLines, deviceMenu, hideDevice, mergeDevice, readDeviceList, seenFromCommits, setStaleDays, showDevice, STALE_CHOICES, summarizeDevices, unmergeDevice, type DeviceList, type DeviceRow, type SeenDevice } from "./devices.ts";
+import { DEFAULT_DEVICE_LIST, deviceLines, deviceMenu, versionRows, type VersionRow, hideDevice, mergeDevice, readDeviceList, seenFromCommits, setStaleDays, showDevice, STALE_CHOICES, summarizeDevices, unmergeDevice, type DeviceList, type DeviceRow, type SeenDevice } from "./devices.ts";
 
 export const HEALTH_VIEW = "gitferry-health";
 
@@ -157,7 +157,7 @@ export class HealthView extends ItemView {
 		const mine = p.pluginVersion;
 		const sum = summarizeDevices(seen, list, { now: Date.now(), thisDevice: p.deviceName(), myVersion: mine });
 		const s = this.section(t("health.devices"), "monitor-smartphone");
-		if (sum.mismatch.length) s.createDiv({ cls: "vsg-h-accent", text: t("h.versionMismatch", { mine, list: sum.mismatch.map(([n, v]) => `${n} (${v})`).join(", ") }) });
+		this.renderVersions(s, versionRows(sum.mismatch, sum.active.find((r) => r.thisDevice)?.name ?? p.deviceName(), mine));
 		const names = [...sum.active, ...sum.hidden].map((r) => r.name);
 		for (const row of sum.active) this.deviceRow(s, row, list, names);
 
@@ -178,6 +178,29 @@ export class HealthView extends ItemView {
 		for (const d of choices.sort((a, b) => a - b)) select.createEl("option", { text: t("dev.days", { n: d }), value: String(d) });
 		select.value = String(list.staleDays);
 		select.addEventListener("change", () => void p.updateDevices((l) => setStaleDays(l, Number(select.value))));
+	}
+
+	/**
+	 * Aviso de versões diferentes, no padrão de cartão do Material 3: título com ícone, uma frase do que fazer e
+	 * um aparelho por linha (nome à esquerda; versão num chip à direita; "mais antiga"/"mais nova" em texto,
+	 * não só na cor). Este aparelho vem primeiro como referência; depois do mais antigo para o mais novo.
+	 */
+	private renderVersions(parent: HTMLElement, rows: VersionRow[]) {
+		if (!rows.length) return;
+		const card = parent.createDiv({ cls: "vsg-h-versions", attr: { role: "status" } });
+		const head = card.createDiv({ cls: "vsg-h-versions-head" });
+		setIcon(head.createSpan({ cls: "vsg-h-versions-icon", attr: { "aria-hidden": "true" } }), "alert-triangle");
+		head.createDiv({ cls: "vsg-h-versions-title", text: t("h.versionsTitle") });
+		card.createDiv({ cls: "vsg-muted vsg-h-versions-hint", text: t("h.versionsHint") });
+		const ul = card.createEl("ul", { cls: "vsg-h-versions-list" });
+		for (const r of rows) {
+			const li = ul.createEl("li", { cls: `vsg-h-version-row is-${r.state}` });
+			const info = li.createDiv({ cls: "vsg-h-device-info" });
+			info.createDiv({ cls: "vsg-h-device-name", text: r.name });
+			const state = r.state === "this" ? t("dev.thisDevice") : r.state === "older" ? t("h.versionOlder") : r.state === "newer" ? t("h.versionNewer") : "";
+			if (state) info.createDiv({ cls: "vsg-muted vsg-h-device-meta", text: state });
+			li.createSpan({ cls: "vsg-h-version-chip", text: r.version });
+		}
 	}
 
 	private deviceRow(parent: HTMLElement, row: DeviceRow, list: DeviceList, names: string[]) {

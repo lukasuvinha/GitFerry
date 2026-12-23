@@ -61,15 +61,15 @@ export async function repoSize(file: string): Promise<number | undefined> {
 
 /** Outro "aparelho" grava direto no repositório (um commit por fora do Obsidian). */
 /** Um commit de outro aparelho no repositório (o nome do aparelho vai na mensagem, como o plugin faz). */
-export async function remoteWrite(file: string, text: string, device = "Phone"): Promise<void> {
-	await browser.executeObsidian(async (_o, f: string, t: string, d: string) => {
+export async function remoteWrite(file: string, text: string, device = "Phone", version = "0.1.1"): Promise<void> {
+	await browser.executeObsidian(async (_o, f: string, t: string, d: string, v: string) => {
 		// eslint-disable-next-line @typescript-eslint/no-explicit-any
 		const gh = (globalThis as any).__gh;
 		const parent = gh.refs.get("main");
 		const parentTree = gh.commits.get(parent).tree;
 		const bytes = new TextEncoder().encode(t);
-		await gh.commit({ branch: "main", parent, parentTree, message: `${d}: 1 file updated\n\nDevice: ${d}\nPlugin: 0.1.1`, upserts: [{ path: f, mode: "100644", load: async () => bytes.buffer, text: () => t }], deletes: [] });
-	}, file, text, device);
+		await gh.commit({ branch: "main", parent, parentTree, message: `${d}: 1 file updated\n\nDevice: ${d}\nPlugin: ${v}`, upserts: [{ path: f, mode: "100644", load: async () => bytes.buffer, text: () => t }], deletes: [] });
+	}, file, text, device, version);
 }
 
 /** Marca início e fim de um teste, para cruzar com as amostras de CPU e memória. */

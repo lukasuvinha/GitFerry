@@ -6,6 +6,7 @@
 
 **Painel de status**
 - **A pausa personalizada escolhe o momento em que acaba.** *Personalizado…* no menu **Pausar** agora pede a data e a hora em que a sincronização automática volta, com o calendário e o relógio do próprio aparelho (no formato dele, como 24 horas ou AM/PM), em vez de horas e minutos. Data vazia é hoje. Um horário no passado (ou o minuto atual) é recusado, e também qualquer um a mais de 7 dias, com o último horário permitido na mensagem. As outras quatro opções não mudaram.
+- **Aviso de versões diferentes mais claro.** Em vez de uma frase comprida, um cartão mostra este aparelho primeiro e depois cada um dos outros numa linha, com a versão num chip à direita e a palavra *mais antiga* ou *mais nova*, do mais antigo para o mais novo, no celular e no computador.
 
 ## 0.1.1-beta.7 (2026-12-23)
 

@@ -6,6 +6,7 @@
 
 **Status panel**
 - **Custom pause picks the moment it ends.** *Custom…* in the **Pause** menu now asks for the date and time automatic sync comes back, with the device's own calendar and clock (they show the device's format, such as 24-hour or AM/PM), instead of hours and minutes. An empty date means today. A time in the past (or the current minute) is refused, and so is anything more than 7 days ahead, with the latest allowed time in the message. The other four choices are unchanged.
+- **Clearer warning when devices run different versions.** Instead of one long sentence, a card lists this device first and then each other device on its own line, with its version in a chip on the right and the word *older* or *newer*, oldest first, on the phone and on the computer.
 
 ## 0.1.1-beta.7 (2026-12-23)
 
