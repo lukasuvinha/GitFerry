@@ -76,6 +76,17 @@ The project is mounted read-only in the container; only `e2e/.obsidian-cache/` (
 
 Adding a language is one file. See [docs/TRANSLATING.md](docs/TRANSLATING.md).
 
+## Dependencies
+
+[Dependabot](.github/dependabot.yml) opens update pull requests every Monday morning (Brasília time), and the CI runs on each one like on any other pull request. To keep them few and easy to review:
+- **npm:** minor and patch updates come grouped, one pull request for production (what goes into `main.js`, today only `qrcode-generator`) and one for development tools. Major updates come one per pull request, because they can break things.
+- **GitHub Actions:** all updates in one pull request. Workflows pin each action to a full commit SHA with the version in a comment; Dependabot updates both.
+- **At most 3 npm and 2 Actions pull requests open** at a time.
+- **Cooldown of 7 days:** a new release waits a week before it becomes a pull request, since releases published by mistake or by an attacker are usually pulled within days. Security fixes don't wait.
+- **No automatic major updates for the real-Obsidian test stack** (`@wdio/*`, `wdio-obsidian-*`, `obsidian-launcher`): those tests run only on the maintainer's machine, so the CI would pass without testing them. They are upgraded together, by hand, with `npm run e2e:obsidian`.
+
+Before merging a dependency pull request, read the changes, and for development tools that touch the real-Obsidian tests run `npm run e2e:obsidian`.
+
 ## Releases
 
 Maintainers release by following [docs/RELEASING.md](docs/RELEASING.md).

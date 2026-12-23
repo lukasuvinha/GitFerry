@@ -1,0 +1,61 @@
+# Dependabot: mantém as dependências e as GitHub Actions atualizadas com PRs semanais.
+# Escolhas (explicadas em CONTRIBUTING.md, seção "Dependencies"):
+# - toda segunda de manhã (horário de Brasília), para revisar de uma vez só;
+# - poucos PRs: minor e patch agrupados (desenvolvimento separado de produção), limite baixo de PRs abertos;
+# - majors vêm um por PR, porque podem quebrar e merecem leitura;
+# - cooldown: uma versão recém-lançada espera alguns dias antes de virar PR (versões publicadas por
+#   engano ou maliciosas costumam ser retiradas nesse intervalo). Não vale para correções de segurança.
+# As correções de segurança têm fila própria do GitHub e não seguem o limite nem o cooldown daqui.
+version: 2
+updates:
+  - package-ecosystem: "npm"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "06:00"
+      timezone: "America/Sao_Paulo"
+    open-pull-requests-limit: 3
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: "deps"
+    groups:
+      # Produção = o que vai dentro do main.js que o usuário instala (hoje só o qrcode-generator).
+      # Fica num PR separado do de desenvolvimento porque é o que merece a revisão mais cuidadosa.
+      production:
+        dependency-type: "production"
+        update-types:
+          - "minor"
+          - "patch"
+      development:
+        dependency-type: "development"
+        update-types:
+          - "minor"
+          - "patch"
+    ignore:
+      # Os testes com o Obsidian de verdade (wdio) só rodam na máquina do mantenedor, fora do CI público:
+      # um major desses pacotes passaria no CI sem ser testado. Eles sobem juntos, na mão, com o e2e rodado.
+      - dependency-name: "@wdio/*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "wdio-obsidian-*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "obsidian-launcher"
+        update-types: ["version-update:semver-major"]
+
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "06:00"
+      timezone: "America/Sao_Paulo"
+    open-pull-requests-limit: 2
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: "ci"
+    groups:
+      actions:
+        patterns:
+          - "*"
