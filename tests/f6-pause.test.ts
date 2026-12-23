@@ -4,7 +4,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { MAX_PAUSE_MIN, PAUSE_CHOICES, morningIsToday, pauseEnd, parseCustomPause, pauseUntilText, readPausedUntil } from "../src/pause.ts";
+import { MAX_PAUSE_MIN, PAUSE_CHOICES, dateFieldValue, latestPauseEnd, morningIsToday, pauseEnd, parseCustomEnd, pauseUntilText, readPausedUntil } from "../src/pause.ts";
 
 const src = (f: string) => readFileSync(new URL(`../${f}`, import.meta.url), "utf8");
 const at = (y: number, mo: number, d: number, h = 0, mi = 0) => new Date(y, mo - 1, d, h, mi, 0, 0);
@@ -87,35 +87,91 @@ test("pause until tomorrow: month and year turn over", () => {
 	const feb = new Date(pauseEnd("tomorrow", at(2028, 2, 28, 9, 0)));
 	assert.deepEqual([feb.getMonth() + 1, feb.getDate()], [2, 29], "leap year");
 });
-test("pause: a custom choice needs its minutes", () => {
+test("pause: a custom choice needs its end time, in the future and within 7 days", () => {
 	const now = at(2026, 12, 23, 10, 0);
-	assert.equal(pauseEnd("custom", now, 90), now.getTime() + 90 * 60_000);
+	const end = at(2026, 12, 23, 18, 30).getTime();
+	assert.equal(pauseEnd("custom", now, end), end);
 	assert.throws(() => pauseEnd("custom", now));
+	assert.throws(() => pauseEnd("custom", now, now.getTime()), "now is not the future");
+	assert.throws(() => pauseEnd("custom", now, now.getTime() + MAX_PAUSE_MIN * 60_000 + 60_000), "beyond 7 days");
 });
 
-// ---- Personalizado: validação ----
-test("custom pause: hours and minutes add up", () => {
-	assert.deepEqual(parseCustomPause("2", "30"), { ok: true, minutes: 150 });
-	assert.deepEqual(parseCustomPause("", "45"), { ok: true, minutes: 45 }, "empty hours = 0");
-	assert.deepEqual(parseCustomPause("3", ""), { ok: true, minutes: 180 }, "empty minutes = 0");
-	assert.deepEqual(parseCustomPause(" 1 ", " 5 "), { ok: true, minutes: 65 }, "spaces around are fine");
+// ---- Personalizado: data e hora de fim (campos nativos) ----
+// Os campos nativos entregam sempre "AAAA-MM-DD" e "HH:MM" (24 h), seja qual for o formato mostrado na tela
+// (12 ou 24 horas, dia/mês ou mês/dia): a validação não depende do idioma do aparelho.
+test("custom end: a date and a time give that moment on the device's clock", () => {
+	const now = at(2026, 12, 23, 10, 0);
+	assert.deepEqual(parseCustomEnd("2026-12-24", "15:30", now), { ok: true, until: at(2026, 12, 24, 15, 30).getTime() });
 });
-test("custom pause bad input: zero, empty, letters, decimals, negatives and symbols are refused", () => {
-	assert.deepEqual(parseCustomPause("0", "0"), { ok: false, error: "tooShort" });
-	assert.deepEqual(parseCustomPause("", ""), { ok: false, error: "tooShort" });
-	for (const [h, m] of [["abc", "1"], ["1.5", "0"], ["-1", "30"], ["1", "1e3"], ["0x10", "0"], ["1", "5 min"], ["１", "0"]]) {
-		assert.deepEqual(parseCustomPause(h, m), { ok: false, error: "invalid" }, `${h}/${m}`);
+test("custom end: an empty date means today", () => {
+	const now = at(2026, 12, 23, 10, 0);
+	assert.deepEqual(parseCustomEnd("", "18:45", now), { ok: true, until: at(2026, 12, 23, 18, 45).getTime() });
+	assert.deepEqual(parseCustomEnd("   ", "18:45", now), { ok: true, until: at(2026, 12, 23, 18, 45).getTime() });
+});
+test("custom end: today at a time already gone is refused, it does not jump to tomorrow by itself", () => {
+	assert.deepEqual(parseCustomEnd("", "09:00", at(2026, 12, 23, 10, 0)), { ok: false, error: "past" });
+});
+test("custom end: the current minute counts as now and is refused (it would end at once)", () => {
+	const now = new Date(2026, 11, 23, 15, 30, 20);
+	assert.deepEqual(parseCustomEnd("2026-12-23", "15:30", now), { ok: false, error: "past" });
+	assert.deepEqual(parseCustomEnd("2026-12-23", "15:31", now), { ok: true, until: at(2026, 12, 23, 15, 31).getTime() });
+});
+test("custom end: a date in the past is refused", () => {
+	assert.deepEqual(parseCustomEnd("2026-12-22", "23:59", at(2026, 12, 23, 0, 5)), { ok: false, error: "past" });
+});
+test("custom end: turning the day, month and year (late at night, pick a time tomorrow)", () => {
+	assert.deepEqual(parseCustomEnd("2027-01-01", "00:30", at(2026, 12, 31, 23, 50)), { ok: true, until: at(2027, 1, 1, 0, 30).getTime() });
+	assert.deepEqual(parseCustomEnd("2028-02-29", "08:00", at(2028, 2, 28, 20, 0)), { ok: true, until: at(2028, 2, 29, 8, 0).getTime() }, "leap day");
+});
+test("custom end abuse: more than 7 days ahead is refused, exactly 7 days is accepted", () => {
+	const now = at(2026, 12, 23, 10, 0);
+	assert.equal(MAX_PAUSE_MIN, 7 * 24 * 60);
+	assert.deepEqual(parseCustomEnd("2026-12-30", "10:00", now), { ok: true, until: at(2026, 12, 30, 10, 0).getTime() });
+	assert.deepEqual(parseCustomEnd("2026-12-30", "10:01", now), { ok: false, error: "tooLong" });
+	assert.deepEqual(parseCustomEnd("9999-12-31", "23:59", now), { ok: false, error: "tooLong" });
+});
+test("custom end bad input: no time is refused with its own message", () => {
+	assert.deepEqual(parseCustomEnd("2026-12-24", "", at(2026, 12, 23, 10, 0)), { ok: false, error: "missingTime" });
+});
+test("custom end bad input: anything that is not what a native field sends is refused", () => {
+	const now = at(2026, 12, 23, 10, 0);
+	for (const [d, t] of [
+		["24/12/2026", "15:30"],
+		["2026-13-01", "15:30"],
+		["2026-02-30", "15:30"],
+		["2026-12-24", "25:00"],
+		["2026-12-24", "15:60"],
+		["2026-12-24", "3:30 PM"],
+		["2026-12-24", "15:30:00x"],
+		["２０２６-12-24", "15:30"],
+		["2026-12-24<script>", "15:30"],
+		["2026-12-24".repeat(500), "15:30"],
+	]) {
+		assert.deepEqual(parseCustomEnd(d, t, now), { ok: false, error: "invalid" }, `${d.slice(0, 30)} ${t}`);
 	}
 });
-test("custom pause bad input: minutes above 59 are refused (use hours)", () => {
-	assert.deepEqual(parseCustomPause("0", "60"), { ok: false, error: "invalid" });
+test("custom end: a time field that also sends seconds (some browsers) is accepted", () => {
+	assert.deepEqual(parseCustomEnd("2026-12-24", "15:30:00", at(2026, 12, 23, 10, 0)), { ok: true, until: at(2026, 12, 24, 15, 30).getTime() });
 });
-test("custom pause abuse: a huge value is refused instead of pausing for years", () => {
-	assert.equal(MAX_PAUSE_MIN, 7 * 24 * 60);
-	assert.deepEqual(parseCustomPause("168", "0"), { ok: true, minutes: MAX_PAUSE_MIN });
-	assert.deepEqual(parseCustomPause("168", "1"), { ok: false, error: "tooLong" });
-	assert.deepEqual(parseCustomPause("99999999999999999999", "0"), { ok: false, error: "tooLong" });
-	assert.deepEqual(parseCustomPause("1".repeat(5000), "0"), { ok: false, error: "tooLong" }, "giant input");
+test("daylight saving: a time that does not exist that night (clock jumps 2:00 → 3:00) is refused, not moved", () => {
+	inZone("America/New_York", () => {
+		const now = new Date(2026, 2, 7, 20, 0);
+		assert.deepEqual(parseCustomEnd("2026-03-08", "02:30", now), { ok: false, error: "dstGap" });
+		assert.deepEqual(parseCustomEnd("2026-03-08", "03:30", now), { ok: true, until: new Date(2026, 2, 8, 3, 30).getTime() });
+	});
+});
+test("daylight saving: a time that happens twice (clock goes back) is accepted and ends at 1:30 on the clock", () => {
+	inZone("America/New_York", () => {
+		const now = new Date(2026, 9, 31, 20, 0);
+		const r = parseCustomEnd("2026-11-01", "01:30", now);
+		assert.equal(r.ok, true);
+		if (r.ok) assert.deepEqual([new Date(r.until).getDate(), new Date(r.until).getHours(), new Date(r.until).getMinutes()], [1, 1, 30]);
+	});
+});
+test("custom end: the latest allowed end is shown to the person in the 7-day message (max for the fields)", () => {
+	const now = new Date(2026, 11, 23, 10, 0, 42);
+	assert.equal(latestPauseEnd(now), now.getTime() + MAX_PAUSE_MIN * 60_000);
+	assert.equal(dateFieldValue(new Date(2026, 0, 5)), "2026-01-05");
 });
 
 // ---- texto "Pausado até" ----
@@ -163,7 +219,7 @@ test("panel: while paused, the status card says until when and the button is Res
 	assert.match(h, /t\("h\.resume"\)/);
 });
 test("labels exist in every language", () => {
-	const keys = ["h.pause", "pause.morning", "pause.30m", "pause.1h", "pause.tomorrow", "pause.forever", "pause.custom", "pause.customTitle", "pause.hours", "pause.minutes", "pause.err.tooShort", "pause.err.tooLong", "pause.err.invalid", "pause.until", "pause.untilDay", "pause.untilResumed", "m.pausedUntil"];
+	const keys = ["h.pause", "pause.morning", "pause.30m", "pause.1h", "pause.tomorrow", "pause.forever", "pause.custom", "pause.customTitle", "pause.customHint", "pause.date", "pause.time", "pause.err.past", "pause.err.missingTime", "pause.err.dstGap", "pause.err.tooLong", "pause.err.invalid", "pause.until", "pause.untilDay", "pause.untilResumed", "m.pausedUntil"];
 	for (const lang of ["en", "pt", "es", "de", "fr", "ja", "ko", "zh"]) {
 		const l = src(`src/locales/${lang}.ts`);
 		for (const k of keys) assert.match(l, new RegExp(`"${k.replace(/\./g, "\\.")}": "[^"]+"`), `${lang}: ${k}`);
@@ -177,4 +233,15 @@ test("menu label: before 8:00 the item says Until 8:00; from 8:00 on it says Unt
 	assert.match(ui, /"pause\.morning"/);
 	assert.match(src("src/locales/pt.ts"), /"pause\.morning": "Até as 8h"/);
 	assert.match(src("src/locales/en.ts"), /"pause\.morning": "Until 8:00"/);
+});
+
+test("custom dialog: native date and time fields, with min/max for the 7-day window; no hours/minutes boxes", () => {
+	const ui = src("src/pause-ui.ts");
+	assert.match(ui, /createEl\("input", \{ type,/, "the input type comes from the field helper");
+	assert.match(ui, /field\(t\("pause\.date"\), "date"/);
+	assert.match(ui, /field\(t\("pause\.time"\), "time"/);
+	assert.match(ui, /parseCustomEnd\(/);
+	assert.match(ui, /min: dateFieldValue\(/);
+	assert.doesNotMatch(ui, /inputmode/);
+	assert.doesNotMatch(ui, /parseCustomPause/);
 });

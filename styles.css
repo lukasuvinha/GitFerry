@@ -1060,6 +1060,13 @@
 	min-height: 40px;
 	font-size: var(--font-ui-medium);
 }
+/* Campos nativos de data e hora: o ícone e o calendário do sistema seguem o tema (claro/escuro) do Obsidian. */
+.theme-light .vsg-pause-field input {
+	color-scheme: light;
+}
+.theme-dark .vsg-pause-field input {
+	color-scheme: dark;
+}
 .vsg-pause-error {
 	min-height: 1.5em;
 	margin-top: var(--size-4-2);

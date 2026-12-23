@@ -43,6 +43,7 @@ The end-to-end suite runs the real Obsidian desktop app (Linux) with the plugin'
 npm run e2e:obsidian                                   # needs Docker
 E2E_VERSIONS=latest npm run e2e:obsidian               # newest Obsidian only
 E2E_TZ=Asia/Tokyo npm run e2e:obsidian                 # another time zone (default UTC), e.g. to test the pause before 8:00
+E2E_LANG=pt_BR.UTF-8 npm run e2e:obsidian              # another system language: Obsidian follows it, so only language-independent tests pass
 E2E_PLUGIN_BUILD=path/to/build npm run e2e:obsidian    # test another build (main.js, manifest.json, styles.css)
 ```
 

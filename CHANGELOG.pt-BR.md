@@ -2,6 +2,11 @@
 
 [English](CHANGELOG.md) · **Português (Brasil)**
 
+## Unreleased
+
+**Painel de status**
+- **A pausa personalizada escolhe o momento em que acaba.** *Personalizado…* no menu **Pausar** agora pede a data e a hora em que a sincronização automática volta, com o calendário e o relógio do próprio aparelho (no formato dele, como 24 horas ou AM/PM), em vez de horas e minutos. Data vazia é hoje. Um horário no passado (ou o minuto atual) é recusado, e também qualquer um a mais de 7 dias, com o último horário permitido na mensagem. As outras quatro opções não mudaram.
+
 ## 0.1.1-beta.7 (2026-12-23)
 
 > **Beta (pre-release).** Faça backup do seu cofre e teste antes num cofre de teste.

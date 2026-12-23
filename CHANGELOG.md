@@ -2,6 +2,11 @@
 
 **English** · [Português (Brasil)](CHANGELOG.pt-BR.md)
 
+## Unreleased
+
+**Status panel**
+- **Custom pause picks the moment it ends.** *Custom…* in the **Pause** menu now asks for the date and time automatic sync comes back, with the device's own calendar and clock (they show the device's format, such as 24-hour or AM/PM), instead of hours and minutes. An empty date means today. A time in the past (or the current minute) is refused, and so is anything more than 7 days ahead, with the latest allowed time in the message. The other four choices are unchanged.
+
 ## 0.1.1-beta.7 (2026-12-23)
 
 > **Beta (pre-release).** Keep a backup of your vault and try it on a test vault first.
