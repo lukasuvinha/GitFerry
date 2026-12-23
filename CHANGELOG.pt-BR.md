@@ -4,6 +4,10 @@
 
 ## Unreleased
 
+**Painel de status**
+- **Lista de dispositivos corrigida para nomes longos.** Um nome de aparelho comprido não empurra mais o botão **⋮** para baixo: cada linha mostra o nome (até duas linhas) e, numa segunda linha, a versão do plugin e o último sync (por exemplo *0.1.1-beta.4 · há 20 h*), e o ⋮ fica à direita, centralizado, no celular e no computador. *Este dispositivo* foi para essa segunda linha.
+- **Revisar** perdeu as reticências (*Revisar…* agora é *Revisar*).
+
 **Projeto**
 - **Dependabot** vigia as dependências: alertas e correções de segurança, mais pull requests semanais de atualização para npm e GitHub Actions, agrupados e com espera de 7 dias para versões novas. Nada muda no plugin em si.
 

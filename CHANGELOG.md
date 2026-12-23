@@ -4,6 +4,10 @@
 
 ## Unreleased
 
+**Status panel**
+- **Device list fixed for long names.** A long device name no longer pushes the **⋮** button below it: each row shows the name (up to two lines), then the plugin version and last sync on a second line (for example *0.1.1-beta.4 · 20 h ago*), and the ⋮ stays at the right, centered, on phones and on desktop. *This device* moved to that second line.
+- **Review** lost its ellipsis (*Review…* is now *Review*).
+
 **Project**
 - **Dependabot** watches dependencies: security alerts and fixes, plus weekly update pull requests for npm and GitHub Actions, grouped and with a 7-day wait for new releases. Nothing changes in the plugin itself.
 

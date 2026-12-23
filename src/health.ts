@@ -9,7 +9,7 @@ import { causeKey, filterRuns, lastRunView, nowState, safeDetail, skippedItems, 
 import { errorCodeOf, helpFor, helpKind } from "./message-help.ts";
 import type { Key } from "./i18n.ts";
 import type { SyncRun } from "./sync-runs.ts";
-import { DEFAULT_DEVICE_LIST, deviceMenu, hideDevice, mergeDevice, readDeviceList, seenFromCommits, setStaleDays, showDevice, STALE_CHOICES, summarizeDevices, unmergeDevice, type DeviceList, type DeviceRow, type SeenDevice } from "./devices.ts";
+import { DEFAULT_DEVICE_LIST, deviceLines, deviceMenu, hideDevice, mergeDevice, readDeviceList, seenFromCommits, setStaleDays, showDevice, STALE_CHOICES, summarizeDevices, unmergeDevice, type DeviceList, type DeviceRow, type SeenDevice } from "./devices.ts";
 
 export const HEALTH_VIEW = "gitferry-health";
 
@@ -181,13 +181,12 @@ export class HealthView extends ItemView {
 	private deviceRow(parent: HTMLElement, row: DeviceRow, list: DeviceList, names: string[]) {
 		const p = this.plugin;
 		const el = parent.createDiv({ cls: "vsg-h-row vsg-h-device" });
+		// Lista do Material 3: linha 1 só o nome (até 2 linhas), linha 2 versão + último sync; o ⋮ fica fixo
+		// à direita, centralizado, qualquer que seja o tamanho do nome (ver .vsg-h-row.vsg-h-device no CSS).
+		const lines = deviceLines(row, list.staleDays, t, ago(row.ts));
 		const info = el.createDiv({ cls: "vsg-h-device-info" });
-		info.createDiv({ text: row.name + (row.thisDevice ? ` ${t("health.thisDevice")}` : "") + (row.version ? ` · ${row.version}` : "") });
-		const meta = [t("health.lastSynced", { ago: ago(row.ts) })];
-		if (row.aka.length) meta.push(t("dev.aka", { names: row.aka.join(", ") }));
-		if (row.hidden === "manual") meta.push(t("dev.hiddenManual"));
-		if (row.hidden === "stale") meta.push(t("dev.hiddenStale", { n: list.staleDays }));
-		info.createDiv({ cls: "vsg-muted", text: meta.join(" · ") });
+		info.createDiv({ cls: "vsg-h-device-name", text: lines.name });
+		info.createDiv({ cls: "vsg-muted vsg-h-device-meta", text: lines.meta });
 		// Revisão visual: Esconder, Juntar com… e Separar ficam num menu "⋯" discreto (as mesmas ações de
 		// antes, ver deviceMenu). Sem ação possível, não há botão.
 		const items = deviceMenu(row, names);

@@ -7,6 +7,8 @@ import assert from "node:assert/strict";
 import * as path from "node:path";
 import { connectFakeGitHub, remoteWrite, syncNow } from "../support/gitferry.ts";
 
+const LONG_NAME = "Linux Mint - XCSSETCODEGHOST";
+const LONGEST_NAME = "Notebook-do-trabalho-XCSSETCODEGHOST-999";
 const RESULTS = process.env.E2E_RESULTS ?? path.resolve("e2e/results");
 const WIDTHS = [
 	{ name: "celular", w: 412, h: 915 },
@@ -39,6 +41,28 @@ async function layoutProblems(): Promise<string[]> {
 			for (const [top, hs] of byRow) if (new Set(hs).size > 1) out.push(`${g.className}: alturas diferentes na linha ${top}`);
 			if (g.classList.contains("vsg-h-filters") && byRow.size !== 1) out.push("filtros do histórico em mais de uma linha");
 		}
+		// Lista de dispositivos: ⋮ fixo à direita e centralizado na linha, nome em no máximo 2 linhas.
+		for (const rowEl of view.querySelectorAll<HTMLElement>(".vsg-h-device")) {
+			const nameEl = rowEl.querySelector<HTMLElement>(".vsg-h-device-name");
+			const metaEl = rowEl.querySelector<HTMLElement>(".vsg-h-device-meta");
+			const name = nameEl?.textContent ?? (rowEl.textContent ?? "?").slice(0, 40);
+			if (!nameEl || !metaEl) out.push(`${name}: sem linha 1/linha 2`);
+			else {
+				const lh = parseFloat(getComputedStyle(nameEl).lineHeight) || 24;
+				if (nameEl.getBoundingClientRect().height > lh * 2 + 2) out.push(`${name}: nome com mais de 2 linhas`);
+				if (metaEl.getBoundingClientRect().top < nameEl.getBoundingClientRect().bottom - 1) out.push(`${name}: linha 2 não está embaixo do nome`);
+			}
+			// O ⋮ é medido mesmo sem a estrutura nova, para o teste também acusar o defeito no painel antigo.
+			const more = rowEl.querySelector<HTMLElement>(".vsg-h-more");
+			if (!more) continue;
+			const r = rowEl.getBoundingClientRect();
+			const m = more.getBoundingClientRect();
+			const info = rowEl.querySelector<HTMLElement>(".vsg-h-device-info")!.getBoundingClientRect();
+			if (Math.abs(r.right - m.right) > 2) out.push(`${name}: ⋮ não está colado à direita (${Math.round(r.right - m.right)} px)`);
+			if (Math.abs((m.top + m.bottom) / 2 - (r.top + r.bottom) / 2) > 3) out.push(`${name}: ⋮ não está centralizado na linha`);
+			if (m.left < info.right - 1) out.push(`${name}: ⋮ por cima do texto`);
+			if (m.top >= info.bottom) out.push(`${name}: ⋮ caiu para baixo do texto`);
+		}
 		return out;
 	});
 }
@@ -58,6 +82,10 @@ describe("Painel de status: revisão visual", function () {
 		await syncNow();
 		// Um segundo aparelho no repositório, para a lista de dispositivos ter uma linha com opções.
 		await remoteWrite("Do celular.md", "oi\n");
+		// Nomes longos como o da captura da beta.6 ("Linux Mint - XCSSETCODEGHOST") e um de 40 caracteres
+		// (o máximo que o plugin guarda), para provar que o ⋮ não desce.
+		await remoteWrite("Do PC.md", "oi\n", LONG_NAME);
+		await remoteWrite("Do PC 2.md", "oi\n", LONGEST_NAME);
 		await syncNow();
 		await browser.executeObsidian(async ({ app }) => {
 			// eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -85,6 +113,17 @@ describe("Painel de status: revisão visual", function () {
 		});
 	}
 
+	it("dispositivos: nome longo só na linha 1, linha 2 com versão e último sync; Revisar sem reticências", async function () {
+		const r = await browser.executeObsidian((_o, long: string) => {
+			const rowEl = [...document.querySelectorAll<HTMLElement>(".vsg-h-device")].find((el) => el.querySelector(".vsg-h-device-name")?.textContent === long);
+			return { found: !!rowEl, meta: rowEl?.querySelector(".vsg-h-device-meta")?.textContent ?? "", buttons: [...document.querySelectorAll(".vsg-h-main button")].map((b) => b.textContent ?? "") };
+		}, LONG_NAME);
+		assert.equal(r.found, true, "a linha 1 tem só o nome");
+		assert.match(r.meta, /^0\.1\.1 · /, `linha 2: ${r.meta}`);
+		assert.ok(r.buttons.includes("Review"), JSON.stringify(r.buttons));
+		assert.ok(!r.buttons.some((t) => t.includes("…")), "sem reticências nos botões");
+	});
+
 	it("atualizar: só ícone, com nome acessível, sem o texto ↻", async function () {
 		// Volta à largura natural do painel antes dos testes seguintes.
 		await browser.executeObsidian(() => {
@@ -111,13 +150,17 @@ describe("Painel de status: revisão visual", function () {
 		const phone = rows.find((r) => r.text.includes("Phone"));
 		assert.equal(mine?.more, false, `este aparelho sem opções (nada a oferecer): ${JSON.stringify(rows)}`);
 		assert.equal(phone?.more, true, JSON.stringify(rows));
-		const btn = await browser.$(".vsg-h-device .vsg-h-more");
+		// O botão da linha do Phone (agora há outros aparelhos na lista).
+		const idx = rows.findIndex((r) => r.text.includes("Phone"));
+		const btn = (await browser.$$(".vsg-h-device"))[idx].$(".vsg-h-more");
 		await btn.click();
 		const menu = await browser.$(".menu");
 		await menu.waitForDisplayed({ timeout: 5000 });
 		const items = await browser.executeObsidian(() => [...document.querySelectorAll(".menu .menu-item-title")].map((e) => e.textContent));
 		await browser.saveScreenshot(path.join(RESULTS, "painel-menu-dispositivo.png"));
 		await browser.keys("Escape");
-		assert.deepEqual(items, ["Hide", "Join with E2E"]);
+		assert.equal(items[0], "Hide");
+		assert.ok(items.includes("Join with E2E"), JSON.stringify(items));
+		assert.ok(items.includes(`Join with ${LONG_NAME}`), JSON.stringify(items));
 	});
 });

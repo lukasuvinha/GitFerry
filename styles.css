@@ -393,13 +393,34 @@
 	border-left: none;
 }
 /* Linha de aparelho: nome e detalhes à esquerda, o botão de opções à direita, sempre na mesma linha. */
-.vsg-h-device {
+/* Linha de aparelho (lista do Material 3). O seletor duplo pesa mais que ".vsg-h-row", que vem depois
+   com flex-wrap: wrap e, na beta.6, vencia: um nome longo empurrava o ⋮ para baixo. */
+.vsg-h-row.vsg-h-device {
 	flex-wrap: nowrap;
 	align-items: center;
+	gap: var(--size-4-2);
+	min-height: 56px;
 }
 .vsg-h-device-info {
+	flex: 1 1 0;
 	min-width: 0;
+}
+/* Linha 1: só o nome, no máximo 2 linhas; o resto é cortado com reticências (o texto inteiro continua
+   no elemento, então o leitor de tela lê o nome todo). */
+.vsg-h-device-name {
+	display: -webkit-box;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 2;
+	line-clamp: 2;
+	overflow: hidden;
 	overflow-wrap: anywhere;
+}
+.vsg-h-device-meta {
+	overflow-wrap: anywhere;
+}
+.vsg-h-more {
+	flex: none;
+	align-self: center;
 }
 .vsg-h-section {
 	margin-top: var(--size-4-4);
