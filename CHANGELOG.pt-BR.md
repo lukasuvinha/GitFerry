@@ -2,7 +2,13 @@
 
 [English](CHANGELOG.md) · **Português (Brasil)**
 
-## Unreleased
+## 0.1.1-beta.7 (2026-12-23)
+
+> **Beta (pre-release).** Faça backup do seu cofre e teste antes num cofre de teste.
+
+> **Token.** Nos nossos testes no Android, um token **fine-grained** não sincronizou, e um token **clássico** funcionou bem. Com um token fine-grained, confira **Repository access** (o repositório do seu cofre selecionado) e **Contents: Read and write**. Com um token clássico, use só o escopo `repo` e uma validade curta, e revogue o token quando parar de testar.
+
+> **Atualizando da 0.1.1-beta.5 ou anterior no celular:** desde a 0.1.1-beta.6 o limite padrão do celular é 20 MB por arquivo (era 25 MB para downloads). Um arquivo de 20 a 25 MB que o celular já tinha baixado fica suspenso ali: nada se perde, e aumentar o limite do celular para 25 mantém o sync dele.
 
 **Painel de status**
 - **Lista de dispositivos corrigida para nomes longos.** Um nome de aparelho comprido não empurra mais o botão **⋮** para baixo: cada linha mostra o nome (até duas linhas) e, numa segunda linha, a versão do plugin e o último sync (por exemplo *0.1.1-beta.4 · há 20 h*), e o ⋮ fica à direita, centralizado, no celular e no computador. *Este dispositivo* foi para essa segunda linha.
@@ -11,6 +17,31 @@
 
 **Projeto**
 - **Dependabot** vigia as dependências: alertas e correções de segurança, mais pull requests semanais de atualização para npm e GitHub Actions, agrupados e com espera de 7 dias para versões novas. Nada muda no plugin em si.
+
+**Testando o menu de pausa** (celular e computador)
+1. Toque em **Pausar** no painel de status: abre um menu com **30 minutos**, **1 hora**, **Até amanhã (8h)**, **Até eu retomar** e **Personalizado…**. O painel não ganha botões novos.
+2. Escolha **1 hora**: o cartão de status diz *Pausado até* e o horário, e o botão vira **Retomar**. Toque em **Retomar**: a pausa acaba.
+3. Antes das 8h da manhã (por exemplo logo depois da meia-noite), abra o menu: o terceiro item diz **Até as 8h**, e a pausa acaba às 8h da mesma manhã. Depois das 8h ele diz **Até amanhã (8h)**.
+4. **Personalizado…**: digite 0 horas e 0 minutos, depois `1.5`, depois 200 horas: cada vez aparece uma mensagem em vermelho explicando o problema, e nada é pausado. Depois 2 horas e 30 minutos: pausa até lá.
+5. Escolha **Até eu retomar**, feche o Obsidian por completo e abra de novo: continua pausado (*Pausado até você retomar*). Retome.
+6. O mesmo menu **Pausar** está em Configurações → *Somente este dispositivo*.
+
+**Testando a lista de dispositivos** (um aparelho com nome longo)
+1. Dê um nome longo a um aparelho (Configurações → *Nome do dispositivo*, por exemplo *Linux Mint - Nome do Meu Notebook*) e sincronize.
+2. Noutro aparelho, abra o painel de status: o nome ocupa no máximo duas linhas, a versão e o último sync ficam na linha de baixo (*0.1.1-beta.7 · há 5 min*), e o botão **⋮** fica à direita, centralizado na linha, no celular e no computador.
+3. **Revisar** não tem reticências.
+
+**Testando o limite de 20 MB no celular** (num cofre de teste, no celular)
+1. Coloque um arquivo maior que 20 MB no repositório (pelo computador) e sincronize o celular: ele não é baixado, e o painel de status mostra o arquivo com o motivo. Nada é apagado.
+2. Copie um arquivo maior que 20 MB para o cofre no celular e sincronize: ele não é enviado, e o painel diz que a sincronização dele está suspensa e como liberar.
+3. Renomeie ou apague esse arquivo no celular e sincronize: o repositório e os outros aparelhos continuam com ele.
+
+**Testando no Windows** (num cofre de teste, não no seu cofre de verdade)
+1. Instale com a linha do PowerShell do README (ela confere o `SHA256SUMS`), ou pelo BRAT.
+2. Faça o primeiro sync com um repositório que já existe e confira que notas, pastas e anexos chegam.
+3. Edite uma nota no Windows e noutro aparelho, sincronize os dois e confira a junção.
+4. Noutro aparelho, renomeie uma nota para um nome que o Windows não aceita (como `a:b.md`): o Windows mantém o nome antigo e o painel de status mostra o nome a corrigir.
+5. Experimente também no Windows o menu de pausa e a lista de dispositivos acima, e o **tema escuro** (Configurações → Aparência).
 
 ## 0.1.1-beta.6 (2026-12-22)
 

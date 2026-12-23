@@ -2,7 +2,13 @@
 
 **English** · [Português (Brasil)](CHANGELOG.pt-BR.md)
 
-## Unreleased
+## 0.1.1-beta.7 (2026-12-23)
+
+> **Beta (pre-release).** Keep a backup of your vault and try it on a test vault first.
+
+> **Token.** In our Android tests a **fine-grained** token did not sync, and a **classic** token worked well. With a fine-grained token, check **Repository access** (your vault repository selected) and **Contents: Read and write**. With a classic token, use only the `repo` scope and a short expiration, and revoke it when you stop testing.
+
+> **Updating from 0.1.1-beta.5 or earlier on a phone:** the phone's default limit is 20 MB per file since 0.1.1-beta.6 (it was 25 MB for downloads). A file of 20 to 25 MB that the phone already downloaded is suspended there: nothing is lost, and raising the phone's limit to 25 keeps syncing it.
 
 **Status panel**
 - **Device list fixed for long names.** A long device name no longer pushes the **⋮** button below it: each row shows the name (up to two lines), then the plugin version and last sync on a second line (for example *0.1.1-beta.4 · 20 h ago*), and the ⋮ stays at the right, centered, on phones and on desktop. *This device* moved to that second line.
@@ -11,6 +17,31 @@
 
 **Project**
 - **Dependabot** watches dependencies: security alerts and fixes, plus weekly update pull requests for npm and GitHub Actions, grouped and with a 7-day wait for new releases. Nothing changes in the plugin itself.
+
+**Testing the pause menu** (phone and computer)
+1. Tap **Pause** in the status panel: a menu opens with **30 minutes**, **1 hour**, **Until tomorrow (8:00)**, **Until I resume** and **Custom…**. The panel gets no new buttons.
+2. Choose **1 hour**: the status card says *Paused until* and the time, and the button becomes **Resume**. Tap **Resume**: the pause ends.
+3. Before 8:00 in the morning (for example right after midnight), open the menu: the third item reads **Until 8:00**, and the pause ends at 8:00 that same morning. After 8:00 it reads **Until tomorrow (8:00)**.
+4. **Custom…**: type 0 hours and 0 minutes, then `1.5`, then 200 hours: each time a red message explains the problem and nothing is paused. Then 2 hours 30 minutes: it pauses until then.
+5. Choose **Until I resume**, quit Obsidian completely and open it again: it is still paused (*Paused until you resume*). Resume it.
+6. The same **Pause** menu is in Settings → *This device only*.
+
+**Testing the device list** (a device with a long name)
+1. Give a device a long name (Settings → *Device name*, for example *Linux Mint - My Laptop Name*) and sync it.
+2. On another device, open the status panel: the name takes at most two lines, the version and last sync are on the line below (*0.1.1-beta.7 · 5 min ago*), and the **⋮** button stays at the right, centered on the row, on the phone and on the computer.
+3. **Review** has no ellipsis.
+
+**Testing the 20 MB phone limit** (a test vault, on a phone)
+1. Put a file larger than 20 MB in the repository (from a computer) and sync the phone: it is not downloaded, and the status panel lists it with the reason. Nothing is deleted.
+2. Copy a file larger than 20 MB into the vault on the phone and sync: it is not sent, and the panel says sync of that file is suspended and how to release it.
+3. Rename or delete that file on the phone and sync: the repository and your other devices still have it.
+
+**Testing on Windows** (a test vault, not your real one)
+1. Install with the PowerShell line in the README (it checks `SHA256SUMS`), or with BRAT.
+2. Run the first sync with an existing repository and check that notes, folders and attachments arrive.
+3. Edit a note on Windows and on another device, sync both, and check the merge.
+4. Rename a note to a name Windows can't store on another device (such as `a:b.md`): Windows keeps the old name and the status panel lists the name to fix.
+5. Try the pause menu and the device list above on Windows too, and the **dark theme** (Settings → Appearance).
 
 ## 0.1.1-beta.6 (2026-12-22)
 
