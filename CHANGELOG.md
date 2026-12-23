@@ -2,6 +2,11 @@
 
 **English** · [Português (Brasil)](CHANGELOG.pt-BR.md)
 
+## Unreleased
+
+**Status panel**
+- **Custom pause with a calendar and time wheels.** *Custom…* in the **Pause** menu no longer shows two fields that each open the system picker: the dialog now has the month's calendar already open (today selected; past days and days beyond the 7-day limit are disabled) and, below it, the time on scrolling wheels for hour and minute that snap into place, plus an AM/PM wheel when the device's language uses 12-hour time. It works with touch on phones, with the mouse wheel or by dragging on computers, and with the keyboard (arrow keys), with labels for screen readers. A time in the past is still refused, and so is anything beyond 7 days. Colors come from the Obsidian theme (light, dark and community themes).
+
 ## 0.1.1-beta.8 (2026-12-23)
 
 > **Beta (pre-release).** Keep a backup of your vault and try it on a test vault first.

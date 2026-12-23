@@ -234,14 +234,3 @@ test("menu label: before 8:00 the item says Until 8:00; from 8:00 on it says Unt
 	assert.match(src("src/locales/pt.ts"), /"pause\.morning": "Até as 8h"/);
 	assert.match(src("src/locales/en.ts"), /"pause\.morning": "Until 8:00"/);
 });
-
-test("custom dialog: native date and time fields, with min/max for the 7-day window; no hours/minutes boxes", () => {
-	const ui = src("src/pause-ui.ts");
-	assert.match(ui, /createEl\("input", \{ type,/, "the input type comes from the field helper");
-	assert.match(ui, /field\(t\("pause\.date"\), "date"/);
-	assert.match(ui, /field\(t\("pause\.time"\), "time"/);
-	assert.match(ui, /parseCustomEnd\(/);
-	assert.match(ui, /min: dateFieldValue\(/);
-	assert.doesNotMatch(ui, /inputmode/);
-	assert.doesNotMatch(ui, /parseCustomPause/);
-});

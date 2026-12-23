@@ -1045,27 +1045,170 @@
 	color: var(--text-accent);
 	font-weight: var(--font-semibold);
 }
-.vsg-pause-fields {
-	display: grid;
-	grid-template-columns: repeat(2, minmax(0, 1fr));
-	gap: var(--size-4-3);
+/* "Personalizado…" da pausa: calendário do mês dentro da janela (seletor de data do Material 3) e roletas de
+   hora. Só cores do tema do Obsidian, para funcionar no claro, no escuro e nos temas da comunidade. */
+.vsg-cal {
+	margin: var(--size-4-2) 0 var(--size-4-3);
 }
-.vsg-pause-field {
+.vsg-cal-head {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	padding: 0 var(--size-4-1) var(--size-4-2);
+}
+.vsg-cal-title {
+	font-weight: var(--font-semibold);
+	text-transform: capitalize;
+}
+.vsg-cal-nav {
+	display: flex;
+	gap: var(--size-4-1);
+}
+.vsg-cal-arrow:disabled {
+	opacity: 0.35;
+	cursor: default;
+}
+.vsg-cal-row {
+	display: grid;
+	grid-template-columns: repeat(7, minmax(0, 1fr));
+	justify-items: center;
+}
+.vsg-cal-wd {
+	color: var(--text-muted);
+	font-size: var(--font-ui-smaller);
+	line-height: 32px;
+}
+.vsg-cal-cell {
+	width: 100%;
+	display: flex;
+	justify-content: center;
+	padding: 2px 0;
+}
+/* Dia: círculo de 40px (alvo de toque confortável), só o número, sem borda. Hoje tem contorno; o escolhido,
+   fundo de destaque. Prefixo .vsg-pause-modal: o botão padrão do Obsidian (button:not(.clickable-icon)) é mais
+   específico que uma classe só e desenharia borda e sombra em todos os dias. */
+.vsg-pause-modal .vsg-cal-day {
+	width: 40px;
+	height: 40px;
+	padding: 0;
+	border-radius: 50%;
+	border: 1px solid transparent;
+	background: transparent;
+	box-shadow: none;
+	color: var(--text-normal);
+	font-size: var(--font-ui-small);
+	font-variant-numeric: tabular-nums;
+	cursor: pointer;
+}
+.vsg-pause-modal .vsg-cal-day:hover:not(:disabled) {
+	background: var(--background-modifier-hover);
+}
+.vsg-pause-modal .vsg-cal-day:focus-visible {
+	outline: 2px solid var(--interactive-accent);
+	outline-offset: 2px;
+}
+.vsg-pause-modal .vsg-cal-day.is-today {
+	border-color: var(--interactive-accent);
+	color: var(--text-accent);
+}
+.vsg-pause-modal .vsg-cal-day.is-selected {
+	background: var(--interactive-accent);
+	border-color: var(--interactive-accent);
+	color: var(--text-on-accent);
+	font-weight: var(--font-semibold);
+}
+.vsg-pause-modal .vsg-cal-day:disabled {
+	color: var(--text-faint);
+	opacity: 0.55;
+	cursor: default;
+}
+.vsg-time {
 	display: flex;
 	flex-direction: column;
 	gap: var(--size-4-1);
+	padding-top: var(--size-4-2);
+	border-top: 1px solid var(--background-modifier-border);
 }
-.vsg-pause-field input {
-	width: 100%;
-	min-height: 40px;
+.vsg-time-label {
+	color: var(--text-muted);
+	font-size: var(--font-ui-small);
+}
+/* Roletas: 5 itens visíveis de 40px; a faixa do meio marca o escolhido. A rolagem encaixa sempre num item
+   (scroll-snap), e as bordas somem num degradê para dar a sensação de cilindro. */
+.vsg-wheels {
+	position: relative;
+	align-self: center;
+	display: flex;
+	align-items: center;
+	gap: var(--size-4-1);
+	padding: 0 var(--size-4-2);
+}
+.vsg-wheels::before {
+	content: "";
+	position: absolute;
+	left: 0;
+	right: 0;
+	top: 80px;
+	height: 40px;
+	border-radius: 12px;
+	background: var(--background-modifier-hover);
+	pointer-events: none;
+}
+.vsg-wheel {
+	position: relative;
+	height: 200px;
+	width: 56px;
+	overflow-y: auto;
+	scroll-snap-type: y mandatory;
+	overscroll-behavior: contain;
+	scrollbar-width: none;
+	touch-action: pan-y;
+	cursor: grab;
+	border-radius: 12px;
+	-webkit-mask-image: linear-gradient(to bottom, transparent, #000 30%, #000 70%, transparent);
+	mask-image: linear-gradient(to bottom, transparent, #000 30%, #000 70%, transparent);
+}
+.vsg-wheel.is-period {
+	width: 64px;
+}
+.vsg-wheel::-webkit-scrollbar {
+	display: none;
+}
+.vsg-wheel.is-dragging {
+	cursor: grabbing;
+	scroll-snap-type: none;
+}
+.vsg-wheel:focus-visible {
+	outline: 2px solid var(--interactive-accent);
+	outline-offset: 2px;
+}
+.vsg-wheel-spacer {
+	height: 80px;
+}
+.vsg-wheel-item {
+	height: 40px;
+	line-height: 40px;
+	text-align: center;
+	scroll-snap-align: center;
+	color: var(--text-muted);
 	font-size: var(--font-ui-medium);
+	font-variant-numeric: tabular-nums;
+	user-select: none;
 }
-/* Campos nativos de data e hora: o ícone e o calendário do sistema seguem o tema (claro/escuro) do Obsidian. */
-.theme-light .vsg-pause-field input {
-	color-scheme: light;
+.vsg-wheel-item.is-selected {
+	color: var(--text-normal);
+	font-weight: var(--font-semibold);
+	font-size: var(--font-ui-large);
 }
-.theme-dark .vsg-pause-field input {
-	color-scheme: dark;
+.vsg-wheel-sep {
+	position: relative;
+	font-weight: var(--font-semibold);
+	color: var(--text-muted);
+}
+.vsg-pause-summary {
+	min-height: 1.5em;
+	margin-top: var(--size-4-3);
+	font-weight: var(--font-semibold);
 }
 .vsg-pause-error {
 	min-height: 1.5em;

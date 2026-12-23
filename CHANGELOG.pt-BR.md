@@ -2,6 +2,11 @@
 
 [English](CHANGELOG.md) · **Português (Brasil)**
 
+## Unreleased
+
+**Painel de status**
+- **Pausa personalizada com calendário e roletas de hora.** *Personalizado…* no menu **Pausar** não mostra mais dois campos que abriam cada um o seletor do sistema: a janela agora traz o calendário do mês já aberto (hoje selecionado; dias passados e depois do limite de 7 dias desativados) e, embaixo, a hora em roletas de rolagem para hora e minuto, que encaixam no valor, mais uma roleta de AM/PM quando o idioma do aparelho usa 12 horas. Funciona com toque no celular, com a roda do mouse ou arrastando no computador e com o teclado (setas), com rótulos para leitores de tela. Um horário no passado continua recusado, e também qualquer um depois de 7 dias. As cores vêm do tema do Obsidian (claro, escuro e temas da comunidade).
+
 ## 0.1.1-beta.8 (2026-12-23)
 
 > **Beta (pre-release).** Faça backup do seu cofre e teste antes num cofre de teste.

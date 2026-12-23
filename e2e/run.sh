@@ -33,6 +33,7 @@ docker run --rm \
   -e OBSIDIAN_CACHE=/cache \
   -e E2E_RESULTS=/results \
   -e E2E_VERSIONS="${E2E_VERSIONS:-earliest latest}" \
+  -e E2E_MOBILE="${E2E_MOBILE:-1}" \
   -e TZ="${E2E_TZ:-UTC}" \
   "${PLUGIN_ARGS[@]}" \
   "${LANG_ARGS[@]}" \
