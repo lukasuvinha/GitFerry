@@ -7,6 +7,7 @@
 **Painel de status**
 - **Lista de dispositivos corrigida para nomes longos.** Um nome de aparelho comprido não empurra mais o botão **⋮** para baixo: cada linha mostra o nome (até duas linhas) e, numa segunda linha, a versão do plugin e o último sync (por exemplo *0.1.1-beta.4 · há 20 h*), e o ⋮ fica à direita, centralizado, no celular e no computador. *Este dispositivo* foi para essa segunda linha.
 - **Revisar** perdeu as reticências (*Revisar…* agora é *Revisar*).
+- **Pausa com opções, ainda num botão só.** **Pausar** abre um menu: 30 minutos, 1 hora, até amanhã (8h, horário do aparelho), até eu retomar, ou personalizado (horas e minutos, de 1 minuto a 7 dias; valores inválidos são recusados com mensagem). Pausado, o cartão de status diz até quando (*Pausado até 15:30*) e o botão vira **Retomar**. O mesmo menu está em *Somente este dispositivo*. A pausa sobrevive a reiniciar o Obsidian e acaba sozinha; com algum sync automático ligado, o GitFerry sincroniza assim que ela acaba.
 
 **Projeto**
 - **Dependabot** vigia as dependências: alertas e correções de segurança, mais pull requests semanais de atualização para npm e GitHub Actions, agrupados e com espera de 7 dias para versões novas. Nada muda no plugin em si.

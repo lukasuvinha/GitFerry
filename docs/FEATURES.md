@@ -110,7 +110,7 @@ The interface follows Obsidian's language. Every screen and error message is ava
 
 ## Control and convenience
 
-- **Pause automatic sync** (command, status panel, or Settings → *This device only*): for an hour or until you resume; the settings show until when. Manual sync keeps working.
+- **Pause automatic sync** (status panel, Settings → *This device only*, or commands): the **Pause** button opens a menu with **30 minutes**, **1 hour**, **Until tomorrow (8:00)** (8 in the morning of the next day, in the device's time zone), **Until I resume** and **Custom…** (hours and minutes, from 1 minute to 168 hours). While paused, the status card says *Paused until 15:30* (with the day if it ends on another day, or *until you resume*) and the button becomes **Resume**. The pause is kept on the device, survives restarting Obsidian and ends by itself at that time; if an automatic sync is on, GitFerry syncs right away when it ends. Manual sync keeps working.
 - **Battery saver** (this device): no timer, no sync after each edit, when opening a note or when leaving the app; syncs on startup, when you come back to Obsidian, and manually.
 - **Changes on the host**: a dot on the ribbon icon and status bar when another device pushed and this device hasn't synced yet (checked every 5 minutes while Obsidian is open).
 - **Repository and branch pickers** (Settings → *Repository* / *Branch* → *Choose*): pick from the repositories your token or the signed-in app can use, and switch branches or create one, for example a drafts branch. Switching starts a fresh comparison; nothing is deleted.

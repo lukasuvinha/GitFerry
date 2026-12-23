@@ -3,6 +3,8 @@
 import { ItemView, Menu, Notice, setIcon, setTooltip, TFile, WorkspaceLeaf } from "obsidian";
 import { confirmPlan } from "./ui.ts";
 import type VaultSyncPlugin from "./main.ts";
+import { pauseUntilText } from "./pause.ts";
+import { openPauseMenu } from "./pause-ui.ts";
 import { t } from "./i18n.ts";
 import { friendlyError, localizeError, type SkipNote } from "./errors.ts";
 import { causeKey, filterRuns, lastRunView, nowState, safeDetail, skippedItems, STATE_LOOK, syncButton, type HistoryFilter } from "./central-model.ts";
@@ -296,6 +298,11 @@ export class HealthView extends ItemView {
 		});
 		const issue = p.configIssue();
 		if (issue) text.createDiv({ cls: "vsg-h-accent", text: issue.text });
+		// Pausado: diz até quando, no próprio cartão ("Pausado até 15:30", "até qui., 08:00" ou "até você retomar").
+		if (p.isConfigured() && p.isPaused()) {
+			const u = pauseUntilText(p.pausedUntil(), new Date(), (d) => d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }), (d) => d.toLocaleDateString([], { weekday: "short", day: "numeric", month: "short" }));
+			text.createDiv({ cls: "vsg-h-paused", text: u.kind === "forever" ? t("pause.untilResumed") : u.kind === "today" ? t("pause.until", { time: u.time }) : t("pause.untilDay", { day: u.day, time: u.time }) });
+		}
 		// Revisão visual: atualizar fica no canto do cartão, só com ícone, longe de "Sincronizar agora".
 		this.refreshButton(st);
 
@@ -321,10 +328,12 @@ export class HealthView extends ItemView {
 				p.resumeSync();
 				this.refresh();
 			});
-			else this.button(acts, t("h.pause"), () => {
-				p.pauseSync(60);
-				this.refresh();
-			});
+			else {
+				// Um botão só: ao tocar, abre o menu de pausa (30 min, 1 h, até amanhã, até retomar, personalizado).
+				const pb = this.button(acts, t("h.pause"), () => undefined);
+				pb.setAttr("aria-haspopup", "menu");
+				pb.onclick = (evt) => openPauseMenu(p, evt, pb, () => this.refresh());
+			}
 		}
 		this.button(acts, t("health.review"), () => p.openReview());
 		if (!p.isConfigured()) {
