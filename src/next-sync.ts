@@ -22,6 +22,8 @@ export interface NextInput {
 	changeDueAt: number;
 	syncOnStartup: boolean;
 	syncOnResume: boolean;
+	/** 062: quando a nova tentativa automática depois de uma falha vai rodar (0 = nenhuma). */
+	retryAt?: number;
 }
 
 export type NextSync =
@@ -30,6 +32,7 @@ export type NextSync =
 	| { kind: "batterySaver" }
 	| { kind: "afterEdit"; at: number }
 	| { kind: "interval"; at: number }
+	| { kind: "retry"; at: number }
 	| { kind: "onEdit"; seconds: number }
 	| { kind: "onStartOrResume" }
 	| { kind: "manualOnly" };
@@ -49,6 +52,9 @@ export function nextSync(i: NextInput): NextSync {
 		interval = Math.min(Math.max(i.nextIntervalAt, i.now), i.now + ms);
 	}
 	const edit = i.syncOnChange && i.changeDueAt > i.now ? i.changeDueAt : null;
+	// 062: a nova tentativa depois de uma falha só aparece se vier antes das outras (e ainda no futuro).
+	const retry = typeof i.retryAt === "number" && Number.isFinite(i.retryAt) && i.retryAt > i.now ? i.retryAt : null;
+	if (retry !== null && (edit === null || retry < edit) && (interval === null || retry < interval)) return { kind: "retry", at: retry };
 	if (edit !== null && (interval === null || edit <= interval)) return { kind: "afterEdit", at: edit };
 	if (interval !== null) return { kind: "interval", at: interval };
 	if (i.syncOnChange) return { kind: "onEdit", seconds: i.changeDebounceSec };

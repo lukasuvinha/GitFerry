@@ -6,6 +6,9 @@
 
 **Status panel**
 - **Custom pause with a calendar and time wheels.** *Custom…* in the **Pause** menu no longer shows two fields that each open the system picker: the dialog now has the month's calendar already open (today selected; past days and days beyond the 7-day limit are disabled) and, below it, the time on scrolling wheels for hour and minute that snap into place, plus an AM/PM wheel when the device's language uses 12-hour time. It works with touch on phones, with the mouse wheel or by dragging on computers, and with the keyboard (arrow keys), with labels for screen readers. A time in the past is still refused, and so is anything beyond 7 days. Colors come from the Obsidian theme (light, dark and community themes).
+- **Automatic retry after a failure, instead of a "Try again" button.** The error card in the status panel no longer has its **Try again** button. It ran the same sync as **Sync now** and, tapped right after a network drop, often failed again while the connection was still coming back. Now a failure that usually passes by itself (no connection, GitHub not responding, a server error, another device syncing at the same moment) is retried by itself after 1, 2, 5, 15 and then every 30 minutes, and the card says at what time. When the system reports that the network is back, the retry runs a few seconds later. It doesn't retry while paused or in battery saver, and the card says why. **Sync now** still tries right away.
+- **Android network errors read as "no connection".** A short Wi-Fi drop on Android ("UnknownHostException" and similar) showed as a generic "Sync failed"; it is now recognized as a connection problem.
+- **Diagnostics keep the last failure.** *Last error* in the copied diagnostics said "none" as soon as a later sync worked, hiding the cause. It now shows the most recent failure with its time and trigger, marked as resolved, plus the state of the automatic retry.
 
 ## 0.1.1-beta.8 (2026-12-23)
 

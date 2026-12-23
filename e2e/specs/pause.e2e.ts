@@ -96,7 +96,10 @@ describe("Pausa com opções", function () {
 			await pickMenu("1 hour");
 			await browser.waitUntil(async () => (await panelState()).paused !== null, { timeout: 5000, timeoutMsg: "o cartão não mostrou a pausa" });
 			const st = await panelState();
-			assert.match(st.paused ?? "", /^Paused until \d{1,2}:\d{2}/);
+			// 062: o teste quebrava das 23h à meia-noite (relógio do container): "1 hora" acaba amanhã, e
+			// o cartão mostra o dia junto (regra da beta.8). Cada caso exige o seu formato exato.
+			const endsTomorrow = new Date(Date.now() + 3600_000).getDate() !== new Date().getDate();
+			assert.match(st.paused ?? "", endsTomorrow ? /^Paused until [A-Z][a-z]{2}, [A-Z][a-z]{2} \d{1,2}, \d{1,2}:\d{2}/ : /^Paused until \d{1,2}:\d{2}/);
 			assert.ok(st.buttons.includes("Resume"), JSON.stringify(st.buttons));
 			assert.ok(!st.buttons.includes("Pause"), "Pause vira Resume");
 			await browser.saveScreenshot(path.join(RESULTS, `pausa-pausado-${size.name}.png`));

@@ -85,12 +85,14 @@ import { ICONS, COMMAND_ICONS, pickIcon, ribbonLook, statusTabPlan, openPlan, Se
 import { SyncRuns, clearLogAndHistory, clearWithConfirm, type RunInput } from "./sync-runs.ts";
 import { nowState, retryPlan, reviewDecisionsFor, retryAfterReview, type NowInput } from "./central-model.ts";
 import { nextSync, type NextSync } from "./next-sync.ts";
+import { lastErrorLine, planRetry, type RetryPlan } from "./auto-retry.ts";
 import { errorCodeOf } from "./message-help.ts";
 import { planText } from "./sync-plan-text.ts";
 import type { SyncOutcome } from "./errors.ts";
 import { asText, conflictCopyOriginal, errMsg, portableNameProblem, redactSecrets, restoredCopyPath, sleep, stamp, tokenLooksLike } from "./util.ts";
 
-type Trigger = "manual" | "startup" | "change" | "interval" | "resume" | "background" | "open" | "close";
+// 062: "retry" é a nova tentativa automática depois de uma falha passageira (src/auto-retry.ts).
+type Trigger = "manual" | "startup" | "change" | "interval" | "resume" | "background" | "open" | "close" | "retry";
 type Status = "idle" | "syncing" | "ok" | "error" | "offline" | "conflict" | "paused" | "attention";
 
 export default class VaultSyncPlugin extends Plugin implements SyncHost {
@@ -132,6 +134,14 @@ export default class VaultSyncPlugin extends Plugin implements SyncHost {
 	private syncing = false;
 	private changedDuringSync = false;
 	private lastFailed = false;
+	/**
+	 * 062: a nova tentativa automática depois de uma falha passageira: quando, ou por que não (pausa,
+	 * bateria, erro que precisa da pessoa). O cartão de erro do painel mostra isso no lugar do antigo
+	 * botão "Tentar de novo".
+	 */
+	retryPlan: RetryPlan = { kind: "none" };
+	private retryAttempt = 0;
+	private retryTimer: number | null = null;
 	private queued: { mode: SyncMode; opts: SyncOptions; manual: boolean } | null = null;
 	private logLines: string[] = [];
 	/** Log gravado em sync-log.json, na pasta do plugin, que nunca sincroniza (018, proposta 2). */
@@ -327,6 +337,33 @@ export default class VaultSyncPlugin extends Plugin implements SyncHost {
 				void this.sync("background");
 			}
 		});
+		// 062: a rede voltou (o sistema avisou): a nova tentativa agendada vem para daqui a 5 s, em vez de
+		// esperar o resto dos minutos. Os 5 s dão tempo de o Wi-Fi terminar de conectar (DNS, rota).
+		this.registerDomEvent(window, "online", () => {
+			const p = this.retryPlan;
+			if (p.kind === "scheduled" && p.at - Date.now() > 5000) this.applyRetry({ ...p, at: Date.now() + 5000 });
+		});
+	}
+
+	/** 062: guarda o plano da nova tentativa e liga (ou desliga) o relógio dela. */
+	private applyRetry(plan: RetryPlan) {
+		if (this.retryTimer !== null) window.clearTimeout(this.retryTimer);
+		this.retryTimer = null;
+		this.retryPlan = plan;
+		if (plan.kind !== "scheduled" || this.unloaded) return;
+		this.retryAttempt = plan.attempt;
+		this.retryTimer = window.setTimeout(() => {
+			this.retryTimer = null;
+			// Pausa ou bateria ligadas depois do agendamento: não tenta, e o cartão diz o porquê.
+			if (this.isPaused()) this.retryPlan = { kind: "paused" };
+			else if (this.batterySaver()) this.retryPlan = { kind: "batterySaver" };
+			else {
+				this.retryPlan = { kind: "none" };
+				void this.sync("retry");
+				return;
+			}
+			this.refreshHealth();
+		}, Math.max(0, plan.at - Date.now()));
 	}
 
 	onunload() {
@@ -339,6 +376,8 @@ export default class VaultSyncPlugin extends Plugin implements SyncHost {
 		this.badges = null;
 		this.changeMarkers?.destroy();
 		this.onChangeDebounced?.cancel();
+		if (this.retryTimer !== null) window.clearTimeout(this.retryTimer);
+		this.retryTimer = null;
 	}
 	/**
 	 * Obsidian may not have rewritten community-plugins.json yet when this plugin starts (for example
@@ -1389,6 +1428,7 @@ export default class VaultSyncPlugin extends Plugin implements SyncHost {
 			changeDueAt: this.changeDueAt,
 			syncOnStartup: s.syncOnStartup,
 			syncOnResume: s.syncOnResume,
+			retryAt: this.retryPlan.kind === "scheduled" ? this.retryPlan.at : 0,
 		});
 	}
 	/** Central, etapas 1 a 3: o que o bloco "Agora", o botão e o ícone precisam saber. */
@@ -1782,7 +1822,7 @@ export default class VaultSyncPlugin extends Plugin implements SyncHost {
 		// "Sync and close" is asked for by the user: like a manual sync it runs while paused.
 		if (trigger !== "manual" && trigger !== "close" && this.isPaused()) return void this.setStatus("paused", t("m.pausedStatus"));
 		// Battery saver keeps only startup, returning to Obsidian and manual syncs.
-		if (this.batterySaver() && (trigger === "change" || trigger === "interval" || trigger === "open" || trigger === "background")) return;
+		if (this.batterySaver() && (trigger === "change" || trigger === "interval" || trigger === "open" || trigger === "background" || trigger === "retry")) return;
 		if (this.usingSignIn() && navigator.onLine) await this.ensureFreshToken();
 		await this.repairSelfEnabled();
 		const issue = this.configIssue();
@@ -1809,6 +1849,9 @@ export default class VaultSyncPlugin extends Plugin implements SyncHost {
 			return this.openReview();
 		}
 		if (trigger !== "manual" && !navigator.onLine) {
+			// 062: a nova tentativa achou o aparelho sem rede: agenda a próxima (espera maior) em vez de
+			// desistir; o evento "online" a traz para perto quando a rede voltar.
+			if (trigger === "retry") this.applyRetry(planRetry({ err: "offline", attempt: this.retryAttempt, now: Date.now(), paused: this.isPaused(), batterySaver: this.batterySaver() }));
 			this.setStatus("offline", t("m.offline"));
 			return;
 		}
@@ -1823,6 +1866,9 @@ export default class VaultSyncPlugin extends Plugin implements SyncHost {
 			return;
 		}
 		this.syncing = true;
+		// 062: um sync começou (manual ou automático): a nova tentativa agendada perde o sentido. Se este
+		// também falhar, o catch agenda a próxima, com a espera seguinte.
+		this.applyRetry({ kind: "none" });
 		await this.loadGitignore();
 		this.changedDuringSync = false;
 		this.touchedDuringSync.clear();
@@ -1871,6 +1917,8 @@ export default class VaultSyncPlugin extends Plugin implements SyncHost {
 			});
 			this.afterSync(r, trigger, Date.now() - started);
 			this.lastFailed = false;
+			// 062: deu certo: a próxima falha volta a esperar só 1 minuto.
+			this.retryAttempt = 0;
 			await this.maybeDailySnapshot();
 		} catch (e) {
 			event.error = redactSecrets(errMsg(e));
@@ -1896,6 +1944,10 @@ export default class VaultSyncPlugin extends Plugin implements SyncHost {
 				this.lastErrorCause = e;
 				this.lastErrorAt = Date.now();
 				this.log(`Sync failed: ${errMsg(e)}`);
+				// 062: antes do setStatus, para o cartão de erro já nascer dizendo quando tenta de novo.
+				const plan = planRetry({ err: e, attempt: this.retryAttempt, now: Date.now(), paused: this.isPaused(), batterySaver: this.batterySaver() });
+				this.applyRetry(plan);
+				if (plan.kind === "scheduled") this.log(`Automatic retry at ${new Date(plan.at).toLocaleTimeString()} (attempt ${plan.attempt})`);
 				this.setStatus("error", t("notice.failed", { error: this.errorText(e) }));
 				// Automatic syncs only warn on the first failure in a row, not every interval.
 				if (trigger === "manual") new Notice(t("notice.failed", { error: this.errorText(e) }), 8000);
@@ -2548,7 +2600,9 @@ export default class VaultSyncPlugin extends Plugin implements SyncHost {
 			`Triggers: startup ${s.syncOnStartup}, edits ${s.syncOnChange} (${s.changeDebounceSec}s), every ${s.intervalMin} min, resume ${s.syncOnResume}, background ${s.syncOnBackground}, open ${s.syncOnOpen} · paused: ${this.isPaused()} · battery saver: ${this.batterySaver()}`,
 			`Shared folders: ${s.sharedFolders.length}`,
 			`State: head ${this.state.head?.slice(0, 7) ?? "none"} · ${Object.keys(this.state.base).length} files · last sync ${this.state.lastSync ? new Date(this.state.lastSync).toISOString() : "never"} · on demand ${Object.keys(this.state.remoteOnly ?? {}).length}`,
-			`Last error: ${this.lastError ?? "none"}`,
+			// 062: antes, "Last error: none" logo depois de uma falha resolvida escondia a causa.
+			lastErrorLine(this.lastError, this.lastErrorAt, this.runs.runs),
+			`Auto retry: ${this.retryPlan.kind === "scheduled" ? `${new Date(this.retryPlan.at).toISOString()} (attempt ${this.retryPlan.attempt})` : this.retryPlan.kind}`,
 			"",
 			"Recent log:",
 			...this.logLines.slice(-60),

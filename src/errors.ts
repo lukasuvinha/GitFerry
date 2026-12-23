@@ -71,7 +71,11 @@ export function looksLikeNetworkError(msg: string): boolean {
 		m.includes("offline") ||
 		m.includes("timed out") ||
 		m.includes("timeout") ||
-		/\b(enotfound|econnrefused|econnreset|eai_again|etimedout|ehostunreach|enetunreach)\b/.test(m)
+		/\b(enotfound|econnrefused|econnreset|eai_again|etimedout|ehostunreach|enetunreach)\b/.test(m) ||
+		// 062: as falhas de rede do Android chegam pelo requestUrl como exceções Java, sem código. O log da
+		// beta.8 mostrou "UnknownHostException" (Wi-Fi caiu por um instante) virando "Falha no sync"
+		// genérico em vez de "sem conexão".
+		/unknownhostexception|unable to resolve host|no address associated with hostname|sockettimeoutexception|connectexception|failed to connect to|ssl(handshake)?exception|connection (reset|closed|abort)/.test(m)
 	);
 }
 

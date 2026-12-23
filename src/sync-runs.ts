@@ -22,7 +22,8 @@ export const SKIPPED_PER_RUN = 30;
 /** Arquivo maior que isso não é lido: foi editado à mão ou corrompido. */
 const FILE_MAX = 1_000_000;
 
-export const TRIGGERS = ["manual", "startup", "change", "interval", "resume", "background", "open", "close"] as const;
+// 062: "retry" é a nova tentativa automática depois de uma falha passageira (src/auto-retry.ts).
+export const TRIGGERS = ["manual", "startup", "change", "interval", "resume", "background", "open", "close", "retry"] as const;
 const MODES = ["sync", "push", "pull"] as const;
 export const RESULTS = ["ok", "upToDate", "error", "skipped", "cancelled"] as const;
 /** Códigos (erro, motivo do pulo, causa de configuração) são só letras: nada de texto livre. */

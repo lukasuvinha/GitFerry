@@ -13,8 +13,8 @@ else
   npm run build --silent
 fi
 node e2e/support/build-fake.mjs
-# E2E_LANG=pt_BR.UTF-8: idioma do sistema dentro do container. O Obsidian no PC desenha os campos nativos de
-# data e hora nesse idioma (en-US = 12 h com AM/PM; pt-BR = 24 h). Sem ele, o padrão do container (en-US).
+# E2E_LANG=pt_BR.UTF-8: idioma do sistema dentro do container. O Obsidian no PC segue esse idioma (e o
+# seletor da pausa, o formato dele: en-US = 12 h com AM/PM; pt-BR = 24 h). Sem ele, o padrão do container (en-US).
 LANG_ARGS=()
 if [[ -n "${E2E_LANG:-}" ]]; then
   LANG_ARGS=(-e LANG="$E2E_LANG" -e LANGUAGE="${E2E_LANG%%.*}")
