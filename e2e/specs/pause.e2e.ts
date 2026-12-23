@@ -66,7 +66,9 @@ describe("Pausa com opções", function () {
 			await (await browser.$(".menu")).waitForDisplayed({ timeout: 5000 });
 			const titles = await browser.executeObsidian(() => [...document.querySelectorAll(".menu .menu-item-title")].map((e) => e.textContent));
 			await browser.saveScreenshot(path.join(RESULTS, `pausa-menu-${size.name}.png`));
-			assert.deepEqual(titles, ["30 minutes", "1 hour", "Until tomorrow (8:00)", "Until I resume", "Custom…"]);
+			// De madrugada (antes das 8h no relógio do aparelho) o 3º item é "Until 8:00"; depois, "Until tomorrow (8:00)".
+			const third = new Date().getHours() < 8 ? "Until 8:00" : "Until tomorrow (8:00)";
+			assert.deepEqual(titles, ["30 minutes", "1 hour", third, "Until I resume", "Custom…"]);
 			await pickMenu("1 hour");
 			await browser.waitUntil(async () => (await panelState()).paused !== null, { timeout: 5000, timeoutMsg: "o cartão não mostrou a pausa" });
 			const st = await panelState();
@@ -78,6 +80,21 @@ describe("Pausa com opções", function () {
 			await browser.waitUntil(async () => (await panelState()).paused === null, { timeout: 5000, timeoutMsg: "Retomar não tirou a pausa" });
 		});
 	}
+
+	it("Até amanhã / Até as 8h: acaba às 8:00 no relógio do aparelho (hoje de madrugada, senão amanhã)", async function () {
+		await openPanel(412);
+		await (await mainButton("Pause")).click();
+		const early = new Date().getHours() < 8;
+		await pickMenu(early ? "Until 8:00" : "Until tomorrow (8:00)");
+		await browser.waitUntil(async () => (await panelState()).paused !== null, { timeout: 5000 });
+		// eslint-disable-next-line @typescript-eslint/no-explicit-any
+		const r = await browser.executeObsidian(({ app }) => { const u = (app as any).plugins.plugins.gitferry.pausedUntil() as number; const d = new Date(u); const n = new Date(); return { h: d.getHours(), m: d.getMinutes(), sameDay: d.toDateString() === n.toDateString(), tz: Intl.DateTimeFormat().resolvedOptions().timeZone }; });
+		await browser.saveScreenshot(path.join(RESULTS, `pausa-8h-${early ? "madrugada" : "dia"}.png`));
+		assert.deepEqual([r.h, r.m], [8, 0], JSON.stringify(r));
+		assert.equal(r.sameDay, early, `madrugada = mesmo dia (${r.tz})`);
+		await (await mainButton("Resume")).click();
+		await browser.waitUntil(async () => (await panelState()).paused === null, { timeout: 5000 });
+	});
 
 	it("Personalizado: valor inválido mostra o erro e não pausa; 2 h 30 min pausa", async function () {
 		await openPanel(412);

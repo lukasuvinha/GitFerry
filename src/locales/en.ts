@@ -739,6 +739,7 @@ export const en = {
 	"m.excludeBody": "Files in {folder} will no longer be uploaded, downloaded or deleted, on any device. Nothing is deleted now.",
 	"m.excluded": "{folder} is now excluded from sync.",
 	"m.diagnosticsCopied": "Diagnostics copied. Tokens are hidden; check the text before you share it, since it includes file names from the log.",
+	"pause.morning": "Until 8:00",
 	"pause.30m": "30 minutes",
 	"pause.1h": "1 hour",
 	"pause.tomorrow": "Until tomorrow (8:00)",

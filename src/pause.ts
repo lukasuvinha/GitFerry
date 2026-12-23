@@ -7,12 +7,21 @@ export type PauseChoice = (typeof PAUSE_CHOICES)[number];
 
 /** Pausa mais longa aceita no "Personalizado…": 7 dias. Mais que isso é quase sempre engano de digitação. */
 export const MAX_PAUSE_MIN = 7 * 24 * 60;
-/** "Até amanhã" volta sozinho a esta hora do dia seguinte, no fuso do aparelho. */
+/** "Até amanhã" volta sozinho a esta hora (do dia seguinte, ou de hoje se for madrugada), no fuso do aparelho. */
 export const TOMORROW_HOUR = 8;
 
 /**
+ * De madrugada (antes das 8h), "até amanhã" quer dizer "até as 8h de hoje": ninguém que pausa à 00:30 espera
+ * ficar 31 horas sem sincronizar (decisão do Lukas, 2026-12-23). O menu mostra "Até as 8h" nesse caso.
+ */
+export function morningIsToday(now: Date): boolean {
+	return now.getHours() < TOMORROW_HOUR;
+}
+
+/**
  * Quando a pausa termina (epoch ms), ou Infinity para "até eu retomar". "Até amanhã" usa o calendário do
- * próprio aparelho: setDate(+1) cuida de fim de mês, de ano bissexto e do horário de verão.
+ * próprio aparelho (8h no relógio da parede, não "agora + N horas"): setDate(+1) cuida de fim de mês, de ano
+ * bissexto, e setHours(8) acerta o dia em que o horário de verão começa ou acaba.
  */
 export function pauseEnd(choice: PauseChoice, now: Date, customMinutes?: number): number {
 	switch (choice) {
@@ -24,7 +33,7 @@ export function pauseEnd(choice: PauseChoice, now: Date, customMinutes?: number)
 			return Infinity;
 		case "tomorrow": {
 			const d = new Date(now.getTime());
-			d.setDate(d.getDate() + 1);
+			if (!morningIsToday(now)) d.setDate(d.getDate() + 1);
 			d.setHours(TOMORROW_HOUR, 0, 0, 0);
 			return d.getTime();
 		}

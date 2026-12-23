@@ -730,6 +730,7 @@ export const pt: Partial<Record<keyof typeof en, string>> = {
 	"m.excludeBody": "Os arquivos em {folder} deixarão de ser enviados, baixados ou excluídos em qualquer dispositivo. Nada é excluído agora.",
 	"m.excluded": "{folder} agora está fora da sincronização.",
 	"m.diagnosticsCopied": "Diagnóstico copiado. Os tokens ficam ocultos; confira o texto antes de compartilhar, pois ele inclui nomes de arquivos do log.",
+	"pause.morning": "Até as 8h",
 	"pause.30m": "30 minutos",
 	"pause.1h": "1 hora",
 	"pause.tomorrow": "Até amanhã (8h)",

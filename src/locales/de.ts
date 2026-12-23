@@ -741,6 +741,7 @@ export const de: Partial<Record<keyof typeof en, string>> = {
 	"m.excludeBody": "Dateien in {folder} werden auf keinem Gerät mehr hochgeladen, heruntergeladen oder gelöscht. Jetzt wird nichts gelöscht.",
 	"m.excluded": "{folder} ist jetzt von der Synchronisation ausgeschlossen.",
 	"m.diagnosticsCopied": "Diagnosedaten kopiert. Tokens sind ausgeblendet; prüfe den Text, bevor du ihn teilst, da er Dateinamen aus dem Protokoll enthält.",
+	"pause.morning": "Bis 8:00",
 	"pause.30m": "30 Minuten",
 	"pause.1h": "1 Stunde",
 	"pause.tomorrow": "Bis morgen (8:00)",

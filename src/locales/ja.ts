@@ -730,6 +730,7 @@ export const ja: Partial<Record<keyof typeof en, string>> = {
 	"m.excludeBody": "{folder} 内のファイルは、どのデバイスでもアップロード、ダウンロード、削除されなくなります。今すぐ削除されるものはありません。",
 	"m.excluded": "{folder} を同期から除外しました。",
 	"m.diagnosticsCopied": "診断情報をコピーしました。トークンは伏せてありますが、ログのファイル名が含まれるため、共有する前に内容を確認してください。",
+	"pause.morning": "8:00まで",
 	"pause.30m": "30分",
 	"pause.1h": "1時間",
 	"pause.tomorrow": "明日まで（8:00）",

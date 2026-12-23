@@ -736,6 +736,7 @@ export const zh: Partial<Record<keyof typeof en, string>> = {
 	"m.excludeBody": "{folder} 中的文件将不再在任何设备上被上传、下载或删除。现在不会删除任何内容。",
 	"m.excluded": "{folder} 现已排除在同步之外。",
 	"m.diagnosticsCopied": "诊断信息已复制。令牌已隐藏；由于其中包含日志里的文件名，分享前请检查文本内容。",
+	"pause.morning": "直到 8:00",
 	"pause.30m": "30 分钟",
 	"pause.1h": "1 小时",
 	"pause.tomorrow": "直到明天（8:00）",

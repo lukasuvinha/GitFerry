@@ -3,7 +3,7 @@
 import { App, Menu, Modal, Setting } from "obsidian";
 import { t } from "./i18n.ts";
 import type VaultSyncPlugin from "./main.ts";
-import { MAX_PAUSE_MIN, parseCustomPause, pauseEnd, PAUSE_CHOICES, type PauseChoice } from "./pause.ts";
+import { MAX_PAUSE_MIN, morningIsToday, parseCustomPause, pauseEnd, PAUSE_CHOICES, type PauseChoice } from "./pause.ts";
 
 const ICON: Record<PauseChoice, string> = { "30m": "timer", "1h": "clock", tomorrow: "sunrise", forever: "pause", custom: "pencil" };
 
@@ -13,10 +13,12 @@ const ICON: Record<PauseChoice, string> = { "30m": "timer", "1h": "clock", tomor
  */
 export function openPauseMenu(plugin: VaultSyncPlugin, evt: MouseEvent, anchor: HTMLElement, done: () => void): void {
 	const menu = new Menu();
+	// De madrugada o item diz "Até as 8h" (acaba hoje); depois das 8h, "Até amanhã (8h)".
+	const title = (choice: PauseChoice) => (choice === "tomorrow" && morningIsToday(new Date()) ? t("pause.morning") : t(`pause.${choice}`));
 	for (const choice of PAUSE_CHOICES) {
 		menu.addItem((item) =>
 			item
-				.setTitle(t(`pause.${choice}`))
+				.setTitle(title(choice))
 				.setIcon(ICON[choice])
 				.onClick(() => {
 					if (choice === "custom") {

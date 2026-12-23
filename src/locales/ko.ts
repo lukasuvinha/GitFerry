@@ -741,6 +741,7 @@ export const ko: Partial<Record<keyof typeof en, string>> = {
 	"m.excludeBody": "{folder}의 파일은 이제 어떤 기기에서도 업로드, 다운로드, 삭제되지 않습니다. 지금 삭제되는 것은 없습니다.",
 	"m.excluded": "{folder}을(를) 동기화에서 제외했습니다.",
 	"m.diagnosticsCopied": "진단 정보를 복사했습니다. 토큰은 가려져 있지만 로그의 파일 이름이 포함되어 있으니 공유하기 전에 내용을 확인하세요.",
+	"pause.morning": "8:00까지",
 	"pause.30m": "30분",
 	"pause.1h": "1시간",
 	"pause.tomorrow": "내일까지 (8:00)",
