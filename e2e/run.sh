@@ -13,6 +13,12 @@ else
   npm run build --silent
 fi
 node e2e/support/build-fake.mjs
+# E2E_LANG=pt_BR.UTF-8: idioma do sistema dentro do container. O Obsidian no PC desenha os campos nativos de
+# data e hora nesse idioma (en-US = 12 h com AM/PM; pt-BR = 24 h). Sem ele, o padrão do container (en-US).
+LANG_ARGS=()
+if [[ -n "${E2E_LANG:-}" ]]; then
+  LANG_ARGS=(-e LANG="$E2E_LANG" -e LANGUAGE="${E2E_LANG%%.*}")
+fi
 docker build -q -t gitferry-e2e e2e >/dev/null
 mkdir -p e2e/.obsidian-cache e2e/results
 rm -f e2e/results/*.jsonl e2e/results/summary.txt
@@ -29,4 +35,5 @@ docker run --rm \
   -e E2E_VERSIONS="${E2E_VERSIONS:-earliest latest}" \
   -e TZ="${E2E_TZ:-UTC}" \
   "${PLUGIN_ARGS[@]}" \
+  "${LANG_ARGS[@]}" \
   gitferry-e2e bash e2e/run-inside.sh

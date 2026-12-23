@@ -9,6 +9,7 @@ import { connectFakeGitHub, remoteWrite, syncNow } from "../support/gitferry.ts"
 
 const LONG_NAME = "Linux Mint - XCSSETCODEGHOST";
 const LONGEST_NAME = "Notebook-do-trabalho-XCSSETCODEGHOST-999";
+const OLD_DEVICE = "Tablet antigo";
 const RESULTS = process.env.E2E_RESULTS ?? path.resolve("e2e/results");
 const WIDTHS = [
 	{ name: "celular", w: 412, h: 915 },
@@ -86,6 +87,8 @@ describe("Painel de status: revisão visual", function () {
 		// (o máximo que o plugin guarda), para provar que o ⋮ não desce.
 		await remoteWrite("Do PC.md", "oi\n", LONG_NAME);
 		await remoteWrite("Do PC 2.md", "oi\n", LONGEST_NAME);
+		// Um aparelho com versão mais antiga que esta, para o aviso de versões ter "mais antiga" e "mais nova".
+		await remoteWrite("Do tablet.md", "oi\n", OLD_DEVICE, "0.1.1-beta.4");
 		await syncNow();
 		await browser.executeObsidian(async ({ app }) => {
 			// eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -110,6 +113,71 @@ describe("Painel de status: revisão visual", function () {
 			const problems = await layoutProblems();
 			await browser.saveScreenshot(path.join(RESULTS, `painel-${size.name}.png`));
 			assert.deepEqual(problems, []);
+		});
+	}
+
+	for (const size of [WIDTHS[0], WIDTHS[2]]) {
+		it(`aviso de versões (${size.name}): cartão à esquerda, um aparelho por linha, versão em chip alinhado à direita`, async function () {
+			const r = await browser.executeObsidian((_o, w: number) => {
+				const v = document.querySelector(".vsg-health") as HTMLElement;
+				v.style.width = `${w}px`;
+				v.style.maxWidth = `${w}px`;
+				const card = document.querySelector<HTMLElement>(".vsg-health .vsg-h-versions");
+				if (!card) return null;
+				const box = card.getBoundingClientRect();
+				const rows = [...card.querySelectorAll<HTMLElement>(".vsg-h-version-row")].map((li) => {
+					const chip = li.querySelector<HTMLElement>(".vsg-h-version-chip")!.getBoundingClientRect();
+					const info = li.querySelector<HTMLElement>(".vsg-h-device-info")!.getBoundingClientRect();
+					const name = li.querySelector<HTMLElement>(".vsg-h-device-name")!;
+					const row = li.getBoundingClientRect();
+					const lh = parseFloat(getComputedStyle(name).lineHeight) || 24;
+					return {
+						name: name.textContent ?? "",
+						meta: li.querySelector(".vsg-h-device-meta")?.textContent ?? "",
+						version: li.querySelector(".vsg-h-version-chip")?.textContent ?? "",
+						chipRight: Math.round(chip.right),
+						chipCenter: Math.round(chip.top + chip.height / 2 - (row.top + row.height / 2)),
+						overlap: info.right > chip.left + 1,
+						top: Math.round(row.top),
+						nameLines: Math.round(name.getBoundingClientRect().height / lh),
+						left: Math.round(info.left - box.left),
+					};
+				});
+				return {
+					align: getComputedStyle(card).textAlign,
+					title: card.querySelector(".vsg-h-versions-title")?.textContent ?? "",
+					cardRight: Math.round(box.right),
+					rows,
+				};
+			}, size.w);
+			await browser.pause(300);
+			await (await browser.$(".vsg-health .vsg-h-versions")).scrollIntoView({ block: "center" });
+			await browser.saveScreenshot(path.join(RESULTS, `aviso-versoes-${size.name}.png`));
+			assert.ok(r, "o cartão do aviso não apareceu");
+			assert.equal(r.align, "left");
+			assert.equal(r.title, "Devices on different versions");
+			// Este aparelho primeiro (referência); depois o mais antigo; depois os mais novos, pelo nome.
+			assert.deepEqual(
+				r.rows.map((x) => [x.meta, x.version]),
+				[
+					["This device", r.rows[0].version],
+					["older", "0.1.1-beta.4"],
+					["newer", "0.1.1"],
+					["newer", "0.1.1"],
+					["newer", "0.1.1"],
+				],
+			);
+			assert.deepEqual(r.rows.slice(1).map((x) => x.name), [OLD_DEVICE, LONG_NAME, LONGEST_NAME, "Phone"]);
+			const rights = new Set(r.rows.map((x) => x.chipRight));
+			assert.equal(rights.size, 1, `chips alinhados à direita: ${[...rights].join("/")}`);
+			assert.ok([...rights][0] <= r.cardRight, "o chip fica dentro do cartão");
+			for (const x of r.rows) {
+				assert.ok(Math.abs(x.chipCenter) <= 2, `${x.name}: chip centralizado na linha (${x.chipCenter})`);
+				assert.equal(x.overlap, false, `${x.name}: nome não passa por baixo do chip`);
+				assert.ok(x.nameLines <= 2, `${x.name}: nome em no máximo 2 linhas`);
+			}
+			assert.equal(new Set(r.rows.map((x) => x.left)).size, 1, "nomes alinhados à esquerda");
+			for (let i = 1; i < r.rows.length; i++) assert.ok(r.rows[i].top > r.rows[i - 1].top, "um aparelho embaixo do outro");
 		});
 	}
 

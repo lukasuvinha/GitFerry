@@ -56,6 +56,32 @@ describe("Pausa com opções", function () {
 		await syncNow();
 	});
 
+	// Independe do idioma (roda também com E2E_LANG=pt_BR.UTF-8): mostra como o Obsidian desenha os campos nativos
+	// de data e hora no idioma do sistema. No PC o formato segue o idioma (en-US 12 h, pt-BR 24 h).
+	it("campos nativos: formato de data e hora no idioma do sistema (captura)", async function () {
+		await openPanel(412);
+		await (await browser.$('.vsg-health .vsg-h-main button[aria-haspopup="menu"]')).click();
+		await (await browser.$(".menu")).waitForDisplayed({ timeout: 5000 });
+		await (await browser.$$(".menu .menu-item"))[4].click();
+		const modal = await browser.$(".vsg-pause-modal");
+		await modal.waitForDisplayed({ timeout: 5000 });
+		const shown = await browser.executeObsidian(() => {
+			const [d, t] = [...document.querySelectorAll(".vsg-pause-modal input")] as HTMLInputElement[];
+			d.value = "2026-12-24";
+			t.value = "15:30";
+			return {
+				lang: navigator.language,
+				intlHour: new Intl.DateTimeFormat(undefined, { hour: "numeric" }).resolvedOptions().hourCycle,
+				valueSent: `${d.value} ${t.value}`,
+			};
+		});
+		console.log(`[e2e] campos nativos no idioma do sistema: ${JSON.stringify(shown)}`);
+		assert.equal(shown.valueSent, "2026-12-24 15:30", "o valor entregue não depende do formato da tela");
+		await browser.saveScreenshot(path.join(RESULTS, `pausa-personalizado-formato-${shown.lang}.png`));
+		await browser.keys("Escape");
+		await browser.waitUntil(async () => !(await modal.isExisting()) || !(await modal.isDisplayed()), { timeout: 5000 });
+	});
+
 	for (const size of [
 		{ name: "celular", w: 412 },
 		{ name: "pc", w: 1100 },
@@ -96,40 +122,101 @@ describe("Pausa com opções", function () {
 		await browser.waitUntil(async () => (await panelState()).paused === null, { timeout: 5000 });
 	});
 
-	it("Personalizado: valor inválido mostra o erro e não pausa; 2 h 30 min pausa", async function () {
-		await openPanel(412);
-		await (await mainButton("Pause")).click();
-		await pickMenu("Custom…");
-		const modal = await browser.$(".vsg-pause-modal");
-		await modal.waitForDisplayed({ timeout: 5000 });
-		const [hours, minutes] = await modal.$$("input");
-		await hours.setValue("0");
-		await minutes.setValue("0");
-		await browser.keys("Enter");
-		const err1 = await browser.$(".vsg-pause-error").getText();
-		assert.equal(err1, "Choose at least 1 minute.");
-		await hours.setValue("1.5");
-		await browser.keys("Enter");
-		assert.match(await browser.$(".vsg-pause-error").getText(), /whole numbers/);
-		await hours.setValue("200");
-		await minutes.setValue("0");
-		await browser.keys("Enter");
-		assert.match(await browser.$(".vsg-pause-error").getText(), /168 hours/);
-		await browser.saveScreenshot(path.join(RESULTS, "pausa-personalizado-erro.png"));
-		assert.equal((await panelState()).paused, null, "nada foi pausado com valor inválido");
-		await hours.setValue("2");
-		await minutes.setValue("30");
-		await browser.keys("Enter");
-		await browser.waitUntil(async () => (await panelState()).paused !== null, { timeout: 5000, timeoutMsg: "o personalizado não pausou" });
-		// eslint-disable-next-line @typescript-eslint/no-explicit-any
-		const until = await browser.executeObsidian(({ app }) => (app as any).plugins.plugins.gitferry.pausedUntil() as number);
-		const mins = Math.round((until - Date.now()) / 60_000);
-		assert.ok(mins >= 148 && mins <= 150, `≈150 min, veio ${mins}`);
-	});
+	for (const size of [
+		{ name: "celular", w: 412 },
+		{ name: "pc", w: 1100 },
+	]) {
+		it(`${size.name}: Personalizado abre campos nativos de data e hora, recusa passado e mais de 7 dias, e pausa até o horário escolhido`, async function () {
+			await openPanel(size.w);
+			await (await mainButton("Pause")).click();
+			await pickMenu("Custom…");
+			const modal = await browser.$(".vsg-pause-modal");
+			await modal.waitForDisplayed({ timeout: 5000 });
+			// O que o Obsidian desenhou: tipos nativos, limites do calendário e se o seletor do sistema pode ser aberto.
+			const info = await browser.executeObsidian(() => {
+				const [d, t] = [...document.querySelectorAll(".vsg-pause-modal input")] as HTMLInputElement[];
+				return {
+					types: [d.type, t.type],
+					min: d.min,
+					max: d.max,
+					showPicker: typeof (d as HTMLInputElement & { showPicker?: unknown }).showPicker === "function",
+					lang: navigator.language,
+					ua: navigator.userAgent.replace(/.*(Obsidian\/[0-9.]+).*(Chrome\/[0-9]+).*/, "$1 $2"),
+					width: Math.round(d.getBoundingClientRect().width),
+				};
+			});
+			console.log(`[e2e] campos nativos (${size.name}): ${JSON.stringify(info)}`);
+			assert.deepEqual(info.types, ["date", "time"]);
+			const today = await browser.executeObsidian(() => {
+				const n = new Date();
+				return `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, "0")}-${String(n.getDate()).padStart(2, "0")}`;
+			});
+			assert.equal(info.min, today, "o calendário começa hoje");
+			// Tocar no campo de hora (o seletor nativo abre por cima; a captura mostra o campo como o Obsidian o desenha).
+			await (await modal.$('input[type="time"]')).click();
+			await browser.saveScreenshot(path.join(RESULTS, `pausa-personalizado-${size.name}.png`));
+			await browser.keys("Escape");
+			if (!(await modal.isDisplayed())) {
+				await (await mainButton("Pause")).click();
+				await pickMenu("Custom…");
+				await modal.waitForDisplayed({ timeout: 5000 });
+			}
+			// Preenche como o seletor do sistema entrega: "AAAA-MM-DD" e "HH:MM" (24 h), qualquer que seja o formato na tela.
+			const fill = (date: string, time: string) =>
+				browser.executeObsidian((_o, dv: string, tv: string) => {
+					const [d, t] = [...document.querySelectorAll(".vsg-pause-modal input")] as HTMLInputElement[];
+					for (const [el, v] of [[d, dv], [t, tv]] as const) {
+						el.value = v;
+						el.dispatchEvent(new Event("input", { bubbles: true }));
+						el.dispatchEvent(new Event("change", { bubbles: true }));
+					}
+					t.focus();
+				}, date, time);
+			const at = (minutesFromNow: number) =>
+				browser.executeObsidian((_o, m: number) => {
+					const x = new Date(Date.now() + m * 60_000);
+					const p2 = (n: number) => String(n).padStart(2, "0");
+					return [`${x.getFullYear()}-${p2(x.getMonth() + 1)}-${p2(x.getDate())}`, `${p2(x.getHours())}:${p2(x.getMinutes())}`];
+				}, minutesFromNow);
+			const submit = async () => {
+				await browser.keys("Enter");
+				return browser.$(".vsg-pause-error").getText();
+			};
+			await fill("", "");
+			assert.equal(await submit(), "Choose a time.");
+			const [pd, pt] = await at(-5);
+			await fill(pd, pt);
+			assert.equal(await submit(), "Choose a time in the future.");
+			const [fd, ft] = await at(8 * 24 * 60);
+			await fill(fd, ft);
+			assert.match(await submit(), /^That is more than 7 days from now\. The latest is .+\.$/);
+			await browser.saveScreenshot(path.join(RESULTS, `pausa-personalizado-erro-${size.name}.png`));
+			assert.equal((await panelState()).paused, null, "nada foi pausado com valor inválido");
+			const [od, ot] = await at(150);
+			// No PC testa "data vazia = hoje" (só quando daqui a 2h30 ainda é hoje); no celular, data preenchida.
+			const emptyDate = size.name === "pc" && od === today;
+			await fill(emptyDate ? "" : od, ot);
+			await browser.keys("Enter");
+			await browser.waitUntil(async () => (await panelState()).paused !== null, { timeout: 5000, timeoutMsg: "o personalizado não pausou" });
+			// eslint-disable-next-line @typescript-eslint/no-explicit-any
+			const until = await browser.executeObsidian(({ app }) => (app as any).plugins.plugins.gitferry.pausedUntil() as number);
+			const end = await browser.executeObsidian((_o, u: number) => {
+				const x = new Date(u);
+				return `${String(x.getHours()).padStart(2, "0")}:${String(x.getMinutes()).padStart(2, "0")} ${x.getSeconds()}`;
+			}, until);
+			assert.equal(end, `${ot} 0`, "acaba exatamente na hora escolhida, segundo zero");
+			const state = await panelState();
+			assert.match(state.paused ?? "", /^Paused until /);
+			await browser.saveScreenshot(path.join(RESULTS, `pausa-personalizado-pausado-${size.name}.png`));
+			await (await mainButton("Resume")).click();
+			await browser.waitUntil(async () => (await panelState()).paused === null, { timeout: 5000 });
+		});
+	}
 
 	it("reinício: a pausa continua depois de reiniciar o Obsidian; Até eu retomar mostra sem prazo", async function () {
 		await openPanel(1100);
-		await (await mainButton("Resume")).click();
+		// Não depende do teste anterior: se ainda houver uma pausa, retoma antes de começar.
+		if ((await panelState()).buttons.includes("Resume")) await (await mainButton("Resume")).click();
 		await (await mainButton("Pause")).click();
 		await pickMenu("Until I resume");
 		await browser.waitUntil(async () => (await panelState()).paused === "Paused until you resume", { timeout: 5000 });

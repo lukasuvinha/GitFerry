@@ -336,3 +336,71 @@ export function deviceLines(row: DeviceRow, staleDays: number, tr: (key: string,
 	if (row.hidden === "stale") meta.push(tr("dev.hiddenStale", { n: staleDays }));
 	return { name: row.name, meta: meta.join(" · ") };
 }
+
+// ---------- aviso de versões diferentes ----------
+
+const NUM = "(0|[1-9][0-9]*)";
+const PRE_ID = "(?:0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*)";
+const SEMVER = new RegExp(`^${NUM}\\.${NUM}\\.${NUM}(?:-(${PRE_ID}(?:\\.${PRE_ID})*))?(?:\\+[0-9A-Za-z.-]+)?$`);
+
+/** Partes de uma versão semver ("0.1.1-beta.7"), ou null se não for uma. A versão vem dos commits de outros aparelhos: texto de fora. */
+function parseVersion(v: string): { core: number[]; pre: string[] } | null {
+	if (v.length > 64) return null;
+	const m = SEMVER.exec(v);
+	if (!m) return null;
+	const core = [Number(m[1]), Number(m[2]), Number(m[3])];
+	if (!core.every(Number.isSafeInteger)) return null;
+	return { core, pre: m[4] ? m[4].split(".") : [] };
+}
+
+/**
+ * Compara duas versões pela regra do semver: números como números (beta.10 > beta.9), a versão final é mais
+ * nova que as betas dela, e o "+build" não conta. 1 = a mais nova, -1 = a mais antiga, 0 = iguais, null = uma
+ * delas não é versão (nunca lança erro: aí o aviso só diz "diferente", sem chamar de antiga ou nova).
+ */
+export function compareVersions(a: string, b: string): -1 | 0 | 1 | null {
+	const x = parseVersion(a);
+	const y = parseVersion(b);
+	if (!x || !y) return null;
+	for (let i = 0; i < 3; i++) if (x.core[i] !== y.core[i]) return x.core[i] > y.core[i] ? 1 : -1;
+	if (!x.pre.length || !y.pre.length) return x.pre.length === y.pre.length ? 0 : x.pre.length ? -1 : 1;
+	for (let i = 0; i < Math.max(x.pre.length, y.pre.length); i++) {
+		const p = x.pre[i];
+		const q = y.pre[i];
+		if (p === undefined) return -1;
+		if (q === undefined) return 1;
+		if (p === q) continue;
+		const pn = /^[0-9]+$/.test(p);
+		const qn = /^[0-9]+$/.test(q);
+		if (pn && qn) return Number(p) > Number(q) ? 1 : -1;
+		if (pn !== qn) return pn ? -1 : 1;
+		return p > q ? 1 : -1;
+	}
+	return 0;
+}
+
+export interface VersionRow {
+	name: string;
+	version: string;
+	/** this = este aparelho (a referência); older/newer = em relação a este; other = não dá para comparar. */
+	state: "this" | "older" | "newer" | "other";
+}
+
+/**
+ * As linhas do aviso: este aparelho primeiro (a referência), depois os outros do mais antigo para o mais novo
+ * (quem mais precisa atualizar aparece antes), empate pelo nome; versões que não dá para comparar no fim.
+ * Sem outro aparelho com versão diferente, nenhuma linha (e nenhum aviso).
+ */
+export function versionRows(mismatch: readonly (readonly [string, string])[], thisDevice: string, mine: string): VersionRow[] {
+	if (!mismatch.length) return [];
+	const others = mismatch.map(([name, version]): VersionRow & { cmp: number | null } => {
+		const c = compareVersions(version, mine);
+		return { name, version, cmp: c, state: c === null ? "other" : c < 0 ? "older" : c > 0 ? "newer" : "other" };
+	});
+	others.sort((a, b) => {
+		if ((a.state === "other") !== (b.state === "other")) return a.state === "other" ? 1 : -1;
+		const v = a.state === "other" ? 0 : (compareVersions(a.version, b.version) ?? 0);
+		return v || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0);
+	});
+	return [{ name: thisDevice, version: mine, state: "this" }, ...others.map(({ name, version, state }) => ({ name, version, state }))];
+}

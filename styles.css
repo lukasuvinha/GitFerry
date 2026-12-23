@@ -1060,8 +1060,72 @@
 	min-height: 40px;
 	font-size: var(--font-ui-medium);
 }
+/* Campos nativos de data e hora: o ícone e o calendário do sistema seguem o tema (claro/escuro) do Obsidian. */
+.theme-light .vsg-pause-field input {
+	color-scheme: light;
+}
+.theme-dark .vsg-pause-field input {
+	color-scheme: dark;
+}
 .vsg-pause-error {
 	min-height: 1.5em;
 	margin-top: var(--size-4-2);
 	color: var(--text-error);
+}
+
+/* Aviso de versões diferentes: cartão do Material 3 (superfície tonal, cantos de 12px), alinhado à esquerda,
+   um aparelho por linha com a versão num chip à direita. O estado (mais antiga/mais nova) também vai em texto. */
+.vsg-h-versions {
+	text-align: left;
+	margin: var(--size-4-2) 0 var(--size-4-3);
+	padding: var(--size-4-3) var(--size-4-4);
+	border-radius: 12px;
+	background: var(--background-secondary);
+	border: 1px solid var(--background-modifier-border);
+}
+.vsg-h-versions-head {
+	display: flex;
+	align-items: center;
+	gap: var(--size-4-2);
+}
+.vsg-h-versions-icon {
+	display: inline-flex;
+	color: var(--text-warning);
+}
+.vsg-h-versions-title {
+	font-weight: var(--font-semibold);
+}
+.vsg-h-versions-hint {
+	margin: var(--size-4-1) 0 var(--size-4-2);
+}
+.vsg-h-versions-list {
+	list-style: none;
+	margin: 0;
+	padding: 0;
+}
+.vsg-h-version-row {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--size-4-3);
+	min-height: 48px;
+	padding: var(--size-4-1) 0;
+	border-top: 1px solid var(--background-modifier-border);
+}
+.vsg-h-version-chip {
+	flex: none;
+	padding: 2px var(--size-4-2);
+	border-radius: 8px;
+	font-family: var(--font-monospace);
+	font-size: var(--font-ui-smaller);
+	border: 1px solid var(--background-modifier-border);
+	color: var(--text-normal);
+}
+.vsg-h-version-row.is-older .vsg-h-version-chip {
+	border-color: var(--text-warning);
+	font-weight: var(--font-semibold);
+}
+.vsg-h-version-row.is-newer .vsg-h-version-chip {
+	border-color: var(--text-accent);
+	font-weight: var(--font-semibold);
 }
