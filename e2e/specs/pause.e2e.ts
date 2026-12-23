@@ -6,6 +6,7 @@ import { describe, it, before } from "mocha";
 import assert from "node:assert/strict";
 import * as path from "node:path";
 import { connectFakeGitHub, syncNow } from "../support/gitferry.ts";
+import { minuteOf, pickerState, settle, wheel, wheelHour24 } from "../support/picker.ts";
 
 const RESULTS = process.env.E2E_RESULTS ?? path.resolve("e2e/results");
 
@@ -56,28 +57,25 @@ describe("Pausa com opções", function () {
 		await syncNow();
 	});
 
-	// Independe do idioma (roda também com E2E_LANG=pt_BR.UTF-8): mostra como o Obsidian desenha os campos nativos
-	// de data e hora no idioma do sistema. No PC o formato segue o idioma (en-US 12 h, pt-BR 24 h).
-	it("campos nativos: formato de data e hora no idioma do sistema (captura)", async function () {
+	// Independe do idioma (roda também com E2E_LANG=pt_BR.UTF-8): a roleta de AM/PM só aparece quando o idioma
+	// do sistema usa 12 horas (en-US sim, pt-BR não), e os dias da semana seguem o idioma.
+	it("seletor: formato 12/24 h e dias da semana no idioma do sistema (captura)", async function () {
 		await openPanel(412);
 		await (await browser.$('.vsg-health .vsg-h-main button[aria-haspopup="menu"]')).click();
 		await (await browser.$(".menu")).waitForDisplayed({ timeout: 5000 });
 		await (await browser.$$(".menu .menu-item"))[4].click();
 		const modal = await browser.$(".vsg-pause-modal");
 		await modal.waitForDisplayed({ timeout: 5000 });
-		const shown = await browser.executeObsidian(() => {
-			const [d, t] = [...document.querySelectorAll(".vsg-pause-modal input")] as HTMLInputElement[];
-			d.value = "2026-12-24";
-			t.value = "15:30";
-			return {
-				lang: navigator.language,
-				intlHour: new Intl.DateTimeFormat(undefined, { hour: "numeric" }).resolvedOptions().hourCycle,
-				valueSent: `${d.value} ${t.value}`,
-			};
-		});
-		console.log(`[e2e] campos nativos no idioma do sistema: ${JSON.stringify(shown)}`);
-		assert.equal(shown.valueSent, "2026-12-24 15:30", "o valor entregue não depende do formato da tela");
-		await browser.saveScreenshot(path.join(RESULTS, `pausa-personalizado-formato-${shown.lang}.png`));
+		await settle();
+		const shown = await browser.executeObsidian(() => ({
+			lang: navigator.language,
+			hourCycle: (new Intl.DateTimeFormat(undefined, { hour: "numeric" }).resolvedOptions() as { hourCycle?: string }).hourCycle,
+			wheels: document.querySelectorAll(".vsg-pause-modal .vsg-wheel").length,
+			weekdays: [...document.querySelectorAll(".vsg-pause-modal .vsg-cal-wd")].map((e) => e.textContent ?? "").join(""),
+		}));
+		console.log(`[e2e] seletor no idioma do sistema: ${JSON.stringify(shown)}`);
+		assert.equal(shown.wheels, shown.hourCycle === "h12" || shown.hourCycle === "h11" ? 3 : 2, "AM/PM só com 12 horas");
+		await browser.saveScreenshot(path.join(RESULTS, `pausa-calendario-formato-${shown.lang}.png`));
 		await browser.keys("Escape");
 		await browser.waitUntil(async () => !(await modal.isExisting()) || !(await modal.isDisplayed()), { timeout: 5000 });
 	});
@@ -126,92 +124,146 @@ describe("Pausa com opções", function () {
 		{ name: "celular", w: 412 },
 		{ name: "pc", w: 1100 },
 	]) {
-		it(`${size.name}: Personalizado abre campos nativos de data e hora, recusa passado e mais de 7 dias, e pausa até o horário escolhido`, async function () {
+		it(`${size.name}: Personalizado mostra o calendário e as roletas; teclado, roda do mouse e arrastar escolhem; pausa até o horário escolhido`, async function () {
 			await openPanel(size.w);
 			await (await mainButton("Pause")).click();
 			await pickMenu("Custom…");
 			const modal = await browser.$(".vsg-pause-modal");
 			await modal.waitForDisplayed({ timeout: 5000 });
-			// O que o Obsidian desenhou: tipos nativos, limites do calendário e se o seletor do sistema pode ser aberto.
-			const info = await browser.executeObsidian(() => {
-				const [d, t] = [...document.querySelectorAll(".vsg-pause-modal input")] as HTMLInputElement[];
-				return {
-					types: [d.type, t.type],
-					min: d.min,
-					max: d.max,
-					showPicker: typeof (d as HTMLInputElement & { showPicker?: unknown }).showPicker === "function",
-					lang: navigator.language,
-					ua: navigator.userAgent.replace(/.*(Obsidian\/[0-9.]+).*(Chrome\/[0-9]+).*/, "$1 $2"),
-					width: Math.round(d.getBoundingClientRect().width),
-				};
+			await settle();
+			let s = await pickerState();
+			// Ao abrir: hoje selecionado (ou amanhã, se a próxima hora cheia já é amanhã), próxima hora cheia.
+			const nextHour = await browser.executeObsidian(() => {
+				const d = new Date();
+				d.setMinutes(0, 0, 0);
+				d.setHours(d.getHours() + 1);
+				return { h: d.getHours(), day: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}` };
 			});
-			console.log(`[e2e] campos nativos (${size.name}): ${JSON.stringify(info)}`);
-			assert.deepEqual(info.types, ["date", "time"]);
-			const today = await browser.executeObsidian(() => {
-				const n = new Date();
-				return `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, "0")}-${String(n.getDate()).padStart(2, "0")}`;
-			});
-			assert.equal(info.min, today, "o calendário começa hoje");
-			// Tocar no campo de hora (o seletor nativo abre por cima; a captura mostra o campo como o Obsidian o desenha).
-			await (await modal.$('input[type="time"]')).click();
-			await browser.saveScreenshot(path.join(RESULTS, `pausa-personalizado-${size.name}.png`));
-			await browser.keys("Escape");
-			if (!(await modal.isDisplayed())) {
-				await (await mainButton("Pause")).click();
-				await pickMenu("Custom…");
-				await modal.waitForDisplayed({ timeout: 5000 });
-			}
-			// Preenche como o seletor do sistema entrega: "AAAA-MM-DD" e "HH:MM" (24 h), qualquer que seja o formato na tela.
-			const fill = (date: string, time: string) =>
-				browser.executeObsidian((_o, dv: string, tv: string) => {
-					const [d, t] = [...document.querySelectorAll(".vsg-pause-modal input")] as HTMLInputElement[];
-					for (const [el, v] of [[d, dv], [t, tv]] as const) {
-						el.value = v;
-						el.dispatchEvent(new Event("input", { bubbles: true }));
-						el.dispatchEvent(new Event("change", { bubbles: true }));
-					}
-					t.focus();
-				}, date, time);
-			const at = (minutesFromNow: number) =>
-				browser.executeObsidian((_o, m: number) => {
-					const x = new Date(Date.now() + m * 60_000);
-					const p2 = (n: number) => String(n).padStart(2, "0");
-					return [`${x.getFullYear()}-${p2(x.getMonth() + 1)}-${p2(x.getDate())}`, `${p2(x.getHours())}:${p2(x.getMinutes())}`];
-				}, minutesFromNow);
-			const submit = async () => {
-				await browser.keys("Enter");
-				return browser.$(".vsg-pause-error").getText();
-			};
-			await fill("", "");
-			assert.equal(await submit(), "Choose a time.");
-			const [pd, pt] = await at(-5);
-			await fill(pd, pt);
-			assert.equal(await submit(), "Choose a time in the future.");
-			const [fd, ft] = await at(8 * 24 * 60);
-			await fill(fd, ft);
-			assert.match(await submit(), /^That is more than 7 days from now\. The latest is .+\.$/);
-			await browser.saveScreenshot(path.join(RESULTS, `pausa-personalizado-erro-${size.name}.png`));
-			assert.equal((await panelState()).paused, null, "nada foi pausado com valor inválido");
-			const [od, ot] = await at(150);
-			// No PC testa "data vazia = hoje" (só quando daqui a 2h30 ainda é hoje); no celular, data preenchida.
-			const emptyDate = size.name === "pc" && od === today;
-			await fill(emptyDate ? "" : od, ot);
-			await browser.keys("Enter");
+			assert.equal(s.selectedDay, nextHour.day, "dia inicial");
+			assert.equal(wheelHour24(s), nextHour.h, "hora inicial");
+			assert.equal(minuteOf(s), 0);
+			assert.deepEqual(s.wheels.map((w) => w.label), ["Hour", "Minute", "AM or PM"], "en-US: 12 h com AM/PM depois da hora");
+			assert.match(s.summary, /^Until /);
+			// Dias: só de hoje até 7 dias à frente ficam habilitados; o mês anterior não abre.
+			assert.deepEqual(s.enabled, s.expected, "dias habilitados = hoje até 7 dias");
+			assert.equal(s.prevDisabled, true, "não dá para voltar ao mês passado");
+			await browser.saveScreenshot(path.join(RESULTS, `pausa-calendario-${size.name}.png`));
+
+			// Teclado no calendário: seta para a direita escolhe o dia seguinte.
+			await (await modal.$(".vsg-cal-day.is-selected")).click();
+			const before = (await pickerState()).selectedDay;
+			await browser.keys("ArrowRight");
+			s = await pickerState();
+			assert.notEqual(s.selectedDay, before, "a seta mudou o dia");
+			const tomorrowOrNext = s.selectedDay;
+
+			// Teclado na roleta da hora: seta para baixo = próxima hora.
+			const i0 = s.wheels.find((w) => w.label === "Hour")!.now;
+			await (await wheel("Hour")).click();
+			await browser.keys("ArrowDown");
+			await settle();
+			s = await pickerState();
+			assert.equal(s.wheels.find((w) => w.label === "Hour")!.now, Math.min(i0 + 1, 11), "seta para baixo anda 1 hora");
+
+			// Roda do mouse na roleta dos minutos: um "clique" da roda = 1 minuto.
+			const m0 = minuteOf(s);
+			await browser.action("wheel").scroll({ origin: await wheel("Minute"), deltaY: 100 }).perform();
+			await settle();
+			s = await pickerState();
+			assert.equal(minuteOf(s), m0 + 1, "a roda anda 1 minuto");
+
+			// Arrastar com o mouse na roleta dos minutos: 2 itens (80 px) para cima = +2 minutos.
+			const m1 = minuteOf(s);
+			const mw = await wheel("Minute");
+			await browser
+				.action("pointer", { parameters: { pointerType: "mouse" } })
+				.move({ origin: mw })
+				.down()
+				.move({ origin: mw, y: -40, duration: 100 })
+				.move({ origin: mw, y: -80, duration: 100 })
+				.up()
+				.perform();
+			await settle();
+			s = await pickerState();
+			assert.equal(minuteOf(s), m1 + 2, "arrastar 80 px sobe 2 itens");
+
+			// Pausa: o fim é exatamente o dia e a hora das roletas.
+			const wantH = wheelHour24(s);
+			const wantM = minuteOf(s);
+			await (await modal.$("button.mod-cta")).click();
 			await browser.waitUntil(async () => (await panelState()).paused !== null, { timeout: 5000, timeoutMsg: "o personalizado não pausou" });
-			// eslint-disable-next-line @typescript-eslint/no-explicit-any
-			const until = await browser.executeObsidian(({ app }) => (app as any).plugins.plugins.gitferry.pausedUntil() as number);
-			const end = await browser.executeObsidian((_o, u: number) => {
-				const x = new Date(u);
-				return `${String(x.getHours()).padStart(2, "0")}:${String(x.getMinutes()).padStart(2, "0")} ${x.getSeconds()}`;
-			}, until);
-			assert.equal(end, `${ot} 0`, "acaba exatamente na hora escolhida, segundo zero");
-			const state = await panelState();
-			assert.match(state.paused ?? "", /^Paused until /);
-			await browser.saveScreenshot(path.join(RESULTS, `pausa-personalizado-pausado-${size.name}.png`));
+			const end = await browser.executeObsidian(({ app }) => {
+				// eslint-disable-next-line @typescript-eslint/no-explicit-any
+				const d = new Date((app as any).plugins.plugins.gitferry.pausedUntil() as number);
+				return { day: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`, h: d.getHours(), m: d.getMinutes(), s: d.getSeconds() };
+			});
+			assert.deepEqual(end, { day: tomorrowOrNext, h: wantH, m: wantM, s: 0 });
+			await browser.saveScreenshot(path.join(RESULTS, `pausa-calendario-pausado-${size.name}.png`));
 			await (await mainButton("Resume")).click();
 			await browser.waitUntil(async () => (await panelState()).paused === null, { timeout: 5000 });
 		});
 	}
+
+	it("Personalizado: hora no passado e mais de 7 dias são recusados com mensagem, sem pausar", async function () {
+		await openPanel(412);
+		await (await mainButton("Pause")).click();
+		await pickMenu("Custom…");
+		const modal = await browser.$(".vsg-pause-modal");
+		await modal.waitForDisplayed({ timeout: 5000 });
+		await settle();
+		// Hoje às 12:00 AM (meia-noite) já passou: Home em todas as roletas.
+		await (await modal.$$(".vsg-cal-day:not([disabled])"))[0].click();
+		for (const label of ["Hour", "Minute", "AM or PM"]) {
+			await (await wheel(label)).click();
+			await browser.keys("Home");
+		}
+		await settle();
+		await (await modal.$("button.mod-cta")).click();
+		assert.equal((await pickerState()).errorText, "Choose a time in the future.");
+		// O último dia permitido às 11:59 PM passa de 7 dias.
+		if (!(await pickerState()).nextDisabled) await (await modal.$$(".vsg-cal-arrow"))[1].click();
+		const enabled = await modal.$$(".vsg-cal-day:not([disabled])");
+		await enabled[enabled.length - 1].click();
+		for (const label of ["Hour", "Minute", "AM or PM"]) {
+			await (await wheel(label)).click();
+			await browser.keys("End");
+		}
+		await settle();
+		await (await modal.$("button.mod-cta")).click();
+		assert.match((await pickerState()).errorText, /^That is more than 7 days from now\. The latest is .+\.$/);
+		await browser.saveScreenshot(path.join(RESULTS, "pausa-calendario-erro.png"));
+		assert.equal((await panelState()).paused, null, "nada foi pausado");
+		// Tema escuro: as cores vêm do tema do Obsidian; o texto do dia escolhido e dos dias comuns tem contraste AA.
+		const contrast = await browser.executeObsidian(({ app }) => {
+			// eslint-disable-next-line @typescript-eslint/no-explicit-any
+			(app as any).changeTheme("obsidian");
+			const rgb = (c: string) => (c.match(/[0-9.]+/g) ?? ["0", "0", "0"]).slice(0, 3).map(Number);
+			const lum = (c: string) => {
+				const [r, g, b] = rgb(c).map((v) => {
+					const x = v / 255;
+					return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4;
+				});
+				return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+			};
+			const ratio = (a: string, b: string) => {
+				const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p);
+				return Math.round(((x + 0.05) / (y + 0.05)) * 10) / 10;
+			};
+			const modalBg = getComputedStyle(document.querySelector(".modal") as HTMLElement).backgroundColor;
+			const sel = getComputedStyle(document.querySelector(".vsg-pause-modal .vsg-cal-day.is-selected") as HTMLElement);
+			const day = getComputedStyle(document.querySelector(".vsg-pause-modal .vsg-cal-day:not([disabled]):not(.is-selected)") as HTMLElement);
+			return { dark: document.body.classList.contains("theme-dark"), selected: ratio(sel.color, sel.backgroundColor), day: ratio(day.color, modalBg) };
+		});
+		await browser.pause(300);
+		await browser.saveScreenshot(path.join(RESULTS, "pausa-calendario-escuro.png"));
+		// eslint-disable-next-line @typescript-eslint/no-explicit-any
+		await browser.executeObsidian(({ app }) => (app as any).changeTheme("moonstone"));
+		console.log(`[e2e] contraste no tema escuro: ${JSON.stringify(contrast)}`);
+		assert.equal(contrast.dark, true);
+		assert.ok(contrast.day >= 4.5, `dia comum: ${contrast.day}:1`);
+		assert.ok(contrast.selected >= 3, `dia escolhido: ${contrast.selected}:1`);
+		await browser.keys("Escape");
+	});
 
 	it("reinício: a pausa continua depois de reiniciar o Obsidian; Até eu retomar mostra sem prazo", async function () {
 		await openPanel(1100);

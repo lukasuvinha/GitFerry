@@ -44,6 +44,7 @@ npm run e2e:obsidian                                   # precisa do Docker
 E2E_VERSIONS=latest npm run e2e:obsidian               # só o Obsidian mais novo
 E2E_TZ=Asia/Tokyo npm run e2e:obsidian                 # outro fuso (padrão UTC), por exemplo para testar a pausa antes das 8h
 E2E_LANG=pt_BR.UTF-8 npm run e2e:obsidian              # outro idioma do sistema: o Obsidian o segue, então só os testes que não dependem do idioma passam
+E2E_MOBILE=0 npm run e2e:obsidian                      # pula a rodada de celular emulado (interface de celular do Obsidian em 412x915 com toque, *.mobile.e2e.ts)
 E2E_PLUGIN_BUILD=caminho/do/build npm run e2e:obsidian # testa outro build (main.js, manifest.json, styles.css)
 ```
 
