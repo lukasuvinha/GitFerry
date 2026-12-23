@@ -1,6 +1,6 @@
 {
   "name": "gitferry",
-  "version": "0.1.1-beta.7",
+  "version": "0.1.1-beta.8",
   "description": "Obsidian plugin: sync and back up a vault with a private GitHub repository on desktop and mobile",
   "author": "lukasuvinha",
   "homepage": "https://github.com/lukasuvinha/GitFerry#readme",

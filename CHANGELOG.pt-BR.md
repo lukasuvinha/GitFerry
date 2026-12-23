@@ -2,11 +2,47 @@
 
 [English](CHANGELOG.md) · **Português (Brasil)**
 
-## Unreleased
+## 0.1.1-beta.8 (2026-12-23)
+
+> **Beta (pre-release).** Faça backup do seu cofre e teste antes num cofre de teste.
+
+> **Token.** Nos nossos testes no Android, um token **fine-grained** não sincronizou, e um token **clássico** funcionou bem. Com um token fine-grained, confira **Repository access** (o repositório do seu cofre selecionado) e **Contents: Read and write**. Com um token clássico, use só o escopo `repo` e uma validade curta, e revogue o token quando parar de testar.
+
+> **Atualizando da 0.1.1-beta.5 ou anterior no celular:** desde a 0.1.1-beta.6 o limite padrão do celular é 20 MB por arquivo (era 25 MB para downloads). Um arquivo de 20 a 25 MB que o celular já tinha baixado fica suspenso ali: nada se perde, e aumentar o limite do celular para 25 mantém o sync dele.
 
 **Painel de status**
 - **A pausa personalizada escolhe o momento em que acaba.** *Personalizado…* no menu **Pausar** agora pede a data e a hora em que a sincronização automática volta, com o calendário e o relógio do próprio aparelho (no formato dele, como 24 horas ou AM/PM), em vez de horas e minutos. Data vazia é hoje. Um horário no passado (ou o minuto atual) é recusado, e também qualquer um a mais de 7 dias, com o último horário permitido na mensagem. As outras quatro opções não mudaram.
 - **Aviso de versões diferentes mais claro.** Em vez de uma frase comprida, um cartão mostra este aparelho primeiro e depois cada um dos outros numa linha, com a versão num chip à direita e a palavra *mais antiga* ou *mais nova*, do mais antigo para o mais novo, no celular e no computador.
+
+**Testando o Personalizado… da pausa** (celular Android e computador)
+1. Toque em **Pausar** → **Personalizado…**: uma janela pede **Data** e **Hora**.
+2. Toque em **Data**: abre o calendário do próprio aparelho. Dias a mais de 7 dias não podem ser escolhidos (no computador, mês e ano podem aparecer cinza e fixos quando os 7 dias cabem no mesmo mês: é esperado).
+3. Toque em **Hora**: abre o relógio do próprio aparelho. No Android ele deve seguir o ajuste de 24 horas do celular; no computador segue o idioma do sistema (12 horas com AM/PM em inglês, 24 horas em português). Anote o que aparece.
+4. Deixe a data vazia, escolha uma hora daqui a alguns minutos e toque em **Pausar**: o cartão de status diz *Pausado até* essa hora, hoje.
+5. Escolha uma hora que já passou hoje: aparece *Escolha um horário no futuro.* e nada é pausado. Deixe a hora vazia: *Escolha a hora.*
+6. Escolha uma data daqui a 7 dias e uma hora depois da atual: a mensagem diz que passa de 7 dias e mostra o último horário permitido.
+7. Escolha amanhã às 9:00: o cartão diz *Pausado até* com o dia de amanhã. Toque em **Retomar**.
+8. Se algum campo **não** abrir um seletor (só teclado, ou nada), anote qual campo e em qual aparelho.
+
+**Testando o aviso de versões** (aparelhos em versões diferentes)
+1. Deixe um aparelho na 0.1.1-beta.7 (ou anterior) e atualize outro para a 0.1.1-beta.8; sincronize os dois.
+2. Abra o painel de status no aparelho atualizado: em *Dispositivos*, um cartão *Dispositivos em versões diferentes* mostra **este aparelho primeiro**, depois os outros, **do mais antigo para o mais novo**, um por linha.
+3. Cada linha tem o nome à esquerda (nomes longos ocupam no máximo duas linhas) e a versão num **chip** à direita, alinhado com os outros chips; embaixo do nome aparece *mais antiga* ou *mais nova*.
+4. Mude para o **tema escuro** (Configurações → Aparência): o cartão, os chips e o ícone de aviso continuam legíveis.
+5. A lista de dispositivos abaixo do cartão repete os mesmos aparelhos com versão e último sync. Diga se a repetição incomoda.
+6. Atualize todos os aparelhos para a 0.1.1-beta.8 e sincronize: o cartão some.
+
+**Testando o limite de 20 MB no celular** (num cofre de teste, no celular)
+1. Coloque um arquivo maior que 20 MB no repositório (pelo computador) e sincronize o celular: ele não é baixado, e o painel de status mostra o arquivo com o motivo. Nada é apagado.
+2. Copie um arquivo maior que 20 MB para o cofre no celular e sincronize: ele não é enviado, e o painel diz que a sincronização dele está suspensa e como liberar.
+3. Renomeie ou apague esse arquivo no celular e sincronize: o repositório e os outros aparelhos continuam com ele.
+
+**Testando no Windows** (num cofre de teste, não no seu cofre de verdade)
+1. Instale com a linha do PowerShell do README (ela confere o `SHA256SUMS`), ou pelo BRAT.
+2. Faça o primeiro sync com um repositório que já existe e confira que notas, pastas e anexos chegam.
+3. Edite uma nota no Windows e noutro aparelho, sincronize os dois e confira a junção.
+4. Noutro aparelho, renomeie uma nota para um nome que o Windows não aceita (como `a:b.md`): o Windows mantém o nome antigo e o painel de status mostra o nome a corrigir.
+5. Experimente também no Windows o **Personalizado…** (qual formato de hora o Windows mostra?), o cartão de versões e o **tema escuro**.
 
 ## 0.1.1-beta.7 (2026-12-23)
 

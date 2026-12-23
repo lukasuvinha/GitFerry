@@ -2,11 +2,47 @@
 
 **English** · [Português (Brasil)](CHANGELOG.pt-BR.md)
 
-## Unreleased
+## 0.1.1-beta.8 (2026-12-23)
+
+> **Beta (pre-release).** Keep a backup of your vault and try it on a test vault first.
+
+> **Token.** In our Android tests a **fine-grained** token did not sync, and a **classic** token worked well. With a fine-grained token, check **Repository access** (your vault repository selected) and **Contents: Read and write**. With a classic token, use only the `repo` scope and a short expiration, and revoke it when you stop testing.
+
+> **Updating from 0.1.1-beta.5 or earlier on a phone:** the phone's default limit is 20 MB per file since 0.1.1-beta.6 (it was 25 MB for downloads). A file of 20 to 25 MB that the phone already downloaded is suspended there: nothing is lost, and raising the phone's limit to 25 keeps syncing it.
 
 **Status panel**
 - **Custom pause picks the moment it ends.** *Custom…* in the **Pause** menu now asks for the date and time automatic sync comes back, with the device's own calendar and clock (they show the device's format, such as 24-hour or AM/PM), instead of hours and minutes. An empty date means today. A time in the past (or the current minute) is refused, and so is anything more than 7 days ahead, with the latest allowed time in the message. The other four choices are unchanged.
 - **Clearer warning when devices run different versions.** Instead of one long sentence, a card lists this device first and then each other device on its own line, with its version in a chip on the right and the word *older* or *newer*, oldest first, on the phone and on the computer.
+
+**Testing Custom… in the pause menu** (Android phone and computer)
+1. Tap **Pause** → **Custom…**: a dialog asks for a **Date** and a **Time**.
+2. Tap **Date**: the device's own calendar opens. Days more than 7 days ahead can't be picked (on the computer, month and year may look grey and fixed when the 7 days fit in the same month: that is expected).
+3. Tap **Time**: the device's own clock opens. On Android it should follow the phone's 24-hour setting; on the computer it follows the system language (12-hour with AM/PM in English, 24-hour in Portuguese). Note what you see.
+4. Leave the date empty, pick a time a few minutes ahead and tap **Pause**: the status card says *Paused until* that time, today.
+5. Pick a time that already passed today: *Choose a time in the future.* appears and nothing is paused. Leave the time empty: *Choose a time.*
+6. Pick a date 7 days ahead and a time later than now: the message says it is more than 7 days and shows the latest allowed time.
+7. Pick tomorrow at 9:00: the card says *Paused until* with tomorrow's day. Tap **Resume**.
+8. If a field does **not** open a picker (only a keyboard, or nothing), write down which field and on which device.
+
+**Testing the version warning** (devices on different versions)
+1. Keep one device on 0.1.1-beta.7 (or older) and update another to 0.1.1-beta.8; sync both.
+2. Open the status panel on the updated device: under *Devices*, a card *Devices on different versions* lists **this device first**, then the others, **oldest first**, one per line.
+3. Each row has the name on the left (long names take at most two lines) and the version in a **chip** on the right, aligned with the other chips; under the name it says *older* or *newer*.
+4. Switch to the **dark theme** (Settings → Appearance): the card, the chips and the warning icon stay readable.
+5. The device list below the card repeats the same devices with their version and last sync. Tell us if the repetition bothers you.
+6. Update every device to 0.1.1-beta.8 and sync: the card disappears.
+
+**Testing the 20 MB phone limit** (a test vault, on a phone)
+1. Put a file larger than 20 MB in the repository (from a computer) and sync the phone: it is not downloaded, and the status panel lists it with the reason. Nothing is deleted.
+2. Copy a file larger than 20 MB into the vault on the phone and sync: it is not sent, and the panel says sync of that file is suspended and how to release it.
+3. Rename or delete that file on the phone and sync: the repository and your other devices still have it.
+
+**Testing on Windows** (a test vault, not your real one)
+1. Install with the PowerShell line in the README (it checks `SHA256SUMS`), or with BRAT.
+2. Run the first sync with an existing repository and check that notes, folders and attachments arrive.
+3. Edit a note on Windows and on another device, sync both, and check the merge.
+4. Rename a note to a name Windows can't store on another device (such as `a:b.md`): Windows keeps the old name and the status panel lists the name to fix.
+5. Try **Custom…** (which time format does Windows show?), the version card and the **dark theme** on Windows too.
 
 ## 0.1.1-beta.7 (2026-12-23)
 

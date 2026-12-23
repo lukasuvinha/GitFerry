@@ -1,7 +1,7 @@
 {
   "id": "gitferry",
   "name": "GitFerry",
-  "version": "0.1.1-beta.7",
+  "version": "0.1.1-beta.8",
   "minAppVersion": "1.11.4",
   "description": "Sync and back up your vault with a private GitHub repository on desktop and mobile. No Git install needed. Smart merging, version history and optional end-to-end encryption.",
   "author": "lukasuvinha",
