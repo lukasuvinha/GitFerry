@@ -4,6 +4,11 @@
 
 ## Unreleased
 
+**Status panel**
+- **Device list fixed for long names.** A long device name no longer pushes the **⋮** button below it: each row shows the name (up to two lines), then the plugin version and last sync on a second line (for example *0.1.1-beta.4 · 20 h ago*), and the ⋮ stays at the right, centered, on phones and on desktop. *This device* moved to that second line.
+- **Review** lost its ellipsis (*Review…* is now *Review*).
+- **Pause with choices, still one button.** **Pause** opens a menu: 30 minutes, 1 hour, until tomorrow at 8:00 (device time; before 8:00 it reads *Until 8:00* and ends that same morning), until I resume, or custom (hours and minutes, 1 minute to 7 days; invalid values are refused with a message). While paused, the status card says until when (*Paused until 15:30*) and the button becomes **Resume**. The same menu is in *This device only*. The pause survives restarting Obsidian and ends by itself; with an automatic sync on, GitFerry syncs as soon as it ends.
+
 **Project**
 - **Dependabot** watches dependencies: security alerts and fixes, plus weekly update pull requests for npm and GitHub Actions, grouped and with a 7-day wait for new releases. Nothing changes in the plugin itself.
 

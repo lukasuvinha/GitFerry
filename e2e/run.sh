@@ -27,5 +27,6 @@ docker run --rm \
   -e OBSIDIAN_CACHE=/cache \
   -e E2E_RESULTS=/results \
   -e E2E_VERSIONS="${E2E_VERSIONS:-earliest latest}" \
+  -e TZ="${E2E_TZ:-UTC}" \
   "${PLUGIN_ARGS[@]}" \
   gitferry-e2e bash e2e/run-inside.sh

@@ -1,6 +1,7 @@
 import { apiVersion, debounce, Debouncer, getIcon, normalizePath, Notice, Platform, Plugin, setIcon, TAbstractFile, TFile, TFolder } from "obsidian";
 import { parseDeviceScope } from "./device-scope.ts";
 import { pendingPaths } from "./pending.ts";
+import { pauseUntilText, readPausedUntil } from "./pause.ts";
 import { GITHUB_API, HOSTS, makeRemote } from "./hosts.ts";
 import type { Remote } from "./remote.ts";
 import { HEALTH_VIEW, HealthView } from "./health.ts";
@@ -400,10 +401,8 @@ export default class VaultSyncPlugin extends Plugin implements SyncHost {
 
 	/** Automatic syncs are paused until this time (epoch ms; Infinity = until resumed). Manual syncs still run. */
 	pausedUntil(): number {
-		const v = this.localGet("pausedUntil");
-		if (!v) return 0;
-		const n = v === "forever" ? Infinity : Number(v);
-		return n > Date.now() ? n : 0;
+		// Guardado no aparelho: sobrevive a reiniciar o Obsidian. Valor quebrado ou longe demais vira 0 (pause.ts).
+		return readPausedUntil(this.localGet("pausedUntil"), Date.now());
 	}
 	isPaused(): boolean {
 		return this.pausedUntil() > 0;
@@ -412,6 +411,16 @@ export default class VaultSyncPlugin extends Plugin implements SyncHost {
 		this.localSet("pausedUntil", minutes === null ? "forever" : String(Date.now() + minutes * 60_000));
 		this.setStatus("paused", t("m.pausedStatus"));
 		new Notice(minutes === null ? t("m.paused") : t("m.pausedFor", { n: minutes }));
+	}
+	/** Pausa até um horário (epoch ms) ou Infinity ("até eu retomar"); usado pelo menu do botão Pausar. */
+	pauseUntil(until: number) {
+		if (until === Infinity) return this.pauseSync(null);
+		if (!Number.isFinite(until) || until <= Date.now()) return;
+		this.localSet("pausedUntil", String(Math.round(until)));
+		this.setStatus("paused", t("m.pausedStatus"));
+		// Mesmo formato do cartão de status: só a hora se acaba hoje; dia e hora se acaba outro dia.
+		const u = pauseUntilText(until, new Date(), (d) => d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }), (d) => d.toLocaleDateString([], { weekday: "short", day: "numeric", month: "short" }));
+		new Notice(t("m.pausedUntil", { time: u.kind === "later" ? `${u.day}, ${u.time}` : u.kind === "today" ? u.time : "" }));
 	}
 	resumeSync() {
 		this.localSet("pausedUntil", null);
@@ -1543,7 +1552,11 @@ export default class VaultSyncPlugin extends Plugin implements SyncHost {
 		this.pauseTimer = window.setTimeout(
 			() => {
 				this.pauseTimer = null;
-				if (!this.unloaded) this.renderStatus();
+				if (this.unloaded) return;
+				this.renderStatus();
+				// A pausa acabou no horário: com algum sync automático ligado, sincroniza já, para as edições
+				// feitas durante a pausa não esperarem a próxima edição ou o próximo intervalo.
+				if (!this.isPaused() && this.isConfigured() && (this.settings.syncOnChange || this.settings.intervalMin > 0)) void this.sync("resume");
 			},
 			Math.min(until - Date.now() + 500, 2_000_000_000),
 		);

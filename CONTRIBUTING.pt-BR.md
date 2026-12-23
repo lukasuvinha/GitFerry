@@ -42,6 +42,7 @@ A suíte de ponta a ponta roda o Obsidian de verdade (desktop Linux) com o build
 ```bash
 npm run e2e:obsidian                                   # precisa do Docker
 E2E_VERSIONS=latest npm run e2e:obsidian               # só o Obsidian mais novo
+E2E_TZ=Asia/Tokyo npm run e2e:obsidian                 # outro fuso (padrão UTC), por exemplo para testar a pausa antes das 8h
 E2E_PLUGIN_BUILD=caminho/do/build npm run e2e:obsidian # testa outro build (main.js, manifest.json, styles.css)
 ```
 

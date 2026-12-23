@@ -3,6 +3,7 @@ import { MOBILE_FILE_LIMIT_MB } from "./device-scope.ts";
 import { App, Modal, Notice, Platform, PluginSettingTab, requireApiVersion, Setting, TextComponent } from "obsidian";
 import type { SettingDefinitionItem } from "obsidian";
 import type VaultSyncPlugin from "./main.ts";
+import { openPauseMenu } from "./pause-ui.ts";
 import type { ConflictStrategy, NoticeLevel } from "./types.ts";
 import type { SyncMode } from "./plan.ts";
 import { localizeError } from "./errors.ts";
@@ -619,19 +620,11 @@ export class VaultSyncSettingTab extends PluginSettingTab {
 											this.refresh();
 										}),
 									)
-								: st
-										.addButton((b) =>
-											b.setButtonText(t("h.pause")).onClick(() => {
-												p.pauseSync(60);
-												this.refresh();
-											}),
-										)
-										.addButton((b) =>
-											b.setButtonText(t("s.pauseUntilResumed")).onClick(() => {
-												p.pauseSync(null);
-												this.refresh();
-											}),
-										),
+								: st.addButton((b) => {
+										// O mesmo menu do painel: 30 min, 1 h, até amanhã, até retomar, personalizado.
+										b.setButtonText(t("h.pause")).onClick((evt) => openPauseMenu(p, evt, b.buttonEl, () => this.refresh()));
+										b.buttonEl.setAttr("aria-haspopup", "menu");
+									}),
 					},
 					{
 						name: t("s.include"),

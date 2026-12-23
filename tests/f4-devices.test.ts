@@ -249,7 +249,10 @@ test("devices panel: the hidden count is always visible when something is hidden
 test("devices panel: nothing was removed: the section, its icon and the last-sync line are still there", () => {
 	assert.match(health, /this\.section\(t\("health\.devices"\), "monitor-smartphone"\)/);
 	assert.match(health, /health\.lastSynced/);
-	assert.match(health, /health\.thisDevice/);
+	// Desde a lista no padrão do Material 3 (pedido do Lukas), "este dispositivo" e o último sync ficam na
+	// linha 2, montada por deviceLines (dev.thisDevice + versão + "há quanto tempo"): continuam na tela.
+	assert.match(health, /deviceLines\(row, list\.staleDays, t, ago\(row\.ts\)\)/);
+	assert.match(readFileSync(new URL("../src/devices.ts", import.meta.url), "utf8"), /tr\("dev\.thisDevice"\)/);
 });
 
 test("devices panel: every select has an accessible name", () => {
