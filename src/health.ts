@@ -300,6 +300,25 @@ export class HealthView extends ItemView {
 		return b;
 	}
 
+	/**
+	 * Um aviso que também é atalho: o texto faz a mesma ação do botão que vem junto. É um botão para o
+	 * leitor de tela (role="button"), recebe foco com Tab e responde a Enter e Espaço, como um botão
+	 * de verdade. Fica como texto (e não <button>) para não ganhar a moldura de botão do Obsidian.
+	 */
+	private actionText(parent: HTMLElement, text: string, fn: () => void): HTMLElement {
+		const el = parent.createDiv({ cls: "vsg-h-link", text, attr: { role: "button", tabindex: "0" } });
+		// Mesmo tipo de clique dos botões do painel (onClickEvent), com a mesma ação.
+		const run = () => fn();
+		el.onClickEvent(run);
+		el.addEventListener("keydown", (evt: KeyboardEvent) => {
+			if (evt.key !== "Enter" && evt.key !== " ") return;
+			// Espaço rolaria a página; Enter poderia acionar outra coisa com foco.
+			evt.preventDefault();
+			run();
+		});
+		return el;
+	}
+
 	private render() {
 		const p = this.plugin;
 		const el = this.contentEl;
@@ -321,7 +340,11 @@ export class HealthView extends ItemView {
 			text: `${t("h.lastSync", { ago: ago(p.state.lastSync) })} · ${p.settings.owner || "?"}/${p.settings.repo || "?"} (${p.settings.branch}) · ${p.settings.mode === "sync" ? t("s.modeSync") : p.settings.mode === "push" ? t("s.modePush") : t("s.modePull")}${p.isEncrypted() ? ` · 🔒 ${t("health.encrypted")}` : ""}`,
 		});
 		const issue = p.configIssue();
-		if (issue) text.createDiv({ cls: "vsg-h-accent", text: issue.text });
+		const fix = issue ? syncButton(input).fix : null;
+		// O texto do problema faz a mesma ação do botão de correção ao lado (pedido do Lukas, 2026-12-24:
+		// no PC ele tinha cor de link e clicar nele não fazia nada).
+		if (issue && fix) this.actionText(text, issue.text, () => void p.fixConfigIssue(fix));
+		else if (issue) text.createDiv({ cls: "vsg-h-accent", text: issue.text });
 		// Pausado: diz até quando, no próprio cartão ("Pausado até 15:30", "até qui., 08:00" ou "até você retomar").
 		if (p.isConfigured() && p.isPaused()) {
 			const u = pauseUntilText(p.pausedUntil(), new Date(), (d) => d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }), (d) => d.toLocaleDateString([], { weekday: "short", day: "numeric", month: "short" }));
@@ -462,7 +485,7 @@ export class HealthView extends ItemView {
 		gh.createDiv({ cls: "vsg-muted", text: t("h.budget", { budget: this.remoteInfo?.budget ?? "…" }) });
 		const expires = p.tokenExpiryDays();
 		if (expires !== null && expires <= 14) {
-			gh.createDiv({ cls: "vsg-h-accent", text: expires <= 0 ? t("h.tokenExpiresToday") : t("h.tokenExpires", { days: expires }) });
+			this.actionText(gh, expires <= 0 ? t("h.tokenExpiresToday") : t("h.tokenExpires", { days: expires }), () => p.openTokenPage());
 			this.button(gh, t("h.newToken"), () => p.openTokenPage(), true);
 		}
 		if (this.remoteInfo?.error) gh.createDiv({ cls: "vsg-muted", text: t("h.checkFailed", { host: p.hostLabel(), error: this.remoteInfo.error }) });

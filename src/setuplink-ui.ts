@@ -2,6 +2,7 @@
 // applying a link opened on a new one. Links can come from anywhere, so nothing is applied unasked.
 
 import { App, Modal, Notice, Platform, Setting } from "obsidian";
+import { actionRow } from "./action-row.ts";
 import qrcode from "qrcode-generator";
 import type VaultSyncPlugin from "./main.ts";
 import { HOSTS } from "./hosts.ts";
@@ -188,7 +189,7 @@ export class ApplySetupLinkModal extends Modal {
 		}
 		const status = contentEl.createDiv({ cls: "vsg-muted" });
 		let busy = false;
-		new Setting(contentEl)
+		actionRow(new Setting(contentEl))
 			.addButton((b) => b.setButtonText(t("u.cancel")).onClick(() => this.close()))
 			.addButton((b) =>
 				b

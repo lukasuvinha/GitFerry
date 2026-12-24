@@ -5,6 +5,7 @@ import { checkAccess } from "./access-check.ts";
 import { App, Modal, Notice, Platform, Setting } from "obsidian";
 import { HOSTS } from "./hosts.ts";
 import { confirmPlan } from "./ui.ts";
+import { actionRow } from "./action-row.ts";
 import { createEncryption, passphraseStrength } from "./crypto.ts";
 import { EncryptionModal, readRemoteMarker } from "./encryption-ui.ts";
 import type VaultSyncPlugin from "./main.ts";
@@ -239,7 +240,7 @@ export class SetupWizard extends Modal {
 		if (signedInApp) {
 			const app = p.githubApp();
 			const web = p.githubWeb();
-			const st = new Setting(this.contentEl).setName(tr("app.chooseRepos")).setDesc(tr("app.chooseReposDesc"));
+			const st = actionRow(new Setting(this.contentEl)).setName(tr("app.chooseRepos")).setDesc(tr("app.chooseReposDesc"));
 			const away = (url: string) => {
 				window.open(url);
 				this.startRepoWatch();
@@ -411,7 +412,7 @@ export class SetupWizard extends Modal {
 					await p.saveSettings();
 				}),
 			);
-		new Setting(this.contentEl)
+		actionRow(new Setting(this.contentEl))
 			.addButton((b) => b.setButtonText(tr("w.back")).onClick(() => this.go("repo")))
 			.addButton((b) =>
 				b
@@ -453,7 +454,7 @@ export class SetupWizard extends Modal {
 		ul.createEl("li", { text: tr("w.tip1") });
 		ul.createEl("li", { text: tr("w.tip2") });
 		ul.createEl("li", { text: tr("w.tip3") });
-		new Setting(this.contentEl)
+		actionRow(new Setting(this.contentEl))
 			.addButton((b) => b.setButtonText(tr("w.openStatus")).onClick(() => void this.plugin.openHealth().then(() => this.close())))
 			.addButton((b) => b.setButtonText(tr("w.done")).setCta().onClick(() => this.close()));
 	}

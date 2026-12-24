@@ -5,6 +5,7 @@ import type { Decision } from "./plan.ts";
 import type { ConflictChoice, ConflictInfo, DeleteGuardChoice } from "./types.ts";
 import { t as tr } from "./i18n.ts";
 import { localizeError } from "./errors.ts";
+import { actionRow } from "./action-row.ts";
 
 function list(el: HTMLElement, items: string[], max = 200) {
 	const ul = el.createEl("ul", { cls: "vsg-list" });
@@ -145,7 +146,7 @@ export class ConflictModal extends Modal {
 			contentEl.createEl("p", { text: tr("u.binaryConflict", { a: info.localSize, host: R, b: info.remoteSize }) });
 		}
 
-		const whole = new Setting(contentEl).setName(tr("u.wholeFile"));
+		const whole = actionRow(new Setting(contentEl)).setName(tr("u.wholeFile"));
 		whole.addButton((b) => b.setButtonText(L).onClick(() => pick("local")));
 		whole.addButton((b) => b.setButtonText(R).onClick(() => pick("remote")));
 		whole.addButton((b) => b.setButtonText(tr("u.keepBoth")).onClick(() => pick("keep-both")));
@@ -178,7 +179,7 @@ export class DeleteGuardModal extends Modal {
 			contentEl.createEl("h4", { text: tr("u.guardRemote", { n: this.remote.length }) });
 			list(contentEl, this.remote, 50);
 		}
-		new Setting(contentEl)
+		actionRow(new Setting(contentEl))
 			.addButton((b) => b.setButtonText(tr("u.cancelSync")).onClick(() => this.pick("cancel")))
 			.addButton((b) => b.setButtonText(tr("u.skipDeletes")).setCta().onClick(() => this.pick("skip")))
 			.addButton((b) => destructive(b.setButtonText(tr("u.deleteThem"))).onClick(() => this.pick("proceed")));
@@ -231,7 +232,7 @@ export class ReviewModal extends Modal {
 			return;
 		}
 		contentEl.createEl("p", { cls: "vsg-muted", text: preview ? tr("u.previewHint") : tr("u.reviewHint") });
-		const footer = new Setting(contentEl.createDiv());
+		const footer = actionRow(new Setting(contentEl.createDiv()));
 		const syncBtnRef: { set?: (n: number) => void } = {};
 		const refresh = () => syncBtnRef.set?.([...this.checked.values()].filter(Boolean).length);
 		// Long lists (first sync, imports): filter by kind and search by name. Hidden rows keep their tick.
@@ -437,7 +438,7 @@ export class FileVersionModal extends Modal {
 		f.dataset.k = "full";
 		f.onClickEvent(() => show("full"));
 		show(canDiff ? "diff" : "full");
-		new Setting(this.contentEl)
+		actionRow(new Setting(this.contentEl))
 			.addButton((b) =>
 				b.setButtonText(tr("u.restoreCopy")).onClick(() => {
 					this.close();
@@ -481,7 +482,7 @@ export class ConfirmPlanModal extends Modal {
 			this.contentEl.createEl("h4", { text: `${s.title}: ${s.items.length}` });
 			list(this.contentEl, s.items, 100);
 		}
-		new Setting(this.contentEl)
+		actionRow(new Setting(this.contentEl))
 			.addButton((b) => b.setButtonText(tr("u.cancel")).onClick(() => this.close()))
 			.addButton((b) => {
 				b.setButtonText(this.confirmText).onClick(() => {

@@ -442,8 +442,28 @@
 	background: rgba(var(--color-red-rgb), 0.08);
 	border-radius: var(--radius-s);
 }
+/* Aviso que pede atenção mas não é clicável: texto normal em destaque, sem a cor de link do tema
+   (antes era --text-accent e parecia link; pedido do Lukas, 2026-12-24). */
 .vsg-h-accent {
+	color: var(--text-normal);
+	font-weight: var(--font-semibold);
+}
+/* Aviso clicável (.actionText em health.ts): cor de link, mão no cursor, sublinhado ao passar e anel
+   de foco visível no teclado. */
+.vsg-h-link {
+	/* Só a largura do texto: clicar no vazio à direita da linha não aciona nada. */
+	width: fit-content;
+	max-width: 100%;
 	color: var(--text-accent);
+	cursor: pointer;
+	border-radius: var(--radius-s);
+}
+.vsg-h-link:hover {
+	text-decoration: underline;
+}
+.vsg-h-link:focus-visible {
+	outline: 2px solid var(--interactive-accent);
+	outline-offset: 2px;
 }
 /* 062: no lugar do antigo botão "Tentar de novo", a linha que diz quando o plugin tenta sozinho. */
 .vsg-h-retry {
@@ -1047,7 +1067,8 @@
 
 /* Pausa: a linha "Pausado até…" no cartão de status e a janela do "Personalizado…". */
 .vsg-h-paused {
-	color: var(--text-accent);
+	/* Texto normal, não a cor de link: a linha não é clicável (quem retoma é o botão Retomar). */
+	color: var(--text-normal);
 	font-weight: var(--font-semibold);
 }
 /* "Personalizado…" da pausa: calendário do mês dentro da janela (seletor de data do Material 3) e roletas de
@@ -1276,4 +1297,50 @@
 .vsg-h-version-row.is-newer .vsg-h-version-chip {
 	border-color: var(--text-accent);
 	font-weight: var(--font-semibold);
+}
+
+/* Linhas de botões das janelas (actionRow em ui.ts). A linha do Obsidian não quebra e alinha à direita:
+   no celular o primeiro botão saía cortado pela esquerda (S25, exclusão em massa, 2026-12-24). Aqui os
+   botões quebram de linha e o texto deles também, em vez de sair da janela. */
+.vsg-actions {
+	flex-wrap: wrap;
+}
+.vsg-actions .setting-item-info:empty {
+	display: none;
+}
+.vsg-actions .setting-item-control {
+	flex-wrap: wrap;
+	justify-content: flex-end;
+	gap: var(--size-4-2);
+	min-width: 0;
+	max-width: 100%;
+}
+.vsg-actions .setting-item-control button {
+	max-width: 100%;
+	height: auto;
+	min-height: var(--input-height);
+	white-space: normal;
+	overflow-wrap: anywhere;
+}
+/* Celular e janela estreita: botões empilhados na largura toda, como os diálogos do Material 3. A ordem é a
+   do código (cancelar primeiro, a ação que apaga por último, longe do polegar descansado). */
+.is-phone .vsg-actions .setting-item-control {
+	flex-direction: column;
+	align-items: stretch;
+	flex: 1 1 100%;
+}
+.is-phone .vsg-actions .setting-item-control button {
+	width: 100%;
+	margin: 0;
+}
+@media (max-width: 480px) {
+	.vsg-actions .setting-item-control {
+		flex-direction: column;
+		align-items: stretch;
+		flex: 1 1 100%;
+	}
+	.vsg-actions .setting-item-control button {
+		width: 100%;
+		margin: 0;
+	}
 }

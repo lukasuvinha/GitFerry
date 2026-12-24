@@ -9,6 +9,7 @@ import type VaultSyncPlugin from "./main.ts";
 import { addExclusion, excludedByPatterns, removeExclusion } from "./scope-edit.ts";
 import type { SyncEventSummary } from "./types.ts";
 import { confirmPlan } from "./ui.ts";
+import { actionRow } from "./action-row.ts";
 import { t } from "./i18n.ts";
 import { errMsg } from "./util.ts";
 import { closeVerdict } from "./errors.ts";
@@ -72,7 +73,7 @@ class CommitMessageModal extends Modal {
 				this.submit();
 			}
 		});
-		new Setting(this.contentEl)
+		actionRow(new Setting(this.contentEl))
 			.addButton((b) => b.setButtonText(t("u.cancel")).onClick(() => this.close()))
 			.addButton((b) => b.setButtonText(t("msg.sync")).setCta().onClick(() => this.submit()));
 		window.setTimeout(() => input.focus(), 0);
@@ -150,7 +151,7 @@ class ExcludePatternsModal extends Modal {
 		this.contentEl.createEl("p", { cls: "vsg-muted", text: t("s.excludeDesc") });
 		const area = this.contentEl.createEl("textarea", { cls: "vsg-textarea vsg-exclude-editor", attr: { rows: "14", "aria-label": t("s.exclude"), spellcheck: "false" } });
 		area.value = this.plugin.settings.excludePatterns;
-		new Setting(this.contentEl)
+		actionRow(new Setting(this.contentEl))
 			.addButton((b) => b.setButtonText(t("u.cancel")).onClick(() => this.close()))
 			.addButton((b) =>
 				b
