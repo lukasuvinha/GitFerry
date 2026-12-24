@@ -12,6 +12,7 @@
 
 **Projeto**
 - **Ferramentas de desenvolvimento atualizadas** (esbuild 0.28, definições de tipos do Obsidian 1.16, regras de lint do Obsidian 0.6). Nada muda no plugin: o `main.js` gerado é idêntico byte a byte.
+- **TypeScript 6.0.** A checagem de tipos ficou mais rigorosa; três pontos pequenos foram ajustados sem mudar o comportamento.
 
 ## 0.1.1-beta.9 (2026-12-24)
 

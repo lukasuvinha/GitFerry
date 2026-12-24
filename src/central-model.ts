@@ -131,7 +131,9 @@ export type LastRunView =
  * como "pulado: causa" (item B do 022), não como erro: nada falhou, o sync nem começou.
  */
 export function lastRunView(runs: readonly SyncRun[]): LastRunView {
-	const r = runs.at(-1);
+	// Sem .at(-1): é ES2022 e o projeto compila para ES2020 (o TypeScript 5 só aceitava porque os tipos
+	// do Node entravam sozinhos; o 6 deixou de incluí-los, e o plugin não roda no Node).
+	const r = runs[runs.length - 1];
 	if (!r) return { kind: "none" };
 	if (r.result === "skipped") return { kind: "skipped", trigger: r.trigger, at: r.end, cause: r.cause ?? "" };
 	const counts: Counts = { trigger: r.trigger, at: r.end, up: r.up, down: r.down, deleted: r.deleted, conflicts: r.conflicts };
