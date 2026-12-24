@@ -10,6 +10,9 @@
 - **A chave de criptografia guardada some do log**, do histórico de execuções e do diagnóstico copiado, como os tokens.
 - **Os comandos de instalação exigem os três arquivos no `SHA256SUMS`.** Uma lista incompleta ou vazia agora interrompe a instalação (antes, o comando do Windows copiava os arquivos sem conferir nada). O README também mostra como conferir o atestado do build com `gh attestation verify`.
 
+**Projeto**
+- **Ferramentas de desenvolvimento atualizadas** (esbuild 0.28, definições de tipos do Obsidian 1.16, regras de lint do Obsidian 0.6). Nada muda no plugin: o `main.js` gerado é idêntico byte a byte.
+
 ## 0.1.1-beta.9 (2026-12-24)
 
 > **Beta (pre-release).** Faça backup do seu cofre e teste antes num cofre de teste.

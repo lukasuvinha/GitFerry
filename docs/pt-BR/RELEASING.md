@@ -46,6 +46,6 @@ O diretório verifica de novo cada versão nova. Se uma versão for reprovada, e
 - **Manifest:** o id não tem "obsidian" e não termina em "plugin"; o nome usa só letras latinas básicas; a descrição começa com um verbo, termina com ponto e tem menos de 250 caracteres; `isDesktopOnly: false` (sem APIs do Node ou do Electron); o minAppVersion 1.11.4 corresponde às APIs usadas.
 - **Arquivos:** LICENSE (MIT). O README informa que é preciso ter conta, o uso de rede (só o GitHub) e que não há telemetria, anúncios nem acesso fora do cofre.
 - **Código:**
-  - `eslint-plugin-obsidianmd`: 0 erros. Os 2 avisos são o `display()`/`setWarning()` obsoletos, que as versões do Obsidian antes da 1.13 ainda exigem.
+  - `eslint-plugin-obsidianmd` 0.6: 0 erros e 10 avisos: o `setWarning()` obsoleto, que as versões do Obsidian antes da 1.13 ainda exigem; o `.instanceOf()`, obsoleto no Obsidian 1.16 mas necessário abaixo dele (o minAppVersion é 1.11.4); e 8 sugestões de usar `activeDocument` ou `.instanceOf()` por causa das janelas destacadas, nenhuma um defeito na janela principal, deixadas para depois da 0.1.1. A regra `no-unsupported-api` confere as APIs usadas contra o minAppVersion.
   - Sem innerHTML, sem estilos inline, sem armazenamento do navegador, sem atalhos padrão; os nomes dos comandos não incluem o nome do plugin.
   - Usa `requestUrl`, `fileManager.trashFile`, `normalizePath` e `configDir`.
