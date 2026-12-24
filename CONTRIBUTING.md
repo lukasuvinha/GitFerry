@@ -90,6 +90,8 @@ Adding a language is one file. See [docs/TRANSLATING.md](docs/TRANSLATING.md).
 
 Before merging a dependency pull request, read the changes, and for development tools that touch the real-Obsidian tests run `npm run e2e:obsidian`.
 
+The `obsidian` package (type definitions only) pins `@codemirror/view` and `@codemirror/state` to exact versions. If a grouped pull request raises them past what `obsidian` asks for, `npm ci` fails with `ERESOLVE`: keep them at the versions in the `peerDependencies` of `obsidian` (`npm view obsidian@<version> peerDependencies`).
+
 ## Releases
 
 Maintainers release by following [docs/RELEASING.md](docs/RELEASING.md).

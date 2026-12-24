@@ -90,6 +90,8 @@ O [Dependabot](.github/dependabot.yml) abre pull requests de atualização toda 
 
 Antes de fazer o merge de um pull request de dependência, leia as mudanças, e para ferramentas de desenvolvimento que mexem nos testes com o Obsidian de verdade rode `npm run e2e:obsidian`.
 
+O pacote `obsidian` (só as definições de tipos) fixa versões exatas do `@codemirror/view` e do `@codemirror/state`. Se um pull request agrupado subir esses dois além do que o `obsidian` pede, o `npm ci` falha com `ERESOLVE`: mantenha-os nas versões das `peerDependencies` do `obsidian` (`npm view obsidian@<versão> peerDependencies`).
+
 ## Versões
 
 Os mantenedores publicam versões seguindo [docs/RELEASING.md](docs/pt-BR/RELEASING.md).

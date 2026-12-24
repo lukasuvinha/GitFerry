@@ -2,6 +2,11 @@
 
 **English** · [Português (Brasil)](CHANGELOG.pt-BR.md)
 
+## Unreleased
+
+**Project**
+- **Development tools updated** (esbuild 0.28, Obsidian type definitions 1.16, Obsidian's lint rules 0.6). Nothing changes in the plugin: the built `main.js` is byte-for-byte the same.
+
 ## 0.1.1-beta.9 (2026-12-24)
 
 > **Beta (pre-release).** Keep a backup of your vault and try it on a test vault first.

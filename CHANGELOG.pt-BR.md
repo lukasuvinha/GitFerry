@@ -2,6 +2,11 @@
 
 [English](CHANGELOG.md) · **Português (Brasil)**
 
+## Unreleased
+
+**Projeto**
+- **Ferramentas de desenvolvimento atualizadas** (esbuild 0.28, definições de tipos do Obsidian 1.16, regras de lint do Obsidian 0.6). Nada muda no plugin: o `main.js` gerado é idêntico byte a byte.
+
 ## 0.1.1-beta.9 (2026-12-24)
 
 > **Beta (pre-release).** Faça backup do seu cofre e teste antes num cofre de teste.
