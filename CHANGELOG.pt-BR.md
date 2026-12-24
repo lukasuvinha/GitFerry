@@ -2,7 +2,13 @@
 
 [English](CHANGELOG.md) · **Português (Brasil)**
 
-## Unreleased
+## 0.1.1-beta.10 (2026-12-24)
+
+> **Beta (pre-release).** Faça backup do seu cofre e teste antes num cofre de teste.
+
+> **Token.** Nos nossos testes no Android, um token **fine-grained** não sincronizou, e um token **clássico** funcionou bem. Com um token fine-grained, confira **Repository access** (o repositório do seu cofre selecionado) e **Contents: Read and write**. Com um token clássico, use só o escopo `repo` e uma validade curta, e revogue o token quando parar de testar.
+
+> **Atualizando da 0.1.1-beta.5 ou anterior no celular:** desde a 0.1.1-beta.6 o limite padrão do celular é 20 MB por arquivo (era 25 MB para downloads). Um arquivo de 20 a 25 MB que o celular já tinha baixado fica suspenso ali: nada se perde, e aumentar o limite do celular para 25 mantém o sync dele.
 
 **Correções de segurança da auditoria do ciclo beta**
 - **A nova tentativa depois de um tempo limite espera o pedido antigo.** Quando o GitHub não respondeu a tempo, a nova tentativa agora espera pelo menos o tempo limite daquele pedido (até 20 minutos para um arquivo grande), e o aviso de "a rede voltou" não a antecipa mais. O pedido antigo ainda pode estar em andamento, e tentar antes poderia deixar um arquivo grande duas vezes na memória do celular.
@@ -11,8 +17,42 @@
 - **Os comandos de instalação exigem os três arquivos no `SHA256SUMS`.** Uma lista incompleta ou vazia agora interrompe a instalação (antes, o comando do Windows copiava os arquivos sem conferir nada). O README também mostra como conferir o atestado do build com `gh attestation verify`.
 
 **Projeto**
-- **Ferramentas de desenvolvimento atualizadas** (esbuild 0.28, definições de tipos do Obsidian 1.16, regras de lint do Obsidian 0.6). Nada muda no plugin: o `main.js` gerado é idêntico byte a byte.
+- **Ferramentas de desenvolvimento atualizadas** (esbuild 0.28, definições de tipos do Obsidian 1.16, regras de lint do Obsidian 0.6). Elas não mudam o plugin.
 - **TypeScript 6.0.** A checagem de tipos ficou mais rigorosa; três pontos pequenos foram ajustados sem mudar o comportamento.
+
+**Testando a nova tentativa automática** (celular Android, num cofre de teste)
+1. **Desligue o Wi-Fi** (e os dados móveis, se estiverem ligados) e toque em **Sincronizar agora** no painel de status.
+2. O cartão de erro diz *Verifique sua conexão com a internet.* e *Vai tentar de novo sozinho às HH:MM* (cerca de 1 minuto à frente).
+3. Espere sem mexer: a cada falha o horário vai mais para a frente (1, 2, 5, 15 minutos, depois a cada 30).
+4. **Religue o Wi-Fi**: em poucos segundos (ou, se o Android não avisar o Obsidian de que a rede voltou, no horário do cartão) o sync roda sozinho e o cartão some.
+5. Com o Wi-Fi desligado de novo, toque em **Sincronizar agora**, depois use um token errado (ou tire a permissão do repositório) para o erro dizer que precisa de você, corrija, e desligue o Wi-Fi outra vez: a próxima tentativa volta a ficar cerca de 1 minuto à frente, não 15 ou 30.
+6. **Tempo esgotado com arquivo grande (difícil de reproduzir, opcional):** com um arquivo de 15 a 20 MB para enviar e conexão fraca, se o cartão disser *O GitHub não respondeu em N s*, o horário da nova tentativa precisa ficar pelo menos N segundos depois (alguns minutos para um arquivo grande), e desligar e religar o Wi-Fi não pode antecipá-la.
+
+**Testando os comandos de instalação** (Linux Mint e Windows, num cofre de teste)
+1. Rode o comando de Linux (ou o de PowerShell no Windows) do README com o caminho do cofre de teste.
+2. Ele precisa mostrar `OK` para `main.js`, `manifest.json` e `styles.css` e instalar os três arquivos. Se parar com *SHA256SUMS does not list ...* ou *SHA-256 mismatch*, nada foi instalado: avise.
+3. A recusa de um `SHA256SUMS` incompleto ou vazio é coberta por testes automáticos que rodam os comandos exatos do README (Linux e macOS, e o de PowerShell num container); num Windows de verdade só falta conferir a instalação normal acima.
+
+**Testando a chave de criptografia no diagnóstico** (qualquer aparelho com criptografia ligada)
+1. Use **Copiar diagnóstico (para relatar um bug)** e cole num lugar privado.
+2. O texto não pode conter a sua senha de criptografia nem nenhuma chave longa com cara de aleatória; tokens e a chave guardada aparecem como `[token]`.
+
+**Testando o Personalizado… do menu de pausa** (celular Android, como um Galaxy S25, e computador)
+1. Toque em **Pausar** → **Personalizado…**: a janela abre com o calendário do mês, hoje selecionado, e as roletas de hora embaixo.
+2. Gire as roletas de hora e minuto com o dedo (no computador: roda do mouse, arrastando, ou as setas do teclado depois do Tab): cada roleta para exatamente num valor.
+3. Escolha hoje, um horário alguns minutos à frente, e toque em **Pausar**: o cartão diz *Pausado até* esse horário. Um horário que já passou hoje é recusado.
+4. Mude para o **tema escuro** (Configurações → Aparência) e abra o *Personalizado…* de novo: o dia selecionado, o dia de hoje, os dias desativados e o valor no meio das roletas precisam continuar legíveis.
+
+**Testando o limite de 20 MB no celular** (num cofre de teste, no celular)
+1. Coloque um arquivo maior que 20 MB no repositório (pelo computador) e sincronize o celular: ele não é baixado, e o painel de status mostra o arquivo com o motivo. Nada é apagado.
+2. Copie um arquivo maior que 20 MB para o cofre no celular e sincronize: ele não é enviado, e o painel diz que a sincronização dele está suspensa e como liberar.
+
+**Testando no Windows** (num cofre de teste, não no seu cofre de verdade)
+1. Instale com a linha do PowerShell do README (ela confere o `SHA256SUMS`), ou pelo BRAT.
+2. Faça o primeiro sync com um repositório que já existe e confira que notas, pastas e anexos chegam.
+3. Edite uma nota no Windows e noutro aparelho, sincronize os dois e confira a junção.
+4. Noutro aparelho, renomeie uma nota para um nome que o Windows não aceita (como `a:b.md`): o Windows mantém o nome antigo e o painel de status mostra o nome a corrigir.
+5. Experimente também no Windows a nova tentativa automática (tire o cabo ou desligue a rede), o *Personalizado…* com mouse e teclado e o **tema escuro**.
 
 ## 0.1.1-beta.9 (2026-12-24)
 

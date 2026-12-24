@@ -2,7 +2,13 @@
 
 **English** · [Português (Brasil)](CHANGELOG.pt-BR.md)
 
-## Unreleased
+## 0.1.1-beta.10 (2026-12-24)
+
+> **Beta (pre-release).** Keep a backup of your vault and try it on a test vault first.
+
+> **Token.** In our Android tests a **fine-grained** token did not sync, and a **classic** token worked well. With a fine-grained token, check **Repository access** (your vault repository selected) and **Contents: Read and write**. With a classic token, use only the `repo` scope and a short expiration, and revoke it when you stop testing.
+
+> **Updating from 0.1.1-beta.5 or earlier on a phone:** the phone's default limit is 20 MB per file since 0.1.1-beta.6 (it was 25 MB for downloads). A file of 20 to 25 MB that the phone already downloaded is suspended there: nothing is lost, and raising the phone's limit to 25 keeps syncing it.
 
 **Security fixes from the beta-cycle audit**
 - **Automatic retry after a timeout waits for the old request.** When GitHub didn't respond in time, the retry now waits at least that request's time limit (up to 20 minutes for a big file), and "the network is back" no longer brings it sooner. The old request can still be running, and retrying earlier could hold a big file twice in a phone's memory.
@@ -11,8 +17,42 @@
 - **The install lines require all three files in `SHA256SUMS`.** An incomplete or empty list now stops the install (before, the Windows line copied the files without any check). The README also shows how to check the build attestation with `gh attestation verify`.
 
 **Project**
-- **Development tools updated** (esbuild 0.28, Obsidian type definitions 1.16, Obsidian's lint rules 0.6). Nothing changes in the plugin: the built `main.js` is byte-for-byte the same.
+- **Development tools updated** (esbuild 0.28, Obsidian type definitions 1.16, Obsidian's lint rules 0.6). They don't change the plugin.
 - **TypeScript 6.0.** The type checker became stricter; three small spots were adjusted without changing behavior.
+
+**Testing the automatic retry** (Android phone, on a test vault)
+1. **Turn Wi-Fi off** (and mobile data, if on) and tap **Sync now** in the status panel.
+2. The error card says *Check your internet connection.* and *It will try again by itself at HH:MM* (about 1 minute ahead).
+3. Wait without touching anything: after each failure the time moves further ahead (1, 2, 5, 15 minutes, then every 30).
+4. **Turn Wi-Fi back on**: within a few seconds (or, if Android doesn't tell Obsidian the network is back, at the time on the card) the sync runs on its own and the card goes away.
+5. With Wi-Fi off again, tap **Sync now**, then use a wrong token (or remove the repository permission) so the error says it needs you, fix it, and turn Wi-Fi off again: the next retry is about 1 minute ahead again, not 15 or 30.
+6. **Timeout with a big file (hard to reproduce, optional):** with a 15 to 20 MB file to upload and a weak connection, if the card says *GitHub did not respond within N s*, the retry time on the card must be at least N seconds later (a few minutes for a big file), and turning Wi-Fi off and on must not bring it sooner.
+
+**Testing the install lines** (Linux Mint and Windows, on a test vault)
+1. Run the Linux line (or the PowerShell line on Windows) from the README with your test vault path.
+2. It must print `OK` for `main.js`, `manifest.json` and `styles.css` and install the three files. If it stops with *SHA256SUMS does not list ...* or *SHA-256 mismatch*, nothing was installed: report it.
+3. Refusing an incomplete or empty `SHA256SUMS` is covered by automated tests that run the exact README lines (Linux and macOS, and the PowerShell line in a container); on a real Windows only the normal install above needs checking.
+
+**Testing the encryption key in the diagnostics** (any device with encryption on)
+1. Use **Copy diagnostics (for a bug report)** and paste it somewhere private.
+2. The text must not contain your encryption passphrase or any long random-looking key; tokens and the stored key show as `[token]`.
+
+**Testing *Custom…* in the pause menu** (Android phone such as a Galaxy S25, and computer)
+1. Tap **Pause** → **Custom…**: the dialog opens with the month calendar, today selected, and the time wheels below.
+2. Turn the hour and minute wheels with your finger (on a computer: mouse wheel, dragging, or the arrow keys after Tab): each wheel stops exactly on a value.
+3. Pick today, a time a few minutes ahead, and tap **Pause**: the card says *Paused until* that time. A time that already passed today is refused.
+4. Switch to the **dark theme** (Settings → Appearance) and open *Custom…* again: the selected day, today, the disabled days and the value in the middle of the wheels must stay readable.
+
+**Testing the 20 MB phone limit** (on a test vault, on the phone)
+1. Put a file bigger than 20 MB in the repository (from a computer) and sync the phone: it isn't downloaded, and the status panel lists it with the reason. Nothing is deleted.
+2. Copy a file bigger than 20 MB into the vault on the phone and sync: it isn't uploaded, and the panel says its sync is suspended and how to allow it.
+
+**Testing on Windows** (on a test vault, not your real vault)
+1. Install with the PowerShell line from the README (it checks `SHA256SUMS`), or with BRAT.
+2. Run the first sync with an existing repository and check that notes, folders and attachments arrive.
+3. Edit a note on Windows and on another device, sync both and check the merge.
+4. On another device, rename a note to a name Windows doesn't accept (such as `a:b.md`): Windows keeps the old name and the status panel shows the name to fix.
+5. Also try on Windows the automatic retry (unplug the cable or turn the network off), *Custom…* with mouse and keyboard, and the **dark theme**.
 
 ## 0.1.1-beta.9 (2026-12-24)
 
