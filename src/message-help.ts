@@ -7,7 +7,7 @@
 // Segurança: a explicação sai só de chaves fixas do catálogo, sem placeholders. Nada do texto do erro
 // (que pode trazer nome de arquivo ou, num bug, um token) entra nela.
 
-import { RemoteError, statusCode, SyncError, type ErrCode } from "./errors.ts";
+import { RemoteError, looksLikeNetworkError, statusCode, SyncError, type ErrCode } from "./errors.ts";
 import type { Key } from "./i18n.ts";
 
 export const HELP_KINDS = [
@@ -100,6 +100,12 @@ export function helpFor(kind: HelpKind): { means: Key; todo: Key } {
 /** O código traduzível de um erro: o código dele, ou o do status HTTP. null quando não há. */
 export function errorCodeOf(e: unknown): ErrCode | null {
 	if (e instanceof SyncError) return e.code;
-	if (e instanceof RemoteError) return e.code ?? statusCode(e.status);
+	const coded = e instanceof RemoteError ? (e.code ?? statusCode(e.status)) : null;
+	if (coded) return coded;
+	// 062: falha de rede sem código (as exceções Java do Android, "net::ERR_..." do Electron) era
+	// explicada como erro genérico ("abra uma issue"); é falta de conexão.
+	if ((e instanceof RemoteError && e.status === 0) || (!(e instanceof RemoteError) && e instanceof Error)) {
+		if (looksLikeNetworkError(e.message)) return "network";
+	}
 	return null;
 }

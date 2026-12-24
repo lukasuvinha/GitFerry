@@ -42,6 +42,7 @@ const TRIGGER_KEY: Record<string, Key> = {
 	background: "c.trig.background",
 	open: "c.trig.open",
 	close: "c.trig.close",
+	retry: "c.trig.retry",
 };
 function triggerLabel(trigger: string): string {
 	return Object.prototype.hasOwnProperty.call(TRIGGER_KEY, trigger) ? t(TRIGGER_KEY[trigger]) : trigger;
@@ -381,7 +382,12 @@ export class HealthView extends ItemView {
 			// Central, etapa 9: "o que significa" e "o que fazer".
 			this.renderHelp(s, errorCodeOf(cause));
 			if (f.action === "settings") this.button(s, t("health.openSettings"), () => p.openSettings(), true);
-			if (f.action === "retry") this.button(s, t("health.tryAgain"), () => p.sync("manual"), true);
+			// 062 (escondido a pedido do Lukas, não apagado): o botão "Tentar de novo" do cartão. Ele chamava
+			// o mesmo sync("manual") do "Sincronizar agora" e, tocado logo depois de uma queda de rede,
+			// falhava de novo. No lugar dele, a linha abaixo diz quando o plugin tenta sozinho.
+			// Para reativar: tire o "// " da linha abaixo (e, se quiser, apague a chamada a renderRetry).
+			// if (f.action === "retry") this.button(s, t("health.tryAgain"), () => p.sync("manual"), true);
+			if (f.action === "retry") this.renderRetry(s);
 			if (f.action === "encryption") this.button(s, t("health.enterPassphrase"), () => p.openEncryption(() => void p.sync("manual")), true);
 		}
 
@@ -489,6 +495,17 @@ export class HealthView extends ItemView {
 		parent.createDiv({ cls: "vsg-h-help", text: t("c.todo", { text: t(h.todo) }) });
 	}
 
+	/** 062: no cartão de erro, quando o plugin tenta de novo sozinho, ou por que não tenta. */
+	private renderRetry(parent: HTMLElement) {
+		const plan = this.plugin.retryPlan;
+		let text: string;
+		if (plan.kind === "scheduled") text = t("h.retry.at", { time: new Date(plan.at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) });
+		else if (plan.kind === "paused") text = t("h.retry.paused");
+		else if (plan.kind === "batterySaver") text = t("h.retry.battery");
+		else text = t("h.retry.manual");
+		parent.createDiv({ cls: "vsg-h-retry", text, attr: { "aria-live": "polite" } });
+	}
+
 	/** Central, etapa 4: quando será o próximo sync e por quê. */
 	private renderNext() {
 		const p = this.plugin;
@@ -510,6 +527,9 @@ export class HealthView extends ItemView {
 				break;
 			case "interval":
 				line = t("c.next.interval", { time: time(n.at), n: p.settings.intervalMin });
+				break;
+			case "retry":
+				line = t("c.next.retry", { time: time(n.at) });
 				break;
 			case "onEdit":
 				line = t("c.next.onEdit", { n: n.seconds });

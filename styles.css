@@ -445,6 +445,11 @@
 .vsg-h-accent {
 	color: var(--text-accent);
 }
+/* 062: no lugar do antigo botão "Tentar de novo", a linha que diz quando o plugin tenta sozinho. */
+.vsg-h-retry {
+	margin-top: var(--size-4-2);
+	font-weight: var(--font-medium);
+}
 .vsg-h-row {
 	display: flex;
 	flex-wrap: wrap;
