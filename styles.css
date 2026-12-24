@@ -442,28 +442,11 @@
 	background: rgba(var(--color-red-rgb), 0.08);
 	border-radius: var(--radius-s);
 }
-/* Aviso que pede atenção mas não é clicável: texto normal em destaque, sem a cor de link do tema
-   (antes era --text-accent e parecia link; pedido do Lukas, 2026-12-24). */
+/* Aviso que pede atenção: texto normal em destaque, sem a cor de link do tema (antes era --text-accent e
+   parecia link, mas não fazia nada; pedido do Lukas, 2026-12-24). Quem faz a ação é o botão ao lado. */
 .vsg-h-accent {
 	color: var(--text-normal);
 	font-weight: var(--font-semibold);
-}
-/* Aviso clicável (.actionText em health.ts): cor de link, mão no cursor, sublinhado ao passar e anel
-   de foco visível no teclado. */
-.vsg-h-link {
-	/* Só a largura do texto: clicar no vazio à direita da linha não aciona nada. */
-	width: fit-content;
-	max-width: 100%;
-	color: var(--text-accent);
-	cursor: pointer;
-	border-radius: var(--radius-s);
-}
-.vsg-h-link:hover {
-	text-decoration: underline;
-}
-.vsg-h-link:focus-visible {
-	outline: 2px solid var(--interactive-accent);
-	outline-offset: 2px;
 }
 /* 062: no lugar do antigo botão "Tentar de novo", a linha que diz quando o plugin tenta sozinho. */
 .vsg-h-retry {

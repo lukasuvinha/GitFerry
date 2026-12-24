@@ -5,8 +5,8 @@
 ## Unreleased
 
 **Painel de status e janelas**
-- **O aviso de configuração é clicável.** *Adicione um token de acesso em Configurações → GitFerry.* (e os outros motivos que bloqueiam o sync) tinha cara de link mas não fazia nada; agora faz o mesmo que o botão ao lado, com clique ou com Tab e Enter ou Espaço, com cursor de mão e anel de foco visível. O aviso de validade do token abre a página de novo token, como o botão **Criar um novo token**.
-- **Avisos que não são clicáveis não parecem mais links.** Continuam em destaque, na cor normal do texto (por exemplo *Pausado até…* e o resultado do último sync).
+- **Avisos mais curtos, que dizem qual botão usar.** *Não configurado* mostrava *Adicione um token de acesso em Configurações → GitFerry.* na cor de link (clicar não fazia nada) e, embaixo, *Execute o assistente de configuração…*, repetindo a ideia. Agora diz *Nenhum token configurado. Clique em **Abrir configurações**.*, com o nome exato do botão ao lado; só o botão faz a ação, e a linha repetida saiu. Os outros motivos que bloqueiam o sync, o aviso de validade do token (*Clique em **Criar um novo token***) e as dicas do cartão de erro seguem o mesmo padrão.
+- **Avisos não parecem mais links.** Continuam em destaque, na cor normal do texto (por exemplo *Pausado até…* e o resultado do último sync).
 - **Os botões das janelas cabem em telas estreitas.** No celular, os botões da *Exclusão em massa detectada* passavam da janela: o primeiro saía cortado pela esquerda e os outros dois passavam da borda direita. As linhas de botões das janelas agora quebram de linha e, no celular ou numa janela estreita, empilham na largura toda (cancelar primeiro, o botão que exclui por último), em todas as janelas do GitFerry com dois ou mais botões.
 
 ## 0.1.1-beta.10 (2026-12-24)

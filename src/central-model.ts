@@ -75,6 +75,36 @@ export interface SyncButton {
  * segundo pedido, mas o botão ativo convidaria a tocar de novo. A pausa não desativa: o sync manual
  * roda mesmo pausado (só os automáticos param).
  */
+// ---------- aviso curto do problema de configuração (pedido do Lukas, 2026-12-24) ----------
+
+/** Rótulo do botão que corrige cada problema (o mesmo que o painel mostra ao lado do aviso). */
+export function fixButtonKey(code: ConfigIssue): Key {
+	const action: IssueAction = issueAction(code);
+	return action === "confirmDest" ? "dest.confirm" : action === "plugins" ? "h.openPlugins" : action === "settings" ? "health.openSettings" : "health.wizard";
+}
+
+const ISSUE_SHORT: Record<ConfigIssue, Key> = {
+	needToken: "c.issue.needToken",
+	needRepo: "c.issue.needRepo",
+	hostRemoved: "c.issue.hostRemoved",
+	originalPluginOn: "c.issue.originalPluginOn",
+	destChanged: "c.issue.destChanged",
+	destUnconfirmed: "c.issue.destUnconfirmed",
+};
+
+/**
+ * O aviso do cartão de status: a causa numa frase curta e "Clique em <botão>", com o nome exato do botão
+ * ao lado. Antes era um texto longo com caminho de menu ("Configurações → GitFerry"), com cara de link,
+ * e uma segunda linha repetindo a ideia. Código desconhecido: "Precisa de atenção", sem botão citado.
+ */
+export function issueNotice(code: ConfigIssue, repo: string, tr: (k: Key, v?: Record<string, string | number>) => string): { text: string; button: string } {
+	if (!Object.prototype.hasOwnProperty.call(ISSUE_SHORT, code)) return { text: tr("health.attention"), button: "" };
+	const button = tr(fixButtonKey(code));
+	// O repositório entra por último: um nome com "{...}" não pode virar placeholder da frase seguinte.
+	const cause = tr(ISSUE_SHORT[code], { repo: "\u0001" }).split("\u0001").join(repo);
+	return { text: `${cause} ${tr("c.issue.click", { button })}`, button };
+}
+
 export function syncButton(i: NowInput): SyncButton {
 	const issue: ConfigIssue | null = i.issue ?? (i.configured ? null : "needRepo");
 	if (issue) return { visible: true, enabled: false, reason: issue, fix: issueAction(issue) };

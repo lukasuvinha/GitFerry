@@ -7,7 +7,7 @@ import { pauseUntilText } from "./pause.ts";
 import { openPauseMenu } from "./pause-ui.ts";
 import { t } from "./i18n.ts";
 import { friendlyError, localizeError, type SkipNote } from "./errors.ts";
-import { causeKey, filterRuns, lastRunView, nowState, safeDetail, skippedItems, STATE_LOOK, syncButton, type HistoryFilter } from "./central-model.ts";
+import { causeKey, filterRuns, fixButtonKey, issueNotice, lastRunView, nowState, safeDetail, skippedItems, STATE_LOOK, syncButton, type HistoryFilter } from "./central-model.ts";
 import { errorCodeOf, helpFor, helpKind } from "./message-help.ts";
 import type { Key } from "./i18n.ts";
 import type { SyncRun } from "./sync-runs.ts";
@@ -300,22 +300,16 @@ export class HealthView extends ItemView {
 		return b;
 	}
 
-	/**
-	 * Um aviso que também é atalho: o texto faz a mesma ação do botão que vem junto. É um botão para o
-	 * leitor de tela (role="button"), recebe foco com Tab e responde a Enter e Espaço, como um botão
-	 * de verdade. Fica como texto (e não <button>) para não ganhar a moldura de botão do Obsidian.
-	 */
-	private actionText(parent: HTMLElement, text: string, fn: () => void): HTMLElement {
-		const el = parent.createDiv({ cls: "vsg-h-link", text, attr: { role: "button", tabindex: "0" } });
-		// Mesmo tipo de clique dos botões do painel (onClickEvent), com a mesma ação.
-		const run = () => fn();
-		el.onClickEvent(run);
-		el.addEventListener("keydown", (evt: KeyboardEvent) => {
-			if (evt.key !== "Enter" && evt.key !== " ") return;
-			// Espaço rolaria a página; Enter poderia acionar outra coisa com foco.
-			evt.preventDefault();
-			run();
-		});
+	/** Escreve o texto com o nome do botão citado em negrito (a primeira vez que aparece), para achar o botão. */
+	private withButtonName(el: HTMLElement, text: string, button: string): HTMLElement {
+		const i = button ? text.indexOf(button) : -1;
+		if (i < 0) {
+			el.setText(text);
+			return el;
+		}
+		el.appendText(text.slice(0, i));
+		el.createEl("strong", { text: button });
+		el.appendText(text.slice(i + button.length));
 		return el;
 	}
 
@@ -340,11 +334,12 @@ export class HealthView extends ItemView {
 			text: `${t("h.lastSync", { ago: ago(p.state.lastSync) })} · ${p.settings.owner || "?"}/${p.settings.repo || "?"} (${p.settings.branch}) · ${p.settings.mode === "sync" ? t("s.modeSync") : p.settings.mode === "push" ? t("s.modePush") : t("s.modePull")}${p.isEncrypted() ? ` · 🔒 ${t("health.encrypted")}` : ""}`,
 		});
 		const issue = p.configIssue();
-		const fix = issue ? syncButton(input).fix : null;
-		// O texto do problema faz a mesma ação do botão de correção ao lado (pedido do Lukas, 2026-12-24:
-		// no PC ele tinha cor de link e clicar nele não fazia nada).
-		if (issue && fix) this.actionText(text, issue.text, () => void p.fixConfigIssue(fix));
-		else if (issue) text.createDiv({ cls: "vsg-h-accent", text: issue.text });
+		// Aviso curto, sem cara de link: a causa e "Clique em <botão>", com o nome do botão ao lado em
+		// negrito; só o botão faz a ação (pedido do Lukas, 2026-12-24).
+		if (issue) {
+			const n = issueNotice(issue.code, `${p.settings.owner || "?"}/${p.settings.repo || "?"}`, t);
+			this.withButtonName(text.createDiv({ cls: "vsg-h-accent" }), n.text, n.button);
+		}
 		// Pausado: diz até quando, no próprio cartão ("Pausado até 15:30", "até qui., 08:00" ou "até você retomar").
 		if (p.isConfigured() && p.isPaused()) {
 			const u = pauseUntilText(p.pausedUntil(), new Date(), (d) => d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }), (d) => d.toLocaleDateString([], { weekday: "short", day: "numeric", month: "short" }));
@@ -367,7 +362,8 @@ export class HealthView extends ItemView {
 		}
 		if (sb.fix) {
 			const action = sb.fix;
-			const label = action === "confirmDest" ? t("dest.confirm") : action === "plugins" ? t("h.openPlugins") : action === "settings" ? t("health.openSettings") : t("health.wizard");
+			// O mesmo rótulo que o aviso acima cita (fixButtonKey), para os dois nunca divergirem.
+			const label = issue ? t(fixButtonKey(issue.code)) : t("health.wizard");
 			this.button(acts, label, () => void p.fixConfigIssue(action), true);
 		}
 		if (p.isConfigured()) {
@@ -384,8 +380,9 @@ export class HealthView extends ItemView {
 		}
 		this.button(acts, t("health.review"), () => p.openReview());
 		if (!p.isConfigured()) {
-			// Nothing to show until a host and repository are set up.
-			el.createDiv({ cls: "vsg-muted", text: t("h.setupHint") });
+			// Nothing to show until a host and repository are set up. A linha do assistente só aparece sem
+			// um aviso no cartão: com ele, repetiria a mesma ideia (pedido do Lukas, 2026-12-24).
+			if (!issue) el.createDiv({ cls: "vsg-muted", text: t("h.setupHint") });
 			// Conflict copies are local files: they can be resolved without a repository.
 			this.renderConflicts();
 			this.renderHistory();
@@ -398,7 +395,7 @@ export class HealthView extends ItemView {
 			const f = friendlyError(cause, p.hostLabel());
 			const s = this.section(f.title, "alert-octagon");
 			s.addClass("vsg-h-error");
-			s.createDiv({ text: f.hint });
+			this.withButtonName(s.createDiv(), f.hint, f.action === "settings" ? t("health.openSettings") : "");
 			// Central, etapa 1 (ataque): o detalhe passa pela limpeza do log antes de aparecer na tela.
 			const detail = safeDetail(localizeError(cause, p.hostLabel()), p.secretsForDisplay());
 			s.createDiv({ cls: "vsg-muted", text: detail === f.hint ? ago(p.lastErrorAt) : `${ago(p.lastErrorAt)} · ${detail}` });
@@ -485,7 +482,8 @@ export class HealthView extends ItemView {
 		gh.createDiv({ cls: "vsg-muted", text: t("h.budget", { budget: this.remoteInfo?.budget ?? "…" }) });
 		const expires = p.tokenExpiryDays();
 		if (expires !== null && expires <= 14) {
-			this.actionText(gh, expires <= 0 ? t("h.tokenExpiresToday") : t("h.tokenExpires", { days: expires }), () => p.openTokenPage());
+			const button = t("h.newToken");
+			this.withButtonName(gh.createDiv({ cls: "vsg-h-accent" }), expires <= 0 ? t("c.tokenExpiresToday", { button }) : t("c.tokenExpires", { days: expires, button }), button);
 			this.button(gh, t("h.newToken"), () => p.openTokenPage(), true);
 		}
 		if (this.remoteInfo?.error) gh.createDiv({ cls: "vsg-muted", text: t("h.checkFailed", { host: p.hostLabel(), error: this.remoteInfo.error }) });

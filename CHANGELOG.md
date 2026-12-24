@@ -5,8 +5,8 @@
 ## Unreleased
 
 **Status panel and dialogs**
-- **The setup warning is clickable.** *Add an access token in Settings → GitFerry.* (and the other reasons that block sync) looked like a link but did nothing; it now does the same as the button next to it, by click or by Tab and Enter or Space, with a hand cursor and a visible focus ring. The token expiry warning opens the page for a new token, like **Create a new token**.
-- **Warnings that can't be clicked no longer look like links.** They keep the emphasis in the normal text color (for example *Paused until…* and the last sync's result).
+- **Shorter warnings that name the button.** *Not set up* showed *Add an access token in Settings → GitFerry.* in the link color (clicking it did nothing) and, below it, *Run the setup wizard…*, which said the same again. It now reads *No access token set. Click **Open settings**.*, with the exact name of the button next to it; only the button acts, and the repeated line is gone. The other reasons that block sync, the token expiry warning (*Click **Create a new token***) and the error card's hints follow the same pattern.
+- **Warnings no longer look like links.** They keep the emphasis in the normal text color (for example *Paused until…* and the last sync's result).
 - **Dialog buttons fit narrow screens.** On a phone, the *Large deletion detected* buttons ran past the dialog: the first was cut off on the left and the other two went past the right edge. Dialog button rows now wrap, and on a phone or a narrow window they stack at full width (cancel first, the button that deletes last), in every GitFerry dialog with two or more buttons.
 
 ## 0.1.1-beta.10 (2026-12-24)
