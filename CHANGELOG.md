@@ -12,6 +12,7 @@
 
 **Project**
 - **Development tools updated** (esbuild 0.28, Obsidian type definitions 1.16, Obsidian's lint rules 0.6). Nothing changes in the plugin: the built `main.js` is byte-for-byte the same.
+- **TypeScript 6.0.** The type checker became stricter; three small spots were adjusted without changing behavior.
 
 ## 0.1.1-beta.9 (2026-12-24)
 

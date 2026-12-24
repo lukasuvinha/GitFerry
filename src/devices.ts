@@ -13,6 +13,7 @@
 // (testadas com aparelhos simulados em tests/f4-devices-e2e).
 
 import { NotFastForward, type Remote } from "./remote.ts";
+import type { Key } from "./i18n.ts";
 
 export const DEVICES_FILE = ".vault-sync/devices.json";
 
@@ -129,7 +130,7 @@ export function seenFromCommits(commits: readonly { message: string; date: strin
 	return [...out.values()];
 }
 
-const own = (o: Record<string, string>, k: string): boolean => Object.prototype.hasOwnProperty.call(o, k) as boolean;
+const own = (o: Record<string, string>, k: string): boolean => Object.prototype.hasOwnProperty.call(o, k);
 
 /** Nome principal: segue os nomes juntados (A → B → C) e para num laço em vez de travar. */
 export function canonical(list: DeviceList, name: string): string {
@@ -326,7 +327,7 @@ export function deviceMenu(row: DeviceRow, names: readonly string[]): DeviceMenu
  * ("0.1.1-beta.4 · há 20 h"). "Este dispositivo" vai na linha 2 para o nome nunca ficar mais comprido.
  * `tr` é o tradutor e `agoText` o "há quanto tempo" já formatado: assim a função fica pura e testável.
  */
-export function deviceLines(row: DeviceRow, staleDays: number, tr: (key: string, params?: Record<string, string | number>) => string, agoText: string): { name: string; meta: string } {
+export function deviceLines(row: DeviceRow, staleDays: number, tr: (key: Key, params?: Record<string, string | number>) => string, agoText: string): { name: string; meta: string } {
 	const meta: string[] = [];
 	if (row.thisDevice) meta.push(tr("dev.thisDevice"));
 	if (row.version) meta.push(row.version);
