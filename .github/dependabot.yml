@@ -42,6 +42,11 @@ updates:
         update-types: ["version-update:semver-major"]
       - dependency-name: "obsidian-launcher"
         update-types: ["version-update:semver-major"]
+      # TypeScript 7: o typescript-eslint (que o lint usa) só aceita TypeScript abaixo de 6.1, e o TS 7
+      # removeu o "baseUrl" do tsconfig. Fica parado até o typescript-eslint aceitar o 7 (decisão de
+      # 2026-12-24, PR #18). Para reativar: apague este item e rode lint, build e testes com o TS novo.
+      - dependency-name: "typescript"
+        versions: [">=7.0.0"]
 
   - package-ecosystem: "github-actions"
     directory: "/"

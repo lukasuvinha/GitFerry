@@ -87,8 +87,11 @@ Adding a language is one file. See [docs/TRANSLATING.md](docs/TRANSLATING.md).
 - **At most 3 npm and 2 Actions pull requests open** at a time.
 - **Cooldown of 7 days:** a new release waits a week before it becomes a pull request, since releases published by mistake or by an attacker are usually pulled within days. Security fixes don't wait.
 - **No automatic major updates for the real-Obsidian test stack** (`@wdio/*`, `wdio-obsidian-*`, `obsidian-launcher`): those tests run only on the maintainer's machine, so the CI would pass without testing them. They are upgraded together, by hand, with `npm run e2e:obsidian`.
+- **TypeScript 7 is on hold:** `typescript-eslint`, which the lint uses, accepts only TypeScript below 6.1, and TypeScript 7 removed the `baseUrl` option from `tsconfig.json`. Dependabot ignores TypeScript 7 and later until `typescript-eslint` supports it; then remove that entry from `.github/dependabot.yml`.
 
 Before merging a dependency pull request, read the changes, and for development tools that touch the real-Obsidian tests run `npm run e2e:obsidian`.
+
+The `obsidian` package (type definitions only) pins `@codemirror/view` and `@codemirror/state` to exact versions. If a grouped pull request raises them past what `obsidian` asks for, `npm ci` fails with `ERESOLVE`: keep them at the versions in the `peerDependencies` of `obsidian` (`npm view obsidian@<version> peerDependencies`).
 
 ## Releases
 
