@@ -4,6 +4,12 @@
 
 ## Unreleased
 
+**Security fixes from the beta-cycle audit**
+- **Automatic retry after a timeout waits for the old request.** When GitHub didn't respond in time, the retry now waits at least that request's time limit (up to 20 minutes for a big file), and "the network is back" no longer brings it sooner. The old request can still be running, and retrying earlier could hold a big file twice in a phone's memory.
+- **The retry wait starts over after an error that needs you.** A bad token or a missing permission ends the series, so the next network drop waits 1 minute again instead of 15 or 30.
+- **The stored encryption key is hidden from the log**, the run history and the copied diagnostics, like tokens.
+- **The install lines require all three files in `SHA256SUMS`.** An incomplete or empty list now stops the install (before, the Windows line copied the files without any check). The README also shows how to check the build attestation with `gh attestation verify`.
+
 **Project**
 - **Development tools updated** (esbuild 0.28, Obsidian type definitions 1.16, Obsidian's lint rules 0.6). Nothing changes in the plugin: the built `main.js` is byte-for-byte the same.
 

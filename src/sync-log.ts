@@ -112,3 +112,24 @@ export class PersistentLog {
 export function diagnosticsText(lines: string[], secrets: string[]): string {
 	return lines.map((l) => sanitizeLogLine(l, secrets)).join("\n");
 }
+
+/**
+ * Os segredos deste aparelho que somem do log, do histórico e do diagnóstico, além dos formatos conhecidos
+ * de token (redactSecrets): o token principal, os tokens das pastas compartilhadas e, desde o AUD-49 (065),
+ * a chave da criptografia. A senha em si nunca fica guardada; o que fica (no armazenamento de segredos) é a
+ * chave-mestra derivada dela, que abre o cofre tanto quanto a senha. Registro ausente ou quebrado não
+ * acrescenta nada e nunca lança.
+ */
+export function logSecretList(token: string, shared: string[], encryption: string | null): string[] {
+	const out = [token, ...shared];
+	if (encryption) {
+		try {
+			const rec = JSON.parse(encryption) as unknown;
+			const master = rec && typeof rec === "object" && !Array.isArray(rec) ? (rec as { master?: unknown }).master : undefined;
+			if (typeof master === "string") out.push(master);
+		} catch {
+			/* registro quebrado: ficam só os tokens */
+		}
+	}
+	return out.filter((x) => typeof x === "string" && !!x);
+}

@@ -80,12 +80,12 @@ import { dropRemovedHosts, mainSyncBlocked, removedHostNotice, syncableSharedFol
 import { localizeError, skippedLines, syncProblems } from "./errors.ts";
 import { noticeVisible } from "./notice-level.ts";
 import { type ConfigIssue, type IssueAction, SkipReporter } from "./skip-notice.ts";
-import { PersistentLog, diagnosticsText } from "./sync-log.ts";
+import { PersistentLog, diagnosticsText, logSecretList } from "./sync-log.ts";
 import { ICONS, COMMAND_ICONS, pickIcon, ribbonLook, statusTabPlan, openPlan, SerialQueue, extraTabs, type IconKey, type StatusTabChoice, type StatusTabPlan } from "./panel-ui.ts";
 import { SyncRuns, clearLogAndHistory, clearWithConfirm, type RunInput } from "./sync-runs.ts";
 import { nowState, retryPlan, reviewDecisionsFor, retryAfterReview, type NowInput } from "./central-model.ts";
 import { nextSync, type NextSync } from "./next-sync.ts";
-import { lastErrorLine, planRetry, type RetryPlan } from "./auto-retry.ts";
+import { attemptAfter, lastErrorLine, onlineAt, planRetry, type RetryPlan } from "./auto-retry.ts";
 import { errorCodeOf } from "./message-help.ts";
 import { planText } from "./sync-plan-text.ts";
 import type { SyncOutcome } from "./errors.ts";
@@ -339,9 +339,11 @@ export default class VaultSyncPlugin extends Plugin implements SyncHost {
 		});
 		// 062: a rede voltou (o sistema avisou): a nova tentativa agendada vem para daqui a 5 s, em vez de
 		// esperar o resto dos minutos. Os 5 s dão tempo de o Wi-Fi terminar de conectar (DNS, rota).
+		// AUD-42 (065): nunca antes do fim do tempo limite do pedido que falhou (onlineAt, em auto-retry.ts).
 		this.registerDomEvent(window, "online", () => {
 			const p = this.retryPlan;
-			if (p.kind === "scheduled" && p.at - Date.now() > 5000) this.applyRetry({ ...p, at: Date.now() + 5000 });
+			const at = onlineAt(p, Date.now());
+			if (p.kind === "scheduled" && at !== null && at < p.at) this.applyRetry({ ...p, at });
 		});
 	}
 
@@ -1671,14 +1673,13 @@ export default class VaultSyncPlugin extends Plugin implements SyncHost {
 		return this.logSecrets();
 	}
 	private logSecrets(): string[] {
-		const out: string[] = [];
 		try {
-			out.push(this.getToken());
-			for (const f of this.settings?.sharedFolders ?? []) out.push(this.sharedToken(f));
+			// AUD-49 (065): a chave da criptografia guardada também some (logSecretList, em sync-log.ts).
+			return logSecretList(this.getToken(), (this.settings?.sharedFolders ?? []).map((f) => this.sharedToken(f)), this.getSecret("encryption"));
 		} catch {
 			/* antes de carregar as configurações: fica só a lista de formatos conhecidos */
+			return [];
 		}
-		return out.filter((x) => !!x);
 	}
 
 	/**
@@ -1947,6 +1948,8 @@ export default class VaultSyncPlugin extends Plugin implements SyncHost {
 				// 062: antes do setStatus, para o cartão de erro já nascer dizendo quando tenta de novo.
 				const plan = planRetry({ err: e, attempt: this.retryAttempt, now: Date.now(), paused: this.isPaused(), batterySaver: this.batterySaver() });
 				this.applyRetry(plan);
+				// AUD-47 (065): erro que não é passageiro encerra a sequência; a próxima queda volta a esperar 1 min.
+				this.retryAttempt = attemptAfter(plan, this.retryAttempt);
 				if (plan.kind === "scheduled") this.log(`Automatic retry at ${new Date(plan.at).toLocaleTimeString()} (attempt ${plan.attempt})`);
 				this.setStatus("error", t("notice.failed", { error: this.errorText(e) }));
 				// Automatic syncs only warn on the first failure in a row, not every interval.

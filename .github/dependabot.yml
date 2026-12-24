@@ -47,6 +47,11 @@ updates:
       # 2026-12-24, PR #18). Para reativar: apague este item e rode lint, build e testes com o TS novo.
       - dependency-name: "typescript"
         versions: [">=7.0.0"]
+      # CodeMirror: o pacote "obsidian" (só tipos) exige versões exatas destes dois nas peerDependencies.
+      # Subir só eles quebra o "npm ci" com ERESOLVE (PR #26, fechado em 2026-12-24). Eles sobem na mão,
+      # no mesmo PR que subir o "obsidian", para as versões de `npm view obsidian@<versão> peerDependencies`.
+      - dependency-name: "@codemirror/view"
+      - dependency-name: "@codemirror/state"
 
   - package-ecosystem: "github-actions"
     directory: "/"

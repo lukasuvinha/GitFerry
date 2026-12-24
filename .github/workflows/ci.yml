@@ -16,7 +16,12 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
-      - run: npm ci
+      - id: install
+        run: npm ci
+      # Só quando o npm ci falha: explica em português o caso mais comum, o CodeMirror fora das versões
+      # que o pacote obsidian pede (o Dependabot ignora o CodeMirror; ver CONTRIBUTING, "Dependencies").
+      - if: failure() && steps.install.outcome == 'failure'
+        run: node scripts/check-codemirror.ts
       - run: npm run build
       - run: npm run lint
       - run: npm test
