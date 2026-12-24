@@ -87,6 +87,7 @@ O [Dependabot](.github/dependabot.yml) abre pull requests de atualização toda 
 - **No máximo 3 pull requests de npm e 2 de Actions abertos** ao mesmo tempo.
 - **Espera (cooldown) de 7 dias:** uma versão nova espera uma semana antes de virar pull request, porque versões publicadas por engano ou por um atacante costumam ser retiradas em poucos dias. Correções de segurança não esperam.
 - **Sem atualização major automática para os testes com o Obsidian de verdade** (`@wdio/*`, `wdio-obsidian-*`, `obsidian-launcher`): esses testes só rodam na máquina do mantenedor, então o CI passaria sem testá-los. Eles sobem juntos, na mão, com `npm run e2e:obsidian`.
+- **TypeScript 7 em espera:** o `typescript-eslint`, que o lint usa, só aceita TypeScript abaixo de 6.1, e o TypeScript 7 removeu a opção `baseUrl` do `tsconfig.json`. O Dependabot ignora o TypeScript 7 em diante até o `typescript-eslint` aceitá-lo; aí é só tirar esse item do `.github/dependabot.yml`.
 
 Antes de fazer o merge de um pull request de dependência, leia as mudanças, e para ferramentas de desenvolvimento que mexem nos testes com o Obsidian de verdade rode `npm run e2e:obsidian`.
 
