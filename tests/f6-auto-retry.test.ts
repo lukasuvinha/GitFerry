@@ -140,8 +140,8 @@ test("growing wait: a broken attempt count (negative, NaN, fraction, huge) never
 const NOW = 1_800_000_000_000;
 
 test("plan: a transient failure schedules the next try with the attempt's wait", () => {
-	assert.deepEqual(planRetry({ err: noResponse(), attempt: 0, now: NOW, paused: false, batterySaver: false }), { kind: "scheduled", at: NOW + 60_000, attempt: 1 });
-	assert.deepEqual(planRetry({ err: noResponse(), attempt: 3, now: NOW, paused: false, batterySaver: false }), { kind: "scheduled", at: NOW + 15 * 60_000, attempt: 4 });
+	assert.deepEqual(planRetry({ err: noResponse(), attempt: 0, now: NOW, paused: false, batterySaver: false }), { kind: "scheduled", at: NOW + 60_000, attempt: 1, notBefore: NOW + 30_000 });
+	assert.deepEqual(planRetry({ err: noResponse(), attempt: 3, now: NOW, paused: false, batterySaver: false }), { kind: "scheduled", at: NOW + 15 * 60_000, attempt: 4, notBefore: NOW + 30_000 });
 });
 
 test("plan: while paused or in battery saver nothing is scheduled, and the reason is kept for the card", () => {

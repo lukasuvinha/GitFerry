@@ -2,6 +2,14 @@
 
 [English](CHANGELOG.md) · **Português (Brasil)**
 
+## Unreleased
+
+**Correções de segurança da auditoria do ciclo beta**
+- **A nova tentativa depois de um tempo limite espera o pedido antigo.** Quando o GitHub não respondeu a tempo, a nova tentativa agora espera pelo menos o tempo limite daquele pedido (até 20 minutos para um arquivo grande), e o aviso de "a rede voltou" não a antecipa mais. O pedido antigo ainda pode estar em andamento, e tentar antes poderia deixar um arquivo grande duas vezes na memória do celular.
+- **A espera da nova tentativa recomeça depois de um erro que precisa de você.** Um token inválido ou uma permissão faltando encerram a sequência, e a próxima queda de rede volta a esperar 1 minuto em vez de 15 ou 30.
+- **A chave de criptografia guardada some do log**, do histórico de execuções e do diagnóstico copiado, como os tokens.
+- **Os comandos de instalação exigem os três arquivos no `SHA256SUMS`.** Uma lista incompleta ou vazia agora interrompe a instalação (antes, o comando do Windows copiava os arquivos sem conferir nada). O README também mostra como conferir o atestado do build com `gh attestation verify`.
+
 ## 0.1.1-beta.9 (2026-12-24)
 
 > **Beta (pre-release).** Faça backup do seu cofre e teste antes num cofre de teste.
