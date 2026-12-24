@@ -8,6 +8,7 @@ import { localizeError } from "./errors.ts";
 import { t as tr } from "./i18n.ts";
 import { countFilesInFolder, mustTypeFolderName, openFolderWarningKey, typedFolderNameMatches, type RepoVisibility } from "./shared-open.ts";
 import { destructive } from "./ui.ts";
+import { actionRow } from "./action-row.ts";
 
 /**
  * Confirmação de pasta aberta (021 §1): diz quantos arquivos saem do perímetro cifrado e, se o
@@ -40,7 +41,7 @@ class OpenShareModal extends Modal {
 				}),
 			);
 		}
-		new Setting(this.contentEl)
+		actionRow(new Setting(this.contentEl))
 			.addButton((b) => b.setButtonText(tr("u.cancel")).onClick(() => this.close()))
 			.addButton((b) => {
 				confirmBtn = b;

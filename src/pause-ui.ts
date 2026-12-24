@@ -1,6 +1,7 @@
 // A tela da pausa: o menu do botão "Pausar" (Material 3, um botão só, sem encher o painel) e a janela do
 // "Personalizado…" (calendário + roletas de hora). As regras ficam em pause.ts e pause-picker.ts, testadas sem Obsidian.
 import { App, Menu, Modal, Setting, setIcon } from "obsidian";
+import { actionRow } from "./action-row.ts";
 import { t } from "./i18n.ts";
 import type VaultSyncPlugin from "./main.ts";
 import { latestPauseEnd, morningIsToday, pauseEnd, PAUSE_CHOICES, type PauseChoice } from "./pause.ts";
@@ -201,7 +202,7 @@ class CustomPauseModal extends Modal {
 		this.summary = contentEl.createDiv({ cls: "vsg-pause-summary", attr: { "aria-live": "polite" } });
 		this.error = contentEl.createDiv({ cls: "vsg-pause-error mod-warning", attr: { role: "alert", "aria-live": "assertive" } });
 		this.update();
-		new Setting(contentEl)
+		actionRow(new Setting(contentEl))
 			.addButton((b) => b.setButtonText(t("u.cancel")).onClick(() => this.close()))
 			.addButton((b) => b.setButtonText(t("h.pause")).setCta().onClick(() => this.submit()));
 		window.setTimeout(() => this.calEl.querySelector<HTMLElement>(".vsg-cal-day[tabindex='0']")?.focus(), 0);

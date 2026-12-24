@@ -8,6 +8,7 @@ import type VaultSyncPlugin from "./main.ts";
 import { localizeError } from "./errors.ts";
 import { t as tr } from "./i18n.ts";
 import { destructive } from "./ui.ts";
+import { actionRow } from "./action-row.ts";
 
 /** This vault's encryption marker in the repository (inside its repository folder when it has one). */
 export async function readRemoteMarker(plugin: VaultSyncPlugin): Promise<EncryptionMeta | null> {
@@ -63,7 +64,7 @@ export class EncryptionModal extends Modal {
 					}),
 				);
 		}
-		new Setting(contentEl)
+		actionRow(new Setting(contentEl))
 			.setClass("vsg-wrap-controls")
 			.addButton((b) =>
 				b.setButtonText(tr("s.encRemovePlain")).onClick(() => {

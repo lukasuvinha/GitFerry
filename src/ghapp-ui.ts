@@ -2,6 +2,7 @@
 // Sign in with GitHub (device flow); the steps come in as a SignInFlow.
 
 import { App, Modal, Notice, Setting } from "obsidian";
+import { actionRow } from "./action-row.ts";
 import type VaultSyncPlugin from "./main.ts";
 import { localizeError } from "./errors.ts";
 import { t } from "./i18n.ts";
@@ -82,7 +83,7 @@ export class DeviceSignInModal extends Modal {
 				/* clipboard unavailable: the code is on screen */
 			}
 		};
-		new Setting(this.contentEl)
+		actionRow(new Setting(this.contentEl))
 			.addButton((b) => b.setButtonText(t("app.copy")).onClick(() => void copy()))
 			.addButton((b) =>
 				b

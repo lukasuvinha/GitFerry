@@ -170,11 +170,11 @@ const ADVICE: Partial<Record<ErrCode, "notConnected" | "badToken" | "repoMissing
 function advice(kind: NonNullable<(typeof ADVICE)[ErrCode]>, host: string, hint: string): FriendlyError {
 	switch (kind) {
 		case "notConnected":
-			return { title: t("h.notConnected"), hint: t("h.notConnectedHint", { host }), action: "settings" };
+			return { title: t("h.notConnected"), hint: t("h.notConnectedHint", { host, button: t("health.openSettings") }), action: "settings" };
 		case "badToken":
-			return { title: t("h.badToken", { host }), hint: t("h.badTokenHint"), action: "settings" };
+			return { title: t("h.badToken", { host }), hint: t("h.badTokenHint", { button: t("health.openSettings") }), action: "settings" };
 		case "repoMissing":
-			return { title: t("h.repoMissing"), hint: t("h.repoMissingHint"), action: "settings" };
+			return { title: t("h.repoMissing"), hint: t("h.repoMissingHint", { button: t("health.openSettings") }), action: "settings" };
 		case "rateLimit":
 			return { title: t("h.rateLimit", { host }), hint: t("h.rateLimitHint", { host }), action: "none" };
 		case "busy":
