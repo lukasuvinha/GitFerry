@@ -2,13 +2,56 @@
 
 [English](CHANGELOG.md) · **Português (Brasil)**
 
-## Unreleased
+## 0.1.1-beta.9 (2026-12-24)
+
+> **Beta (pre-release).** Faça backup do seu cofre e teste antes num cofre de teste.
+
+> **Token.** Nos nossos testes no Android, um token **fine-grained** não sincronizou, e um token **clássico** funcionou bem. Com um token fine-grained, confira **Repository access** (o repositório do seu cofre selecionado) e **Contents: Read and write**. Com um token clássico, use só o escopo `repo` e uma validade curta, e revogue o token quando parar de testar.
+
+> **Atualizando da 0.1.1-beta.5 ou anterior no celular:** desde a 0.1.1-beta.6 o limite padrão do celular é 20 MB por arquivo (era 25 MB para downloads). Um arquivo de 20 a 25 MB que o celular já tinha baixado fica suspenso ali: nada se perde, e aumentar o limite do celular para 25 mantém o sync dele.
 
 **Painel de status**
 - **Pausa personalizada com calendário e roletas de hora.** *Personalizado…* no menu **Pausar** não mostra mais dois campos que abriam cada um o seletor do sistema: a janela agora traz o calendário do mês já aberto (hoje selecionado; dias passados e depois do limite de 7 dias desativados) e, embaixo, a hora em roletas de rolagem para hora e minuto, que encaixam no valor, mais uma roleta de AM/PM quando o idioma do aparelho usa 12 horas. Funciona com toque no celular, com a roda do mouse ou arrastando no computador e com o teclado (setas), com rótulos para leitores de tela. Um horário no passado continua recusado, e também qualquer um depois de 7 dias. As cores vêm do tema do Obsidian (claro, escuro e temas da comunidade).
 - **Nova tentativa automática depois de uma falha, no lugar do botão "Tentar de novo".** O cartão de erro do painel de status não tem mais o botão **Tentar de novo**. Ele fazia o mesmo sync do **Sincronizar agora** e, tocado logo depois de uma queda de rede, muitas vezes falhava de novo enquanto a conexão ainda voltava. Agora uma falha que costuma passar sozinha (sem conexão, GitHub sem responder, erro do servidor, outro aparelho sincronizando no mesmo momento) é tentada de novo sozinha depois de 1, 2, 5, 15 e depois a cada 30 minutos, e o cartão diz em que horário. Quando o sistema avisa que a rede voltou, a tentativa roda poucos segundos depois. Pausado ou com economia de bateria, não tenta sozinho, e o cartão diz o porquê. O **Sincronizar agora** continua tentando na hora.
 - **Erros de rede do Android aparecem como "sem conexão".** Uma queda rápida de Wi-Fi no Android ("UnknownHostException" e parecidos) aparecia como "Falha no sync" genérica; agora é reconhecida como problema de conexão.
 - **O diagnóstico guarda a última falha.** O *Last error* do diagnóstico copiado dizia "none" assim que um sync seguinte funcionava, escondendo a causa. Agora mostra a falha mais recente, com hora e gatilho, marcada como resolvida, e o estado da nova tentativa automática.
+
+**Testando o Personalizado… do menu de pausa** (celular Android, como um Galaxy S25, e computador)
+1. Toque em **Pausar** → **Personalizado…**: a janela abre com o calendário do mês, hoje selecionado, e as roletas de hora embaixo.
+2. Dias passados e dias depois de 7 dias aparecem desativados e não podem ser escolhidos. Use as setas para ir ao mês seguinte quando os 7 dias passarem para ele.
+3. Gire as roletas de hora e minuto com o dedo (no computador: roda do mouse, arrastando, ou as setas do teclado depois do Tab): cada roleta para exatamente num valor, sem parar entre dois números.
+4. Num celular com hora de 24 horas aparecem duas roletas; num idioma com 12 horas (inglês no computador, por exemplo) aparece uma terceira roleta de AM/PM. Anote o que aparece.
+5. Escolha hoje, um horário alguns minutos à frente, e toque em **Pausar**: o cartão diz *Pausado até* esse horário. Escolha um horário que já passou hoje: a janela recusa e nada é pausado.
+6. Escolha amanhã às 9:00: o cartão diz *Pausado até* com o dia de amanhã. Toque em **Retomar**.
+7. Mude para o **tema escuro** (Configurações → Aparência) e abra o *Personalizado…* de novo: o dia selecionado, o dia de hoje, os dias desativados e o valor no meio das roletas precisam continuar legíveis, com contraste suficiente. Se usa um tema da comunidade, teste nele também.
+8. Diga se a janela não cabe na tela, se o teclado abre sem pedir, ou se alguma roleta é difícil de girar.
+
+**Testando a nova tentativa automática** (celular Android, num cofre de teste)
+1. **Desligue o Wi-Fi** (e os dados móveis, se estiverem ligados) e toque em **Sincronizar agora** no painel de status.
+2. O cartão de erro diz *Verifique sua conexão com a internet.* e *Vai tentar de novo sozinho às HH:MM* (cerca de 1 minuto à frente). Não há mais o botão **Tentar de novo**.
+3. Espere sem mexer: a cada falha o horário vai mais para a frente (1, 2, 5, 15 minutos, depois a cada 30). A *Próxima sincronização* do painel mostra o mesmo horário.
+4. **Religue o Wi-Fi**: em poucos segundos (ou, se o Android não avisar o Obsidian de que a rede voltou, no horário do cartão) o sync roda sozinho e o cartão some. Na lista dos últimos syncs ele aparece como *nova tentativa automática*.
+5. Desligue o Wi-Fi de novo, toque em **Sincronizar agora** e depois em **Pausar** (qualquer opção): o cartão diz que não vai tentar de novo sozinho porque o sync está pausado. Toque em **Retomar**.
+6. Depois que voltar a funcionar, use **Copiar diagnóstico (para relatar um bug)**: a linha *Last error* mostra a falha com a hora, marcada como resolvida, em vez de *none*.
+
+**Testando o aviso de versões** (aparelhos em versões diferentes)
+1. Deixe um aparelho na 0.1.1-beta.8 (ou anterior) e atualize outro para a 0.1.1-beta.9; sincronize os dois.
+2. Abra o painel de status no aparelho atualizado: em *Dispositivos*, um cartão *Dispositivos em versões diferentes* mostra **este aparelho primeiro**, depois os outros, **do mais antigo para o mais novo**, um por linha.
+3. Cada linha tem o nome à esquerda (nomes longos ocupam no máximo duas linhas) e a versão num **chip** à direita, alinhado com os outros chips; embaixo do nome aparece *mais antiga* ou *mais nova*.
+4. Mude para o **tema escuro**: o cartão, os chips e o ícone de aviso continuam legíveis.
+5. Atualize todos os aparelhos para a 0.1.1-beta.9 e sincronize: o cartão some.
+
+**Testando o limite de 20 MB no celular** (num cofre de teste, no celular)
+1. Coloque um arquivo maior que 20 MB no repositório (pelo computador) e sincronize o celular: ele não é baixado, e o painel de status mostra o arquivo com o motivo. Nada é apagado.
+2. Copie um arquivo maior que 20 MB para o cofre no celular e sincronize: ele não é enviado, e o painel diz que a sincronização dele está suspensa e como liberar.
+3. Renomeie ou apague esse arquivo no celular e sincronize: o repositório e os outros aparelhos continuam com ele.
+
+**Testando no Windows** (num cofre de teste, não no seu cofre de verdade)
+1. Instale com a linha do PowerShell do README (ela confere o `SHA256SUMS`), ou pelo BRAT.
+2. Faça o primeiro sync com um repositório que já existe e confira que notas, pastas e anexos chegam.
+3. Edite uma nota no Windows e noutro aparelho, sincronize os dois e confira a junção.
+4. Noutro aparelho, renomeie uma nota para um nome que o Windows não aceita (como `a:b.md`): o Windows mantém o nome antigo e o painel de status mostra o nome a corrigir.
+5. Experimente também no Windows o **Personalizado…** (calendário, roletas com mouse e teclado, AM/PM?), a nova tentativa automática (tire o cabo ou desligue a rede), o cartão de versões e o **tema escuro**.
 
 ## 0.1.1-beta.8 (2026-12-23)
 

@@ -2,13 +2,56 @@
 
 **English** · [Português (Brasil)](CHANGELOG.pt-BR.md)
 
-## Unreleased
+## 0.1.1-beta.9 (2026-12-24)
+
+> **Beta (pre-release).** Keep a backup of your vault and try it on a test vault first.
+
+> **Token.** In our Android tests a **fine-grained** token did not sync, and a **classic** token worked well. With a fine-grained token, check **Repository access** (your vault repository selected) and **Contents: Read and write**. With a classic token, use only the `repo` scope and a short expiration, and revoke it when you stop testing.
+
+> **Updating from 0.1.1-beta.5 or earlier on a phone:** the phone's default limit is 20 MB per file since 0.1.1-beta.6 (it was 25 MB for downloads). A file of 20 to 25 MB that the phone already downloaded is suspended there: nothing is lost, and raising the phone's limit to 25 keeps syncing it.
 
 **Status panel**
 - **Custom pause with a calendar and time wheels.** *Custom…* in the **Pause** menu no longer shows two fields that each open the system picker: the dialog now has the month's calendar already open (today selected; past days and days beyond the 7-day limit are disabled) and, below it, the time on scrolling wheels for hour and minute that snap into place, plus an AM/PM wheel when the device's language uses 12-hour time. It works with touch on phones, with the mouse wheel or by dragging on computers, and with the keyboard (arrow keys), with labels for screen readers. A time in the past is still refused, and so is anything beyond 7 days. Colors come from the Obsidian theme (light, dark and community themes).
 - **Automatic retry after a failure, instead of a "Try again" button.** The error card in the status panel no longer has its **Try again** button. It ran the same sync as **Sync now** and, tapped right after a network drop, often failed again while the connection was still coming back. Now a failure that usually passes by itself (no connection, GitHub not responding, a server error, another device syncing at the same moment) is retried by itself after 1, 2, 5, 15 and then every 30 minutes, and the card says at what time. When the system reports that the network is back, the retry runs a few seconds later. It doesn't retry while paused or in battery saver, and the card says why. **Sync now** still tries right away.
 - **Android network errors read as "no connection".** A short Wi-Fi drop on Android ("UnknownHostException" and similar) showed as a generic "Sync failed"; it is now recognized as a connection problem.
 - **Diagnostics keep the last failure.** *Last error* in the copied diagnostics said "none" as soon as a later sync worked, hiding the cause. It now shows the most recent failure with its time and trigger, marked as resolved, plus the state of the automatic retry.
+
+**Testing Custom… in the pause menu** (Android phone, such as a Galaxy S25, and computer)
+1. Tap **Pause** → **Custom…**: the dialog opens with this month's calendar, today selected, and the time wheels below it.
+2. Past days and days more than 7 days ahead look disabled and can't be picked. Use the arrows to go to the next month when the 7 days cross into it.
+3. Spin the hour and minute wheels with your finger (on the computer: mouse wheel, dragging, or the arrow keys after Tab): each wheel stops exactly on a value, without stopping between two numbers.
+4. On a phone set to 24-hour time there are two wheels; on a language with 12-hour time (English on the computer, for example) there is a third AM/PM wheel. Note what you see.
+5. Pick today, a time a few minutes ahead, and tap **Pause**: the card says *Paused until* that time. Pick a time that already passed today: the dialog refuses it and nothing is paused.
+6. Pick tomorrow at 9:00: the card says *Paused until* with tomorrow's day. Tap **Resume**.
+7. Switch to the **dark theme** (Settings → Appearance) and open *Custom…* again: the selected day, today, the disabled days and the value in the middle of the wheels must stay readable, with enough contrast. If you use a community theme, try it too.
+8. Tell us if the dialog doesn't fit on the screen, if the keyboard opens without being asked, or if a wheel is hard to spin.
+
+**Testing the automatic retry** (Android phone, a test vault)
+1. Turn **Wi-Fi off** (and mobile data, if it is on) and tap **Sync now** in the status panel.
+2. The error card says *Check your internet connection.* and *It will try again by itself at HH:MM* (about 1 minute ahead). There is no **Try again** button anymore.
+3. Wait without touching anything: after each failure the time moves further ahead (1, 2, 5, 15 minutes, then every 30). *Next sync* in the panel shows the same time.
+4. Turn **Wi-Fi back on**: within a few seconds (or, if Android doesn't tell Obsidian the network is back, at the time on the card) the sync runs by itself and the card disappears. In the list of recent syncs it appears as *automatic retry*.
+5. Turn Wi-Fi off again, tap **Sync now**, then **Pause** (any option): the card says it won't try again by itself because sync is paused. Tap **Resume**.
+6. After it works again, use **Copy diagnostics (for a bug report)**: the *Last error* line shows the failure with its time, marked as resolved, instead of *none*.
+
+**Testing the version warning** (devices on different versions)
+1. Keep one device on 0.1.1-beta.8 (or older) and update another to 0.1.1-beta.9; sync both.
+2. Open the status panel on the updated device: under *Devices*, a card *Devices on different versions* lists **this device first**, then the others, **oldest first**, one per line.
+3. Each row has the name on the left (long names take at most two lines) and the version in a **chip** on the right, aligned with the other chips; under the name it says *older* or *newer*.
+4. Switch to the **dark theme**: the card, the chips and the warning icon stay readable.
+5. Update every device to 0.1.1-beta.9 and sync: the card disappears.
+
+**Testing the 20 MB phone limit** (a test vault, on a phone)
+1. Put a file larger than 20 MB in the repository (from a computer) and sync the phone: it is not downloaded, and the status panel lists it with the reason. Nothing is deleted.
+2. Copy a file larger than 20 MB into the vault on the phone and sync: it is not sent, and the panel says sync of that file is suspended and how to release it.
+3. Rename or delete that file on the phone and sync: the repository and your other devices still have it.
+
+**Testing on Windows** (a test vault, not your real one)
+1. Install with the PowerShell line in the README (it checks `SHA256SUMS`), or with BRAT.
+2. Run the first sync with an existing repository and check that notes, folders and attachments arrive.
+3. Edit a note on Windows and on another device, sync both, and check the merge.
+4. Rename a note to a name Windows can't store on another device (such as `a:b.md`): Windows keeps the old name and the status panel lists the name to fix.
+5. Try **Custom…** (calendar, wheels with the mouse and the keyboard, AM/PM?), the automatic retry (unplug the network), the version card and the **dark theme** on Windows too.
 
 ## 0.1.1-beta.8 (2026-12-23)
 

@@ -6,7 +6,7 @@
 
 Your vault lives in a GitHub repository you own. Every device syncs through that repository, which also keeps a full history of every change. GitFerry focuses on one host, GitHub, so that every feature can be tested end to end, and treats security and data safety as the main features.
 
-> **Status: 0.1.1-beta.8, in validation.** GitFerry is a continuation of [Vault Sync for Git](https://github.com/x-o-r-r-o/vault-sync-git) by Fadi (MIT), reduced to GitHub only and being hardened. Expect changes before 1.0.
+> **Status: 0.1.1-beta.9, in validation.** GitFerry is a continuation of [Vault Sync for Git](https://github.com/x-o-r-r-o/vault-sync-git) by Fadi (MIT), reduced to GitHub only and being hardened. Expect changes before 1.0.
 
 ## Highlights
 
@@ -21,9 +21,9 @@ Your vault lives in a GitHub repository you own. Every device syncs through that
 
 ## Install
 
-> **Beta.** Every GitFerry release so far is a **pre-release** for testing, marked *Pre-release* on GitHub. Keep a backup of your vault, try it on a test vault first, and expect changes before 1.0. Windows is not tested yet. Until `0.1.1` ships, updates only raise the beta number: `0.1.1-beta.1`, `0.1.1-beta.2`, `0.1.1-beta.3`, `0.1.1-beta.4`, `0.1.1-beta.5`, `0.1.1-beta.6`, `0.1.1-beta.7`, `0.1.1-beta.8`...
+> **Beta.** Every GitFerry release so far is a **pre-release** for testing, marked *Pre-release* on GitHub. Keep a backup of your vault, try it on a test vault first, and expect changes before 1.0. Windows is not tested yet. Until `0.1.1` ships, updates only raise the beta number: `0.1.1-beta.1`, `0.1.1-beta.2`, `0.1.1-beta.3`, `0.1.1-beta.4`, `0.1.1-beta.5`, `0.1.1-beta.6`, `0.1.1-beta.7`, `0.1.1-beta.8`, `0.1.1-beta.9`...
 
-GitFerry is not in the community plugin list yet. The current version is the **0.1.1-beta.8 pre-release**: [all releases](https://github.com/lukasuvinha/GitFerry/releases) · [0.1.1-beta.8](https://github.com/lukasuvinha/GitFerry/releases/tag/0.1.1-beta.8). Each release has `main.js`, `manifest.json`, `styles.css` and `SHA256SUMS`, built and tested by the release workflow with a build provenance attestation. The plugin id is `gitferry`, so it installs next to Vault Sync for Git (`vault-sync-git`) without replacing it.
+GitFerry is not in the community plugin list yet. The current version is the **0.1.1-beta.9 pre-release**: [all releases](https://github.com/lukasuvinha/GitFerry/releases) · [0.1.1-beta.9](https://github.com/lukasuvinha/GitFerry/releases/tag/0.1.1-beta.9). Each release has `main.js`, `manifest.json`, `styles.css` and `SHA256SUMS`, built and tested by the release workflow with a build provenance attestation. The plugin id is `gitferry`, so it installs next to Vault Sync for Git (`vault-sync-git`) without replacing it.
 
 | Device | Fastest way |
 |---|---|
@@ -44,7 +44,7 @@ The desktop lines download the release into a temporary folder, check every file
 
 1. Settings → Community plugins → turn community plugins on → **Browse**, search for **BRAT** (Obsidian42 - BRAT), **Install**, then **Enable**.
 2. Open the command palette and run **BRAT: Add a beta plugin for testing**.
-3. Paste `https://github.com/lukasuvinha/GitFerry` and select **Add Plugin**. If BRAT asks for a version, choose `0.1.1-beta.8` (or the latest). Wait for BRAT's message.
+3. Paste `https://github.com/lukasuvinha/GitFerry` and select **Add Plugin**. If BRAT asks for a version, choose `0.1.1-beta.9` (or the latest). Wait for BRAT's message.
 4. Settings → Community plugins → refresh the list and turn on **GitFerry**.
 5. The setup wizard opens: paste the token, pick the repository, choose **download** on the empty test vault, and run the first sync.
 
@@ -53,13 +53,13 @@ To update, run **BRAT: Check for updates to all beta plugins and UPDATE**, or tu
 ### Linux
 
 ```bash
-( VAULT="$HOME/path/to/vault"; V=0.1.1-beta.8; set -e; test -d "$VAULT/.obsidian" || { echo "No $VAULT/.obsidian: check the vault path"; exit 1; }; T=$(mktemp -d); cd "$T"; for f in main.js manifest.json styles.css SHA256SUMS; do curl -fsSL -o "$f" "https://github.com/lukasuvinha/GitFerry/releases/download/$V/$f"; done; sha256sum -c SHA256SUMS; D="$VAULT/.obsidian/plugins/gitferry"; mkdir -p "$D"; cp main.js manifest.json styles.css "$D/"; echo "GitFerry $V installed in $D" )
+( VAULT="$HOME/path/to/vault"; V=0.1.1-beta.9; set -e; test -d "$VAULT/.obsidian" || { echo "No $VAULT/.obsidian: check the vault path"; exit 1; }; T=$(mktemp -d); cd "$T"; for f in main.js manifest.json styles.css SHA256SUMS; do curl -fsSL -o "$f" "https://github.com/lukasuvinha/GitFerry/releases/download/$V/$f"; done; sha256sum -c SHA256SUMS; D="$VAULT/.obsidian/plugins/gitferry"; mkdir -p "$D"; cp main.js manifest.json styles.css "$D/"; echo "GitFerry $V installed in $D" )
 ```
 
 ### macOS
 
 ```bash
-( VAULT="$HOME/path/to/vault"; V=0.1.1-beta.8; set -e; test -d "$VAULT/.obsidian" || { echo "No $VAULT/.obsidian: check the vault path"; exit 1; }; T=$(mktemp -d); cd "$T"; for f in main.js manifest.json styles.css SHA256SUMS; do curl -fsSL -o "$f" "https://github.com/lukasuvinha/GitFerry/releases/download/$V/$f"; done; shasum -a 256 -c SHA256SUMS; D="$VAULT/.obsidian/plugins/gitferry"; mkdir -p "$D"; cp main.js manifest.json styles.css "$D/"; echo "GitFerry $V installed in $D" )
+( VAULT="$HOME/path/to/vault"; V=0.1.1-beta.9; set -e; test -d "$VAULT/.obsidian" || { echo "No $VAULT/.obsidian: check the vault path"; exit 1; }; T=$(mktemp -d); cd "$T"; for f in main.js manifest.json styles.css SHA256SUMS; do curl -fsSL -o "$f" "https://github.com/lukasuvinha/GitFerry/releases/download/$V/$f"; done; shasum -a 256 -c SHA256SUMS; D="$VAULT/.obsidian/plugins/gitferry"; mkdir -p "$D"; cp main.js manifest.json styles.css "$D/"; echo "GitFerry $V installed in $D" )
 ```
 
 ### Windows (PowerShell)
@@ -67,7 +67,7 @@ To update, run **BRAT: Check for updates to all beta plugins and UPDATE**, or tu
 Open PowerShell (Start → type `PowerShell`) and paste:
 
 ```powershell
-& { $VAULT = "$HOME\Documents\MyVault"; $V = "0.1.1-beta.8"; $ErrorActionPreference = "Stop"; $ProgressPreference = "SilentlyContinue"; if (-not (Test-Path (Join-Path $VAULT ".obsidian"))) { throw "No $VAULT\.obsidian: check the vault path" }; $T = Join-Path ([IO.Path]::GetTempPath()) ([guid]::NewGuid()); New-Item -ItemType Directory $T | Out-Null; foreach ($f in "main.js","manifest.json","styles.css","SHA256SUMS") { Invoke-WebRequest -UseBasicParsing "https://github.com/lukasuvinha/GitFerry/releases/download/$V/$f" -OutFile (Join-Path $T $f) }; foreach ($l in Get-Content (Join-Path $T "SHA256SUMS")) { $h, $n = $l -split "\s+", 2; if ((Get-FileHash (Join-Path $T $n) -Algorithm SHA256).Hash -ne $h) { throw "SHA-256 mismatch: $n" }; "${n}: OK" }; $D = Join-Path $VAULT ".obsidian\plugins\gitferry"; New-Item -ItemType Directory -Force $D | Out-Null; foreach ($f in "main.js","manifest.json","styles.css") { Copy-Item (Join-Path $T $f) $D }; "GitFerry $V installed in $D" }
+& { $VAULT = "$HOME\Documents\MyVault"; $V = "0.1.1-beta.9"; $ErrorActionPreference = "Stop"; $ProgressPreference = "SilentlyContinue"; if (-not (Test-Path (Join-Path $VAULT ".obsidian"))) { throw "No $VAULT\.obsidian: check the vault path" }; $T = Join-Path ([IO.Path]::GetTempPath()) ([guid]::NewGuid()); New-Item -ItemType Directory $T | Out-Null; foreach ($f in "main.js","manifest.json","styles.css","SHA256SUMS") { Invoke-WebRequest -UseBasicParsing "https://github.com/lukasuvinha/GitFerry/releases/download/$V/$f" -OutFile (Join-Path $T $f) }; foreach ($l in Get-Content (Join-Path $T "SHA256SUMS")) { $h, $n = $l -split "\s+", 2; if ((Get-FileHash (Join-Path $T $n) -Algorithm SHA256).Hash -ne $h) { throw "SHA-256 mismatch: $n" }; "${n}: OK" }; $D = Join-Path $VAULT ".obsidian\plugins\gitferry"; New-Item -ItemType Directory -Force $D | Out-Null; foreach ($f in "main.js","manifest.json","styles.css") { Copy-Item (Join-Path $T $f) $D }; "GitFerry $V installed in $D" }
 ```
 
 Windows support is not yet tested in this pre-release.
