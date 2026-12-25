@@ -25,6 +25,18 @@ As notas de versão são escritas em inglês com uma versão em português: a se
 
    **Quando uma beta avança e quando sai a final** (regra do mantenedor, dezembro de 2026). As betas continuam como pre-release. A beta seguinte pode sair quando a atual for aprovada em **pelo menos um** aparelho; um aparelho que ficou sem teste numa beta é testado numa beta seguinte. Uma versão sem sufixo (para o usuário, só `0.1.1`) só sai depois de **testada e aprovada em todos os aparelhos-alvo**: Android, Linux (Linux Mint 22.3) e Windows (incluindo a linha de instalação do PowerShell).
 
+   **Antes da 0.1.1 final: conferir o token fine-grained** (decisão do mantenedor, 25 de dezembro de 2026). Na 0.1.1-beta.12, um token fine-grained com o repositório privado do cofre escolhido voltou a listar só repositórios públicos, enquanto um token clássico funcionou. O GitFerry lista os repositórios com `GET /user/repos` e mostra tudo o que o GitHub devolve. Antes da final, rode isto num terminal (o token não aparece e é apagado no fim; troque `DONO/REPO`):
+
+   ```bash
+   read -rsp "Token fine-grained: " T; echo
+   curl -s -o /dev/null -w "Acesso direto: HTTP %{http_code}\n" -H "Authorization: Bearer $T" https://api.github.com/repos/DONO/REPO
+   curl -s -H "Authorization: Bearer $T" "https://api.github.com/user/repos?per_page=100&affiliation=owner,collaborator,organization_member" | python3 -c 'import sys,json; d=json.load(sys.stdin); print("privados na lista:", [r["full_name"] for r in d if r["private"]] if isinstance(d,list) else d)'
+   unset T
+   ```
+
+   - **HTTP 404 e nenhum privado na lista:** o próprio GitHub não entrega aquele repositório ao token, então é a configuração do token (*Repository access*, *Resource owner*, ou um token antigo colado). Acerte o token e confira que o plugin lista o repositório; a final pode sair.
+   - **HTTP 200 e o repositório na lista, mas ausente no plugin:** é bug do GitFerry. Se der para corrigir (primeiro um teste que reproduz), corrija antes da final; se não, abra uma issue com este diagnóstico e deixe para a próxima versão, mantendo nos docs o conselho do token clássico.
+
    **Revisar a documentação ao fim de cada etapa** (regra do mantenedor, dezembro de 2026). Quando uma etapa termina, inclusive uma beta, toda a documentação (inglês e português) é revista e corrigida antes de começar a etapa seguinte.
 
    Por que as betas são `0.1.1-beta.N` e não `0.1.0-beta.N`: a `0.1.0` foi publicada sem sufixo, e o versionamento semântico coloca uma versão com sufixo *antes* da mesma versão sem sufixo (`0.1.0-beta.2` < `0.1.0`), então o BRAT a veria como mais antiga e não a ofereceria. Uma beta precisa sempre vir depois da última versão publicada.

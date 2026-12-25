@@ -91,3 +91,54 @@ export async function collapseSides(): Promise<void> {
 	});
 	await browser.pause(500);
 }
+
+export type MainRow = {
+	/** Largura útil da linha de botões principal (Sincronizar agora, Pausar, Revisar...). */
+	rowLeft: number;
+	rowRight: number;
+	buttons: { text: string; left: number; right: number; top: number; width: number }[];
+};
+
+/** Posição dos botões da linha principal da Central, na janela (se aberta) ou na aba. */
+export async function mainRow(where: "modal" | "leaf" = "modal"): Promise<MainRow | null> {
+	return browser.executeObsidian(({ app }, w) => {
+		const leaf = app.workspace.getLeavesOfType("gitferry-health")[0];
+		const scope: HTMLElement | null = w === "modal" ? document.querySelector<HTMLElement>(".modal.vsg-health-modal") : leaf ? (leaf.view.containerEl as HTMLElement) : null;
+		const row = scope?.querySelector<HTMLElement>(".vsg-h-main");
+		if (!row) return null;
+		const rr = row.getBoundingClientRect();
+		const buttons = [...row.querySelectorAll<HTMLElement>(":scope > button")].map((b) => {
+			const r = b.getBoundingClientRect();
+			return { text: b.textContent ?? "", left: Math.round(r.left), right: Math.round(r.right), top: Math.round(r.top), width: Math.round(r.width) };
+		});
+		return { rowLeft: Math.round(rr.left), rowRight: Math.round(rr.right), buttons };
+	}, where);
+}
+
+/** Fecha a janela da Central com Esc e espera ela sumir. */
+export async function closeCentral(): Promise<void> {
+	await browser.keys("Escape");
+	await browser.waitUntil(async () => !(await centralView()).healthModal, { timeout: 5000, timeoutMsg: "Esc não fechou a janela da Central" });
+}
+
+/** Linha principal "lado a lado": uma linha só, mesma largura, do começo ao fim da linha. */
+export function sideBySide(m: MainRow): string | null {
+	const b = m.buttons;
+	if (b.length < 2) return `poucos botões: ${b.length}`;
+	if (b.some((x) => Math.abs(x.top - b[0].top) > 1)) return "botões em mais de uma linha";
+	if (Math.abs(b[0].left - m.rowLeft) > 1 || Math.abs(b[b.length - 1].right - m.rowRight) > 1) return "sobra espaço no começo ou no fim da linha";
+	if (b.some((x) => Math.abs(x.width - b[0].width) > 2)) return "larguras diferentes";
+	return null;
+}
+
+/** Linha principal "empilhada" (estreita): Sincronizar agora sozinho na largura toda, os outros embaixo. */
+export function stacked(m: MainRow): string | null {
+	const b = m.buttons;
+	if (b.length < 2) return `poucos botões: ${b.length}`;
+	const full = m.rowRight - m.rowLeft;
+	if (Math.abs(b[0].width - full) > 2) return `Sincronizar agora não ocupa a linha toda (${b[0].width} de ${full})`;
+	if (b.slice(1).some((x) => x.top <= b[0].top)) return "um botão ficou na linha de Sincronizar agora";
+	const second = b.slice(1).filter((x) => Math.abs(x.top - b[1].top) <= 1);
+	if (Math.abs(second[0].left - m.rowLeft) > 1 || Math.abs(second[second.length - 1].right - m.rowRight) > 1) return "a segunda linha não ocupa a largura toda";
+	return null;
+}

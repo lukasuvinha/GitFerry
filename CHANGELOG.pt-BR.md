@@ -2,6 +2,11 @@
 
 [English](CHANGELOG.md) · **Português (Brasil)**
 
+## Unreleased
+
+**Painel de status**
+- **Botões principais lado a lado na janela larga.** Na janela de status no computador, *Pausar* e *Revisar* ficavam à esquerda, embaixo de *Sincronizar agora*, com um espaço vazio à direita. Quando o painel é largo (a janela no computador, ou uma barra lateral alargada), *Sincronizar agora*, *Pausar* e *Revisar* agora dividem uma linha só, com a mesma largura. No celular, numa janela estreita e no painel lateral continuam como antes: *Sincronizar agora* na largura toda e os outros embaixo.
+
 ## 0.1.1-beta.12 (2026-12-25)
 
 > **Beta (pre-release).** Faça backup do seu cofre e teste antes num cofre de teste.

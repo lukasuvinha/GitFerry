@@ -363,6 +363,26 @@
 .vsg-h-main > button:first-child {
 	grid-column: 1 / -1;
 }
+/* A Central mede a própria largura (janela, aba ou celular), não a da tela: é isso que decide os botões. */
+.vsg-health {
+	container: vsg-health / inline-size;
+}
+/* Central larga (a janela no PC, ou uma barra lateral alargada): a grade deixava Pausar e Revisar
+   encostados à esquerda, com uma coluna vazia à direita (pedido do Lukas na beta.12). Aqui todos os
+   botões principais ficam lado a lado, com a mesma largura, ocupando a linha; se não couberem, quebram
+   e a última linha também se estica. 30rem é onde cabem três botões de 9,5rem com os espaços. Abaixo
+   disso (celular, janela estreita, painel lateral), continua a grade de cima, que ficou boa. */
+@container vsg-health (min-width: 30rem) {
+	.vsg-h-main {
+		display: flex;
+		flex-wrap: wrap;
+	}
+	.vsg-h-main > button,
+	.vsg-h-main > button:first-child {
+		flex: 1 1 9.5rem;
+		width: auto;
+	}
+}
 .vsg-h-status {
 	position: relative;
 }
