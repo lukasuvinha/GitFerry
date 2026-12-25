@@ -7,7 +7,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { ICONS, COMMAND_ICONS, pickIcon, ribbonLook, statusTabPlan, openPlan, STATUS_TAB_CHOICES } from "../src/panel-ui.ts";
+import { ICONS, COMMAND_ICONS, pickIcon, ribbonLook, statusTabPlan, openPlan, tabsToClose, STATUS_TAB_CHOICES } from "../src/panel-ui.ts";
 import { STATE_LOOK, type CentralState } from "../src/central-model.ts";
 
 const all = () => true;
@@ -70,32 +70,51 @@ test("ribbon attack: an unknown state (or a prototype key) gets the warning look
 	}
 });
 
-// ---------- aba fixa do painel ----------
+// ---------- onde a Central abre (pedido do Lukas, 2026-12-25) ----------
+// Padrão: janela por cima das notas (como a de exclusão em massa), no celular e no PC, que não aparece
+// sozinha quando o Obsidian abre. Opção por aparelho: o painel lateral de antes (aba fixa à esquerda ou
+// à direita), e aí "Abrir" revela e foca a aba.
 
-test("status tab: by default a phone keeps the panel as a tab in the left sidebar; desktop only opens it on demand", () => {
-	assert.deepEqual(statusTabPlan(null, true), { choice: "left", side: "left", keep: true });
-	assert.deepEqual(statusTabPlan(null, false), { choice: "off", side: "right", keep: false });
+test("central: by default it opens as a window on phone and desktop, and keeps no tab", () => {
+	assert.deepEqual(statusTabPlan(null, true), { choice: "modal", side: "left", keep: false });
+	assert.deepEqual(statusTabPlan(null, false), { choice: "modal", side: "right", keep: false });
+	assert.deepEqual([...STATUS_TAB_CHOICES], ["modal", "right", "left"]);
 });
 
-test("status tab: the device's choice wins on any platform", () => {
+test("central: a side panel chosen on this device stays as before (fixed tab on that side)", () => {
 	assert.deepEqual(statusTabPlan("right", true), { choice: "right", side: "right", keep: true });
 	assert.deepEqual(statusTabPlan("left", false), { choice: "left", side: "left", keep: true });
-	assert.deepEqual(statusTabPlan("off", true), { choice: "off", side: "left", keep: false });
-	assert.deepEqual([...STATUS_TAB_CHOICES], ["left", "right", "off"]);
+	assert.deepEqual(statusTabPlan("modal", false), { choice: "modal", side: "right", keep: false });
 });
 
-test("status tab attack: a stored value that is not an allowed choice is ignored", () => {
-	for (const bad of ["__proto__", "LEFT", " left", "top", "x".repeat(10_000), ""]) {
+test("central: the old choice 'Only when opened' (off) becomes the window, which also only appears when opened", () => {
+	assert.deepEqual(statusTabPlan("off", true), statusTabPlan(null, true));
+	assert.deepEqual(statusTabPlan("off", false), statusTabPlan(null, false));
+});
+
+test("central attack: a stored value that is not an allowed choice is ignored", () => {
+	for (const bad of ["__proto__", "constructor", "LEFT", " left", "top", "Modal", "x".repeat(10_000), ""]) {
 		assert.deepEqual(statusTabPlan(bad, true), statusTabPlan(null, true), bad.slice(0, 20));
 		assert.deepEqual(statusTabPlan(bad, false), statusTabPlan(null, false), bad.slice(0, 20));
 	}
 });
 
-test("open: an existing panel is revealed where it is; otherwise it is created on the chosen side", () => {
-	assert.deepEqual(openPlan(true, statusTabPlan(null, true)), { action: "reveal" });
-	assert.deepEqual(openPlan(false, statusTabPlan(null, true)), { action: "create", side: "left" });
-	assert.deepEqual(openPlan(false, statusTabPlan("right", true)), { action: "create", side: "right" });
-	assert.deepEqual(openPlan(false, statusTabPlan(null, false)), { action: "create", side: "right" });
+test("open: window mode always opens the window, even if an old panel tab exists", () => {
+	assert.deepEqual(openPlan(false, statusTabPlan(null, true)), { action: "modal" });
+	assert.deepEqual(openPlan(true, statusTabPlan(null, false)), { action: "modal" });
+});
+
+test("open: side mode reveals the existing panel, or creates it on the chosen side", () => {
+	assert.deepEqual(openPlan(true, statusTabPlan("left", true)), { action: "reveal" });
+	assert.deepEqual(openPlan(false, statusTabPlan("left", true)), { action: "create", side: "left" });
+	assert.deepEqual(openPlan(false, statusTabPlan("right", false)), { action: "create", side: "right" });
+});
+
+test("tabs to close: window mode closes every panel tab (it must not show up by itself); side mode keeps one", () => {
+	assert.deepEqual(tabsToClose(["a", "b"], statusTabPlan(null, true)), ["a", "b"]);
+	assert.deepEqual(tabsToClose([], statusTabPlan(null, false)), []);
+	assert.deepEqual(tabsToClose(["a", "b", "c"], statusTabPlan("right", false)), ["b", "c"]);
+	assert.deepEqual(tabsToClose(["a"], statusTabPlan("left", true)), []);
 });
 
 // ---------- comandos com ícone ----------

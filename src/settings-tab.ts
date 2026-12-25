@@ -587,16 +587,16 @@ export class VaultSyncSettingTab extends PluginSettingTab {
 				items: [
 					{ name: "", desc: t("s.deviceIntro"), render: () => undefined, searchable: false },
 					{
-						// Beta.4: aba fixa do painel, escolhida por aparelho (padrão: esquerda no celular).
+						// Onde a Central abre, escolhido por aparelho: janela (padrão) ou painel lateral (2026-12-25).
 						name: t("s.statusTab"),
 						desc: t("s.statusTabDesc"),
 						render: (st) =>
 							st.addDropdown((d) =>
 								d
-									.addOptions({ left: t("s.statusTabLeft"), right: t("s.statusTabRight"), off: t("s.statusTabOff") })
+									.addOptions({ modal: t("s.statusTabModal"), right: t("s.statusTabRight"), left: t("s.statusTabLeft") })
 									.setValue(p.statusTab().choice)
 									.onChange((v) => {
-										if (v === "left" || v === "right" || v === "off") void p.setStatusTab(v);
+										if (v === "modal" || v === "left" || v === "right") void p.setStatusTab(v);
 									}),
 							),
 					},

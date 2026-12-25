@@ -1,10 +1,10 @@
-import { apiVersion, debounce, Debouncer, getIcon, normalizePath, Notice, Platform, Plugin, setIcon, TAbstractFile, TFile, TFolder } from "obsidian";
+import { apiVersion, debounce, Debouncer, getIcon, normalizePath, Notice, Platform, Plugin, setIcon, TAbstractFile, TFile, TFolder, type WorkspaceLeaf } from "obsidian";
 import { parseDeviceScope } from "./device-scope.ts";
 import { pendingPaths } from "./pending.ts";
 import { pauseUntilText, readPausedUntil } from "./pause.ts";
 import { GITHUB_API, HOSTS, makeRemote } from "./hosts.ts";
 import type { Remote } from "./remote.ts";
-import { HEALTH_VIEW, HealthView } from "./health.ts";
+import { HEALTH_VIEW, HealthModal, HealthView } from "./health.ts";
 import { devicesPathFor, writeDeviceList, type DeviceList } from "./devices.ts";
 import { HISTORY_VIEW, HistoryView } from "./history-view.ts";
 import type { HistoryHost } from "./history-view.ts";
@@ -81,7 +81,7 @@ import { localizeError, skippedLines, syncProblems } from "./errors.ts";
 import { noticeVisible } from "./notice-level.ts";
 import { type ConfigIssue, type IssueAction, SkipReporter } from "./skip-notice.ts";
 import { PersistentLog, diagnosticsText, logSecretList } from "./sync-log.ts";
-import { ICONS, COMMAND_ICONS, pickIcon, ribbonLook, statusTabPlan, openPlan, SerialQueue, extraTabs, type IconKey, type StatusTabChoice, type StatusTabPlan } from "./panel-ui.ts";
+import { ICONS, COMMAND_ICONS, pickIcon, ribbonLook, statusTabPlan, openPlan, SerialQueue, tabsToClose, type IconKey, type StatusTabChoice, type StatusTabPlan } from "./panel-ui.ts";
 import { SyncRuns, clearLogAndHistory, clearWithConfirm, type RunInput } from "./sync-runs.ts";
 import { nowState, retryPlan, reviewDecisionsFor, retryAfterReview, type NowInput } from "./central-model.ts";
 import { nextSync, type NextSync } from "./next-sync.ts";
@@ -270,7 +270,7 @@ export default class VaultSyncPlugin extends Plugin implements SyncHost {
 		this.registerEvent(this.app.workspace.on("layout-change", () => this.refreshBadges()));
 		this.app.workspace.onLayoutReady(() => {
 			this.refreshBadges();
-			// Beta.4: no celular (padrão) o painel fica como aba fixa na barra lateral esquerda.
+			// Aba fixa no painel lateral; na janela (padrão), fecha as abas restauradas.
 			void this.ensureStatusTab();
 			void this.checkOtherSync();
 			const touch = (path: string) => {
@@ -1639,6 +1639,7 @@ export default class VaultSyncPlugin extends Plugin implements SyncHost {
 			const v = leaf.view;
 			if (v instanceof HealthView) v.refresh(withRemote);
 		}
+		this.healthModal?.refresh(withRemote);
 		// The history sidebar lists repository commits: only worth reloading when the repository may have changed.
 		if (withRemote) {
 			for (const leaf of this.app.workspace.getLeavesOfType(HISTORY_VIEW)) {
@@ -1726,13 +1727,39 @@ export default class VaultSyncPlugin extends Plugin implements SyncHost {
 	openLog() {
 		new LogModal(this.app, this.logLines).open();
 	}
+	/** A Central aberta como janela (no máximo uma), para ser atualizada junto com as abas. */
+	healthModal: HealthModal | null = null;
+
+	/**
+	 * Abre a Central (botão da faixa, barra de status, comando, configurações, assistente). Padrão: a
+	 * janela por cima das notas. No painel lateral: mostra a aba e a deixa em foco, abrindo a gaveta
+	 * lateral no celular (antes o "Abrir" mexia na aba escondida e nada mudava na tela).
+	 */
 	async openHealth() {
 		await this.tabQueue.run(async () => {
 			const existing = this.app.workspace.getLeavesOfType(HEALTH_VIEW)[0];
 			const plan = openPlan(!!existing, this.statusTab());
-			if (plan.action === "reveal" && existing) return void (await this.app.workspace.revealLeaf(existing));
-			if (plan.action === "create") await this.app.workspace.ensureSideLeaf(HEALTH_VIEW, plan.side, { active: true, reveal: true });
+			if (plan.action === "modal") {
+				if (this.healthModal) return void this.healthModal.refresh();
+				const modal = new HealthModal(this.app, this, () => {
+					if (this.healthModal === modal) this.healthModal = null;
+				});
+				this.healthModal = modal;
+				return void modal.open();
+			}
+			const leaf = plan.action === "reveal" && existing ? existing : await this.app.workspace.ensureSideLeaf(HEALTH_VIEW, plan.action === "create" ? plan.side : "right", { active: true, reveal: true });
+			await this.showLeaf(leaf);
 		});
+	}
+
+	/** Revela uma aba de barra lateral: abre a barra (a gaveta, no celular) e põe a aba em foco. */
+	private async showLeaf(leaf: WorkspaceLeaf) {
+		const ws = this.app.workspace;
+		await ws.revealLeaf(leaf);
+		const root = leaf.getRoot();
+		if (root === ws.leftSplit) ws.leftSplit.expand();
+		else if (root === ws.rightSplit) ws.rightSplit.expand();
+		ws.setActiveLeaf(leaf, { focus: true });
 	}
 
 	/**
@@ -1760,19 +1787,21 @@ export default class VaultSyncPlugin extends Plugin implements SyncHost {
 		await this.tabQueue.run(async () => {
 			this.localSet("statusTab", choice);
 			const plan = this.statusTab();
-			if (!plan.keep) return;
+			// Trocar para a janela fecha a aba lateral; trocar de lado move a aba.
 			for (const leaf of this.app.workspace.getLeavesOfType(HEALTH_VIEW)) leaf.detach();
+			if (!plan.keep) return;
 			await this.app.workspace.ensureSideLeaf(HEALTH_VIEW, plan.side, { active: false, reveal: false });
 		});
 	}
 
-	/** Com a aba fixa ligada, garante uma aba do painel no lado escolhido, sem roubar o foco. */
+	/** No painel lateral, garante uma aba no lado escolhido, sem roubar o foco; na janela, fecha as abas. */
 	async ensureStatusTab() {
 		await this.tabQueue.run(async () => {
 			const leaves = this.app.workspace.getLeavesOfType(HEALTH_VIEW);
-			// AUD-19: abas a mais (de uma corrida antiga, ou de um workspace copiado) são fechadas.
-			for (const extra of extraTabs(leaves)) extra.detach();
 			const plan = this.statusTab();
+			// AUD-19: abas a mais (de uma corrida antiga, ou de um workspace copiado) são fechadas. Na janela,
+			// todas: o Obsidian restaura a aba do layout salvo, e a Central não deve aparecer sozinha.
+			for (const extra of tabsToClose(leaves, plan)) extra.detach();
 			if (!plan.keep || leaves.length) return;
 			await this.app.workspace.ensureSideLeaf(HEALTH_VIEW, plan.side, { active: false, reveal: false });
 		});

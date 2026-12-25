@@ -2,6 +2,13 @@
 
 [English](CHANGELOG.md) · **Português (Brasil)**
 
+## Unreleased
+
+**Painel de status**
+- **O painel de status abre como janela.** Abrir o status (ícone da faixa, comando, barra de status, botão das configurações) agora mostra uma janela por cima das notas, no celular e no computador, como a de *Exclusão em massa detectada*; ela fecha de volta para as notas e não abre mais sozinha quando o Obsidian inicia. Quando uma ação dela abre uma nota, a janela fecha para a nota ficar à vista.
+- **Painel lateral como opção.** Para manter o painel de antes como aba numa barra lateral, escolha *Painel lateral à direita* (ou *à esquerda*) em Configurações → *Somente este dispositivo* → *Onde o painel de status abre*. Um lado escolhido antes é mantido; *Só quando for aberto* vira a janela.
+- **Abrir o status mostra o painel lateral.** Com um painel lateral escolhido, abrir o status agora abre essa barra lateral (a gaveta, no Android) e põe a aba em foco. Antes, no celular, mexia na aba escondida e nada mudava na tela.
+
 ## 0.1.1-beta.11 (2026-12-24)
 
 > **Beta (pre-release).** Faça backup do seu cofre e teste antes num cofre de teste.

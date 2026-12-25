@@ -1327,3 +1327,24 @@
 		margin: 0;
 	}
 }
+
+/* A Central como janela por cima das notas (padrão desde 2026-12-25; HealthModal em health.ts). No PC, uma
+   coluna de leitura confortável (como um diálogo do Material 3, que não passa de ~560 px), com a altura
+   limitada à tela e rolagem por dentro. No celular o
+   Obsidian já desenha a janela como folha na largura toda. */
+.modal.vsg-health-modal {
+	width: min(560px, calc(100vw - 2 * var(--size-4-4)));
+	max-width: 100%;
+	max-height: 90vh;
+}
+.modal.vsg-health-modal .modal-content.vsg-health {
+	overflow-y: auto;
+}
+/* No PC a própria janela já tem margem interna; no celular não, e lá a Central mantém a dela. */
+body:not(.is-phone) .modal.vsg-health-modal .modal-content.vsg-health {
+	padding: 0;
+}
+.is-phone .modal.vsg-health-modal {
+	width: 100%;
+	max-height: 100%;
+}
