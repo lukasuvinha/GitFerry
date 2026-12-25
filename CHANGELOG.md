@@ -2,6 +2,11 @@
 
 **English** · [Português (Brasil)](CHANGELOG.pt-BR.md)
 
+## Unreleased
+
+**Status panel**
+- **Main buttons side by side in the wide window.** In the status window on a computer, *Pause* and *Review* sat at the left under *Sync now*, with an empty space on the right. When the panel is wide (the window on a computer, or a widened sidebar), *Sync now*, *Pause* and *Review* now share one line at the same width. On a phone, in a narrow window and in the side panel they stay as before: *Sync now* across the full width and the others below it.
+
 ## 0.1.1-beta.12 (2026-12-25)
 
 > **Beta (pre-release).** Keep a backup of your vault and try it on a test vault first.

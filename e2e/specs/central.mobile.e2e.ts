@@ -5,7 +5,8 @@ import { browser } from "@wdio/globals";
 import { describe, it, before, after } from "mocha";
 import assert from "node:assert/strict";
 import * as path from "node:path";
-import { centralView, collapseSides, openCentral, setPlace } from "../support/central.ts";
+import { centralView, collapseSides, mainRow, openCentral, setPlace, stacked } from "../support/central.ts";
+import { connectFakeGitHub } from "../support/gitferry.ts";
 
 const RESULTS = process.env.E2E_RESULTS ?? path.resolve("e2e/results");
 
@@ -46,6 +47,17 @@ describe("Central no celular emulado: janela por padrão; painel lateral revelad
 		console.log(`[e2e] central no celular: X em ${JSON.stringify(x)}`);
 		await browser.action("pointer", { parameters: { pointerType: "touch" } }).move({ x: x.x, y: x.y, origin: "viewport" }).down().pause(60).up().perform();
 		await browser.waitUntil(async () => !(await centralView()).healthModal, { timeout: 5000, timeoutMsg: "o X não fechou a janela" });
+	});
+
+	it("na janela do celular os botões continuam empilhados: Sincronizar agora na linha toda, Pausar e Revisar embaixo", async function () {
+		await connectFakeGitHub();
+		await openCentral();
+		const m = await mainRow();
+		assert.ok(m);
+		await browser.saveScreenshot(path.join(RESULTS, "central-botoes-celular.png"));
+		assert.equal(stacked(m), null, JSON.stringify(m));
+		await browser.keys("Escape");
+		await browser.waitUntil(async () => !(await centralView()).healthModal, { timeout: 5000 });
 	});
 
 	it("painel lateral à esquerda: com a gaveta fechada, Abrir abre a gaveta, foca a aba e a Central fica à vista", async function () {
