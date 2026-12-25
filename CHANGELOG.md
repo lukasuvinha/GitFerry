@@ -2,12 +2,30 @@
 
 **English** · [Português (Brasil)](CHANGELOG.pt-BR.md)
 
-## Unreleased
+## 0.1.1-beta.11 (2026-12-24)
+
+> **Beta (pre-release).** Keep a backup of your vault and try it on a test vault first.
+
+> **Token.** In our Android tests a **fine-grained** token did not sync, and a **classic** token worked well. With a fine-grained token, check **Repository access** (your vault repository selected) and **Contents: Read and write**. With a classic token, use only the `repo` scope and a short expiration, and revoke it when you stop testing.
+
+> **Updating from 0.1.1-beta.5 or earlier on a phone:** the phone's default limit is 20 MB per file since 0.1.1-beta.6 (it was 25 MB for downloads). A file of 20 to 25 MB that the phone already downloaded is suspended there: nothing is lost, and raising the phone's limit to 25 keeps syncing it.
 
 **Status panel and dialogs**
 - **Shorter warnings that name the button.** *Not set up* showed *Add an access token in Settings → GitFerry.* in the link color (clicking it did nothing) and, below it, *Run the setup wizard…*, which said the same again. It now reads *No access token set. Click **Open settings**.*, with the exact name of the button next to it; only the button acts, and the repeated line is gone. The other reasons that block sync, the token expiry warning (*Click **Create a new token***) and the error card's hints follow the same pattern.
 - **Warnings no longer look like links.** They keep the emphasis in the normal text color (for example *Paused until…* and the last sync's result).
 - **Dialog buttons fit narrow screens.** On a phone, the *Large deletion detected* buttons ran past the dialog: the first was cut off on the left and the other two went past the right edge. Dialog button rows now wrap, and on a phone or a narrow window they stack at full width (cancel first, the button that deletes last), in every GitFerry dialog with two or more buttons.
+
+**Testing the short warnings** (computer, on a test vault)
+1. In **Settings → GitFerry**, remove the access token (or use a test vault with none) and open the status panel.
+2. The card says *No access token set. Click **Open settings**.* in one line, with the button name in bold, and the **Open settings** button is next to it. The line *Run the setup wizard…* no longer appears below it.
+3. The warning text is not a link: it has the normal text color, no hand cursor, and clicking it does nothing. Clicking **Open settings** opens GitFerry's settings.
+4. Optional: with a token that expires in less than a week, the panel says *Your token expires in N day(s). Click **Create a new token**.*, and that button opens the page for a new token.
+
+**Testing the stacked dialog buttons** (Android phone such as a Galaxy S25, dark theme, on a test vault)
+1. **Large deletion:** in a test vault with sync working, delete 20 or more notes at once on the phone and tap **Sync now**.
+2. The *Large deletion detected* dialog shows its three buttons stacked, one per line, at full width: **Cancel sync** on top, **Sync but skip deletions** in the middle, **Delete them** at the bottom. No button is cut off or past the edge, and the dialog doesn't cover the panel beside it. Tap **Cancel sync** to keep the notes (or restore them afterwards).
+3. **Conflict:** edit the same line of one note differently on the phone and on the computer, sync the computer, then sync the phone. In the conflict dialog, the buttons under *Or take a whole file* (**This device**, **Repository** and the others) are stacked and all inside the screen; each one responds to a tap.
+4. On the computer with a wide window, the same dialogs keep their buttons on one line.
 
 ## 0.1.1-beta.10 (2026-12-24)
 

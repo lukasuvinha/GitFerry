@@ -2,12 +2,30 @@
 
 [English](CHANGELOG.md) · **Português (Brasil)**
 
-## Unreleased
+## 0.1.1-beta.11 (2026-12-24)
+
+> **Beta (pre-release).** Faça backup do seu cofre e teste antes num cofre de teste.
+
+> **Token.** Nos nossos testes no Android, um token **fine-grained** não sincronizou, e um token **clássico** funcionou bem. Com um token fine-grained, confira **Repository access** (o repositório do seu cofre selecionado) e **Contents: Read and write**. Com um token clássico, use só o escopo `repo` e uma validade curta, e revogue o token quando parar de testar.
+
+> **Atualizando da 0.1.1-beta.5 ou anterior no celular:** desde a 0.1.1-beta.6 o limite padrão do celular é 20 MB por arquivo (era 25 MB para downloads). Um arquivo de 20 a 25 MB que o celular já tinha baixado fica suspenso ali: nada se perde, e aumentar o limite do celular para 25 mantém o sync dele.
 
 **Painel de status e janelas**
 - **Avisos mais curtos, que dizem qual botão usar.** *Não configurado* mostrava *Adicione um token de acesso em Configurações → GitFerry.* na cor de link (clicar não fazia nada) e, embaixo, *Execute o assistente de configuração…*, repetindo a ideia. Agora diz *Nenhum token configurado. Clique em **Abrir configurações**.*, com o nome exato do botão ao lado; só o botão faz a ação, e a linha repetida saiu. Os outros motivos que bloqueiam o sync, o aviso de validade do token (*Clique em **Criar um novo token***) e as dicas do cartão de erro seguem o mesmo padrão.
 - **Avisos não parecem mais links.** Continuam em destaque, na cor normal do texto (por exemplo *Pausado até…* e o resultado do último sync).
 - **Os botões das janelas cabem em telas estreitas.** No celular, os botões da *Exclusão em massa detectada* passavam da janela: o primeiro saía cortado pela esquerda e os outros dois passavam da borda direita. As linhas de botões das janelas agora quebram de linha e, no celular ou numa janela estreita, empilham na largura toda (cancelar primeiro, o botão que exclui por último), em todas as janelas do GitFerry com dois ou mais botões.
+
+**Testando os avisos curtos** (computador, num cofre de teste)
+1. Em **Configurações → GitFerry**, remova o token de acesso (ou use um cofre de teste sem token) e abra o painel de status.
+2. O cartão diz *Nenhum token configurado. Clique em **Abrir configurações**.* numa linha, com o nome do botão em negrito, e o botão **Abrir configurações** fica ao lado. A linha *Execute o assistente de configuração…* não aparece mais embaixo.
+3. O texto do aviso não é link: tem a cor normal do texto, sem cursor de mão, e clicar nele não faz nada. Clicar em **Abrir configurações** abre as configurações do GitFerry.
+4. Opcional: com um token que vence em menos de uma semana, o painel diz *Seu token expira em N dia(s). Clique em **Criar um novo token**.*, e esse botão abre a página de novo token.
+
+**Testando os botões empilhados das janelas** (celular Android como o Galaxy S25, tema escuro, num cofre de teste)
+1. **Exclusão em massa:** num cofre de teste com o sync funcionando, apague 20 ou mais notas de uma vez no celular e toque em **Sincronizar agora**.
+2. A janela *Exclusão em massa detectada* mostra os três botões empilhados, um por linha, na largura toda: **Cancelar sincronização** em cima, **Sincronizar sem as exclusões** no meio, **Excluir** embaixo. Nenhum botão sai cortado ou passa da borda, e a janela não fica sobre o painel ao lado. Toque em **Cancelar sincronização** para manter as notas (ou restaure-as depois).
+3. **Conflito:** edite a mesma linha de uma nota de jeitos diferentes no celular e no computador, sincronize o computador e depois o celular. Na janela de conflito, os botões de *Ou fique com um arquivo inteiro* (**Este dispositivo**, **Repositório** e os outros) ficam empilhados e todos dentro da tela; cada um responde ao toque.
+4. No computador com a janela larga, as mesmas janelas mantêm os botões numa linha.
 
 ## 0.1.1-beta.10 (2026-12-24)
 

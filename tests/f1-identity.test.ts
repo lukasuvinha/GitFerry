@@ -17,10 +17,10 @@ const versions = JSON.parse(readFileSync(new URL("../versions.json", import.meta
 
 // ---------- caminho feliz ----------
 
-test("identity: manifest, package and versions describe GitFerry 0.1.1-beta.10 by lukasuvinha", () => {
+test("identity: manifest, package and versions describe GitFerry 0.1.1-beta.11 by lukasuvinha", () => {
 	assert.equal(manifest.id, "gitferry");
 	assert.equal(manifest.name, "GitFerry");
-	assert.equal(manifest.version, "0.1.1-beta.10");
+	assert.equal(manifest.version, "0.1.1-beta.11");
 	assert.equal(manifest.author, "lukasuvinha");
 	assert.equal(manifest.authorUrl, "https://github.com/lukasuvinha");
 	assert.equal(pkg.name, "gitferry");
