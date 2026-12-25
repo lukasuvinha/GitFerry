@@ -2,12 +2,32 @@
 
 [English](CHANGELOG.md) · **Português (Brasil)**
 
-## Unreleased
+## 0.1.1-beta.12 (2026-12-25)
+
+> **Beta (pre-release).** Faça backup do seu cofre e teste antes num cofre de teste.
+
+> **Token.** Nos nossos testes no Android, um token **fine-grained** não sincronizou, e um token **clássico** funcionou bem. Com um token fine-grained, confira **Repository access** (o repositório do seu cofre selecionado) e **Contents: Read and write**. Com um token clássico, use só o escopo `repo` e uma validade curta, e revogue o token quando parar de testar.
+
+> **Atualizando da 0.1.1-beta.5 ou anterior no celular:** desde a 0.1.1-beta.6 o limite padrão do celular é 20 MB por arquivo (era 25 MB para downloads). Um arquivo de 20 a 25 MB que o celular já tinha baixado fica suspenso ali: nada se perde, e aumentar o limite do celular para 25 mantém o sync dele.
 
 **Painel de status**
 - **O painel de status abre como janela.** Abrir o status (ícone da faixa, comando, barra de status, botão das configurações) agora mostra uma janela por cima das notas, no celular e no computador, como a de *Exclusão em massa detectada*; ela fecha de volta para as notas e não abre mais sozinha quando o Obsidian inicia. Quando uma ação dela abre uma nota, a janela fecha para a nota ficar à vista.
 - **Painel lateral como opção.** Para manter o painel de antes como aba numa barra lateral, escolha *Painel lateral à direita* (ou *à esquerda*) em Configurações → *Somente este dispositivo* → *Onde o painel de status abre*. Um lado escolhido antes é mantido; *Só quando for aberto* vira a janela.
 - **Abrir o status mostra o painel lateral.** Com um painel lateral escolhido, abrir o status agora abre essa barra lateral (a gaveta, no Android) e põe a aba em foco. Antes, no celular, mexia na aba escondida e nada mudava na tela.
+
+**Testando a janela de status** (celular Android como um Galaxy S25, e computador, num cofre de teste)
+1. Depois de atualizar, feche e abra o Obsidian de novo. O painel de status não abre sozinho, e não sobra nenhuma aba *Status da sincronização* numa barra lateral (no celular, abra a gaveta da esquerda para conferir).
+2. Toque no ícone **Status da sincronização** da faixa (ou rode o comando). Uma janela com o título *Status da sincronização* abre por cima da nota, cabe na tela sem nada cortado e rola se for longa.
+3. Feche no **X** (no computador, **Esc** também funciona): você volta para a mesma nota.
+4. **Botão voltar do Android:** abra a janela de novo e aperte o botão voltar do celular (ou use o gesto de voltar). A janela fecha e você volta para a nota, sem sair do cofre.
+5. Abra a janela duas vezes seguidas (ícone da faixa, depois o comando): só aparece uma janela.
+6. Opcional, com uma cópia de conflito no cofre: na janela, toque em **Abrir** ao lado da cópia. A janela fecha e a cópia abre como nota.
+
+**Testando a opção de painel lateral** (celular Android e computador, num cofre de teste)
+1. Em **Configurações → GitFerry → Somente este dispositivo → Onde o painel de status abre**, escolha **Painel lateral à esquerda** no celular e **Painel lateral à direita** no computador.
+2. Feche a barra lateral (no celular, a gaveta). Toque no ícone **Status da sincronização** da faixa.
+3. No celular, a gaveta da esquerda desliza aberta com a aba *Status da sincronização* à vista e em foco. Antes, nada mudava na tela. No computador, a barra lateral direita abre com a aba selecionada.
+4. Escolha de novo **Janela por cima das notas (padrão)**: a aba lateral fecha e o ícone da faixa abre a janela.
 
 ## 0.1.1-beta.11 (2026-12-24)
 

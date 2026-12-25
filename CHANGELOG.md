@@ -2,12 +2,32 @@
 
 **English** · [Português (Brasil)](CHANGELOG.pt-BR.md)
 
-## Unreleased
+## 0.1.1-beta.12 (2026-12-25)
+
+> **Beta (pre-release).** Keep a backup of your vault and try it on a test vault first.
+
+> **Token.** In our Android tests a **fine-grained** token did not sync, and a **classic** token worked well. With a fine-grained token, check **Repository access** (your vault repository selected) and **Contents: Read and write**. With a classic token, use only the `repo` scope and a short expiration, and revoke it when you stop testing.
+
+> **Updating from 0.1.1-beta.5 or earlier on a phone:** the phone's default limit is 20 MB per file since 0.1.1-beta.6 (it was 25 MB for downloads). A file of 20 to 25 MB that the phone already downloaded is suspended there: nothing is lost, and raising the phone's limit to 25 keeps syncing it.
 
 **Status panel**
 - **The status panel opens as a window.** Opening the status (ribbon icon, command, status bar, settings button) now shows a window over your notes, on phones and desktop, like the *Large deletion detected* one; it closes back to your notes, and it no longer opens by itself when Obsidian starts. When an action in it opens a note, the window closes so the note is visible.
 - **Side panel as an option.** To keep the previous panel as a tab in a sidebar, choose *Side panel on the right* (or *on the left*) in Settings → *This device only* → *Where the status panel opens*. A side you chose before is kept; *Only when opened* becomes the window.
 - **Opening the status shows the side panel.** With a side panel chosen, opening the status now opens that sidebar (the drawer, on Android) and puts the tab in focus. Before, on a phone it changed the hidden tab and nothing changed on screen.
+
+**Testing the status window** (Android phone such as a Galaxy S25, and computer, on a test vault)
+1. After updating, close and reopen Obsidian. The status panel doesn't open by itself, and no *Sync status* tab is left in a sidebar (on the phone, open the left drawer to check).
+2. Tap the **Sync status** ribbon icon (or run the command). A window titled *Sync status* opens over the note, fits the screen with no part cut off, and scrolls if it is long.
+3. Close it with the **X** (on the computer, **Esc** also works): you are back on the same note.
+4. **Android back button:** open the window again and press the phone's back button (or use the back gesture). The window closes and you are back on the note, without leaving the vault.
+5. Open the window twice in a row (ribbon icon, then the command): only one window is shown.
+6. Optional, with a conflict copy in the vault: in the window, tap **Open** next to the copy. The window closes and the copy opens as a note.
+
+**Testing the side panel option** (Android phone and computer, on a test vault)
+1. In **Settings → GitFerry → This device only → Where the status panel opens**, choose **Side panel on the left** on the phone and **Side panel on the right** on the computer.
+2. Close the sidebar (on the phone, the drawer). Tap the **Sync status** ribbon icon.
+3. On the phone, the left drawer slides open with the *Sync status* tab shown and in focus. Before, nothing changed on screen. On the computer, the right sidebar opens with the tab selected.
+4. Choose **Window over the notes (default)** again: the side tab is closed and the ribbon icon opens the window.
 
 ## 0.1.1-beta.11 (2026-12-24)
 
