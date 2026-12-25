@@ -6,6 +6,9 @@
 
 **Status panel**
 - **Main buttons side by side in the wide window.** In the status window on a computer, *Pause* and *Review* sat at the left under *Sync now*, with an empty space on the right. When the panel is wide (the window on a computer, or a widened sidebar), *Sync now*, *Pause* and *Review* now share one line at the same width. On a phone, in a narrow window and in the side panel they stay as before: *Sync now* across the full width and the others below it.
+- **The status window on a phone stays below the status bar.** On Android, the title and the close button sat under the phone's status bar, with an unused space at the bottom. On a phone the window is now a sheet attached to the bottom of the screen: as tall as its content, never taller than the space below the status bar, and it scrolls inside when longer.
+- **Simpler choice of where the status panel opens.** Settings → *This device only* → *Where the status panel opens* now has two options, *Window over the notes (default)* and *Side panel*. Only with *Side panel* a second choice, *Panel side*, appears: *Right sidebar* or *Left sidebar* on a computer, *Left drawer* or *Right drawer* on a phone (Obsidian's drawers that open by swiping from the edge). A side chosen before is kept. The explanation is one short line.
+- **Side choice on Android.** In 0.1.1-beta.12 on Android, picking the left side seemed to leave the panel on the right. It could not be reproduced in Obsidian's phone emulation, where both sides work through the settings screen (now covered by tests). The sync log now records each change of place (what was asked, what was stored and where the tab went), so *Copy diagnostics* shows it if it happens again.
 
 ## 0.1.1-beta.12 (2026-12-25)
 

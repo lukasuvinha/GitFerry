@@ -6,6 +6,9 @@
 
 **Painel de status**
 - **Botões principais lado a lado na janela larga.** Na janela de status no computador, *Pausar* e *Revisar* ficavam à esquerda, embaixo de *Sincronizar agora*, com um espaço vazio à direita. Quando o painel é largo (a janela no computador, ou uma barra lateral alargada), *Sincronizar agora*, *Pausar* e *Revisar* agora dividem uma linha só, com a mesma largura. No celular, numa janela estreita e no painel lateral continuam como antes: *Sincronizar agora* na largura toda e os outros embaixo.
+- **A janela de status no celular fica abaixo da barra de status.** No Android, o título e o botão de fechar ficavam embaixo da barra de status do celular, e sobrava um espaço sem uso embaixo. No celular a janela agora é uma folha presa na parte de baixo da tela: da altura do conteúdo, nunca mais alta que o espaço abaixo da barra de status, e rola por dentro quando é mais longa.
+- **Escolha mais simples de onde o painel de status abre.** Configurações → *Somente este dispositivo* → *Onde o painel de status abre* agora tem duas opções, *Janela por cima das notas (padrão)* e *Painel lateral*. Só com *Painel lateral* aparece uma segunda escolha, *Lado do painel*: *Barra da direita* ou *Barra da esquerda* no computador, *Gaveta da esquerda* ou *Gaveta da direita* no celular (as gavetas do Obsidian que abrem puxando da borda). Um lado escolhido antes é mantido. A explicação ficou numa linha curta.
+- **Escolha do lado no Android.** Na 0.1.1-beta.12, no Android, escolher o lado esquerdo parecia deixar o painel na direita. Não deu para reproduzir na emulação de celular do Obsidian, onde os dois lados funcionam pela tela de configurações (agora coberto por testes). O log do sync agora registra cada troca de lugar (o que foi pedido, o que ficou guardado e onde a aba foi parar), para *Copiar diagnóstico* mostrar isso se acontecer de novo.
 
 ## 0.1.1-beta.12 (2026-12-25)
 

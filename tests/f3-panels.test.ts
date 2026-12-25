@@ -7,7 +7,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { ICONS, COMMAND_ICONS, pickIcon, ribbonLook, statusTabPlan, openPlan, tabsToClose, STATUS_TAB_CHOICES } from "../src/panel-ui.ts";
+import { ICONS, COMMAND_ICONS, pickIcon, ribbonLook, statusTabPlan, openPlan, tabsToClose, STATUS_TAB_CHOICES, placeOf, choiceFor, sideChoice } from "../src/panel-ui.ts";
 import { STATE_LOOK, type CentralState } from "../src/central-model.ts";
 
 const all = () => true;
@@ -115,6 +115,47 @@ test("tabs to close: window mode closes every panel tab (it must not show up by 
 	assert.deepEqual(tabsToClose([], statusTabPlan(null, false)), []);
 	assert.deepEqual(tabsToClose(["a", "b", "c"], statusTabPlan("right", false)), ["b", "c"]);
 	assert.deepEqual(tabsToClose(["a"], statusTabPlan("left", true)), []);
+});
+
+// ---------- a opção nas configurações: janela ou painel; o lado só com o painel (2026-12-25) ----------
+
+test("setting: the main choice is window or side panel; the side is a second choice", () => {
+	assert.equal(placeOf("modal"), "modal");
+	assert.equal(placeOf("left"), "panel");
+	assert.equal(placeOf("right"), "panel");
+});
+
+test("setting: choosing the window stores the window", () => {
+	assert.equal(choiceFor("modal", statusTabPlan("left", true), true), "modal");
+	assert.equal(choiceFor("modal", statusTabPlan(null, false), false), "modal");
+});
+
+test("setting: choosing the side panel uses the usual side of the device (phone: left drawer, computer: right bar)", () => {
+	assert.equal(choiceFor("panel", statusTabPlan(null, true), true), "left");
+	assert.equal(choiceFor("panel", statusTabPlan(null, false), false), "right");
+});
+
+test("setting: a side chosen before is kept (migration: left/right stay as they were)", () => {
+	assert.equal(choiceFor("panel", statusTabPlan("right", true), true), "right");
+	assert.equal(choiceFor("panel", statusTabPlan("left", false), false), "left");
+	assert.equal(placeOf(statusTabPlan("left", true).choice), "panel");
+});
+
+test("setting: the side choice stores exactly the side picked (phone and computer)", () => {
+	assert.equal(sideChoice("left"), "left");
+	assert.equal(sideChoice("right"), "right");
+});
+
+test("setting bad input: an unknown main choice or side changes nothing", () => {
+	for (const bad of ["", "Panel", "MODAL", "off", "left", "both", " panel", "panel "]) assert.equal(choiceFor(bad, statusTabPlan("left", true), true), null, JSON.stringify(bad));
+	for (const bad of ["", "LEFT", "Left", "modal", "panel", "top", " left", "right\n"]) assert.equal(sideChoice(bad), null, JSON.stringify(bad));
+});
+
+test("setting attack: prototype keys and huge values are refused", () => {
+	for (const bad of ["__proto__", "constructor", "toString", "hasOwnProperty", "x".repeat(100_000)]) {
+		assert.equal(choiceFor(bad, statusTabPlan(null, true), true), null);
+		assert.equal(sideChoice(bad), null);
+	}
 });
 
 // ---------- comandos com ícone ----------

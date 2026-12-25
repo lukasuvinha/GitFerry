@@ -1787,10 +1787,16 @@ export default class VaultSyncPlugin extends Plugin implements SyncHost {
 		await this.tabQueue.run(async () => {
 			this.localSet("statusTab", choice);
 			const plan = this.statusTab();
+			// No Android da beta.12 a escolha do lado pareceu não valer, e a emulação não reproduz: o log
+			// mostra o que foi pedido e o que ficou guardado, para o diagnóstico de um aparelho real.
+			this.log(`Status panel place: asked ${choice}, stored ${this.localGet("statusTab") ?? "nothing"}, side ${plan.side}.`);
 			// Trocar para a janela fecha a aba lateral; trocar de lado move a aba.
 			for (const leaf of this.app.workspace.getLeavesOfType(HEALTH_VIEW)) leaf.detach();
 			if (!plan.keep) return;
-			await this.app.workspace.ensureSideLeaf(HEALTH_VIEW, plan.side, { active: false, reveal: false });
+			const leaf = await this.app.workspace.ensureSideLeaf(HEALTH_VIEW, plan.side, { active: false, reveal: false });
+			const ws = this.app.workspace;
+			const root = leaf.getRoot();
+			this.log(`Status panel tab placed in the ${root === ws.leftSplit ? "left" : root === ws.rightSplit ? "right" : "main"} area.`);
 		});
 	}
 

@@ -5,7 +5,7 @@ import { browser } from "@wdio/globals";
 import { describe, it, before, after } from "mocha";
 import assert from "node:assert/strict";
 import * as path from "node:path";
-import { centralView, collapseSides, mainRow, openCentral, setPlace, stacked } from "../support/central.ts";
+import { centralView, collapseSides, fakeStatusBar, mainRow, openCentral, setPlace, sheet, stacked } from "../support/central.ts";
 import { connectFakeGitHub } from "../support/gitferry.ts";
 
 const RESULTS = process.env.E2E_RESULTS ?? path.resolve("e2e/results");
@@ -49,6 +49,25 @@ describe("Central no celular emulado: janela por padrão; painel lateral revelad
 		await browser.waitUntil(async () => !(await centralView()).healthModal, { timeout: 5000, timeoutMsg: "o X não fechou a janela" });
 	});
 
+	it("com a barra de status do Android, o título e o X ficam abaixo dela e a janela vai até o fim da tela, sem faixa vazia", async function () {
+		await fakeStatusBar(32);
+		try {
+			await openCentral();
+			const g = await sheet();
+			assert.ok(g, "a janela não abriu");
+			await browser.saveScreenshot(path.join(RESULTS, "central-janela-barra-celular.png"));
+			console.log(`[e2e] janela no celular com barra de status: ${JSON.stringify(g)}`);
+			assert.ok(g.modalTop >= 32, `a janela começa embaixo da barra de status: ${JSON.stringify(g)}`);
+			assert.ok(g.titleTop >= 32 && g.closeTop >= 32, `título ou X embaixo da barra de status: ${JSON.stringify(g)}`);
+			assert.ok(g.modalBottom >= g.inner - 1, `sobra espaço embaixo da janela: ${JSON.stringify(g)}`);
+			assert.ok(g.cardTop - g.headerBottom <= 16, `faixa vazia entre o título e o conteúdo: ${JSON.stringify(g)}`);
+			await browser.keys("Escape");
+			await browser.waitUntil(async () => !(await centralView()).healthModal, { timeout: 5000 });
+		} finally {
+			await fakeStatusBar(null);
+		}
+	});
+
 	it("na janela do celular os botões continuam empilhados: Sincronizar agora na linha toda, Pausar e Revisar embaixo", async function () {
 		await connectFakeGitHub();
 		await openCentral();
@@ -58,6 +77,29 @@ describe("Central no celular emulado: janela por padrão; painel lateral revelad
 		assert.equal(stacked(m), null, JSON.stringify(m));
 		await browser.keys("Escape");
 		await browser.waitUntil(async () => !(await centralView()).healthModal, { timeout: 5000 });
+	});
+
+	it("Central longa (conectada): a folha para logo abaixo da barra de status, com o título e o X visíveis, e rola por dentro", async function () {
+		await fakeStatusBar(32);
+		try {
+			await openCentral();
+			const g = await sheet();
+			assert.ok(g);
+			await browser.saveScreenshot(path.join(RESULTS, "central-janela-longa-celular.png"));
+			console.log(`[e2e] janela longa no celular com barra de status: ${JSON.stringify(g)}`);
+			assert.ok(g.modalTop >= 32 && g.modalTop <= 34, `a folha devia parar logo abaixo da barra de status: ${JSON.stringify(g)}`);
+			assert.ok(g.titleTop >= 32 && g.closeTop >= 32, JSON.stringify(g));
+			assert.ok(g.modalBottom >= g.inner - 1, JSON.stringify(g));
+			const scrolls = await browser.executeObsidian(() => {
+				const c = document.querySelector<HTMLElement>(".modal.vsg-health-modal .modal-content");
+				return !!c && c.scrollHeight > c.clientHeight + 10;
+			});
+			assert.equal(scrolls, true, "o conteúdo longo não rola dentro da folha");
+			await browser.keys("Escape");
+			await browser.waitUntil(async () => !(await centralView()).healthModal, { timeout: 5000 });
+		} finally {
+			await fakeStatusBar(null);
+		}
 	});
 
 	it("painel lateral à esquerda: com a gaveta fechada, Abrir abre a gaveta, foca a aba e a Central fica à vista", async function () {
