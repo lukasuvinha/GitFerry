@@ -5,10 +5,8 @@ import { browser } from "@wdio/globals";
 
 export type FitReport = { width: number; buttons: string[]; problems: string[] };
 
-export async function modalFit(): Promise<FitReport> {
-	// O Obsidian abre a janela com animação (no celular ela sobe de baixo da tela): mede só depois de parar.
-	// A janela medida é a última aberta (a anterior pode estar fechando, com animação própria), e só depois
-	// que a posição dela fica igual em dois quadros seguidos.
+/** Espera a última janela aberta parar de animar (no celular ela sobe de baixo da tela). */
+export async function modalStill(): Promise<void> {
 	await browser.executeObsidian(async () => {
 		const frame = () => new Promise((r) => requestAnimationFrame(() => r(null)));
 		const c = [...document.querySelectorAll<HTMLElement>(".modal-container")].pop();
@@ -24,6 +22,13 @@ export async function modalFit(): Promise<FitReport> {
 			last = now;
 		}
 	});
+}
+
+export async function modalFit(): Promise<FitReport> {
+	// O Obsidian abre a janela com animação (no celular ela sobe de baixo da tela): mede só depois de parar.
+	// A janela medida é a última aberta (a anterior pode estar fechando, com animação própria), e só depois
+	// que a posição dela fica igual em dois quadros seguidos.
+	await modalStill();
 	return browser.executeObsidian(() => {
 		const modal = [...document.querySelectorAll<HTMLElement>(".modal-container")].pop()?.querySelector<HTMLElement>(".modal");
 		if (!modal) return { width: window.innerWidth, buttons: [], problems: ["nenhuma janela aberta"] };

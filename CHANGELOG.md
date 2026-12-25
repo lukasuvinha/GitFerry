@@ -2,6 +2,13 @@
 
 **English** · [Português (Brasil)](CHANGELOG.pt-BR.md)
 
+## Unreleased
+
+**Status panel**
+- **The status panel opens as a window.** Opening the status (ribbon icon, command, status bar, settings button) now shows a window over your notes, on phones and desktop, like the *Large deletion detected* one; it closes back to your notes, and it no longer opens by itself when Obsidian starts. When an action in it opens a note, the window closes so the note is visible.
+- **Side panel as an option.** To keep the previous panel as a tab in a sidebar, choose *Side panel on the right* (or *on the left*) in Settings → *This device only* → *Where the status panel opens*. A side you chose before is kept; *Only when opened* becomes the window.
+- **Opening the status shows the side panel.** With a side panel chosen, opening the status now opens that sidebar (the drawer, on Android) and puts the tab in focus. Before, on a phone it changed the hidden tab and nothing changed on screen.
+
 ## 0.1.1-beta.11 (2026-12-24)
 
 > **Beta (pre-release).** Keep a backup of your vault and try it on a test vault first.

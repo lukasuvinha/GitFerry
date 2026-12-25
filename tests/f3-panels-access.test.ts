@@ -70,7 +70,12 @@ test("AUD-19 wiring: creating and moving the tab go through the queue, and extra
 		const body = main.slice(i, main.indexOf("\n\t}\n", i));
 		assert.match(body, /this\.tabQueue\.run\(/, `${fn} must use the queue`);
 	}
-	assert.match(main, /extraTabs\(/);
+	// Desde 2026-12-25 passa por tabsToClose, que fecha as extras (extraTabs) no painel lateral e todas na janela.
+	assert.match(main, /tabsToClose\(/);
+	assert.match(src("panel-ui.ts"), /return plan\.keep \? extraTabs\(leaves\)/);
+	// O "Abrir" da Central também passa pela fila (não cria duas abas nem duas janelas).
+	const open = main.slice(main.indexOf("async openHealth()"), main.indexOf("\n\t}\n", main.indexOf("async openHealth()")));
+	assert.match(open, /this\.tabQueue\.run\(/);
 });
 
 // ---------- AUD-20: além da cor, uma marca ----------
@@ -95,4 +100,32 @@ test("AUD-20 wiring: the ribbon applies the mark and the CSS draws two different
 	const css = readFileSync(new URL("../styles.css", import.meta.url), "utf8");
 	assert.match(css, /\.vsg-badge-attention::after/);
 	assert.match(css, /\.vsg-badge-error::after/);
+});
+
+// ---------- Central como janela (2026-12-25) ----------
+
+test("central window: one shared body for the side tab and the window, so both show the same Central", () => {
+	const health = src("health.ts");
+	assert.match(health, /export class HealthBody \{/);
+	assert.match(health, /class HealthView extends ItemView[\s\S]*this\.body = new HealthBody\(/);
+	assert.match(health, /class HealthModal extends Modal[\s\S]*this\.body = new HealthBody\(/);
+});
+
+test("central window: opening a note from it closes the window, and closing it frees the slot (no second window)", () => {
+	const health = src("health.ts");
+	const modal = health.slice(health.indexOf("class HealthModal"));
+	assert.match(modal, /workspace\.on\("file-open", \(\) => this\.close\(\)\)/);
+	assert.match(modal, /onClose\(\) \{[\s\S]*this\.onDone\(\)/);
+	const open = main.slice(main.indexOf("async openHealth()"));
+	assert.match(open, /if \(this\.healthModal\) return void this\.healthModal\.refresh\(\)/);
+	// Atualizações do sync chegam à janela também, não só às abas.
+	assert.match(main, /this\.healthModal\?\.refresh\(withRemote\)/);
+});
+
+test("central side panel: Abrir opens the sidebar (the drawer on phones) and focuses the tab", () => {
+	const show = main.slice(main.indexOf("private async showLeaf("), main.indexOf("\n\t}\n", main.indexOf("private async showLeaf(")));
+	assert.match(show, /revealLeaf\(leaf\)/);
+	assert.match(show, /leftSplit\.expand\(\)/);
+	assert.match(show, /rightSplit\.expand\(\)/);
+	assert.match(show, /setActiveLeaf\(leaf, \{ focus: true \}\)/);
 });

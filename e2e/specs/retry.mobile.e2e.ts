@@ -7,6 +7,7 @@ import assert from "node:assert/strict";
 import * as path from "node:path";
 import { connectFakeGitHub, syncNow } from "../support/gitferry.ts";
 import { githubFails, retryView, setOnline } from "../support/network.ts";
+import { modalStill } from "../support/modal-fit.ts";
 
 const RESULTS = process.env.E2E_RESULTS ?? path.resolve("e2e/results");
 
@@ -28,6 +29,8 @@ describe("Rede caindo no celular emulado", function () {
 			for (const leaf of app.workspace.getLeavesOfType("gitferry-health")) (leaf.view as any).refresh?.();
 		});
 		await (await browser.$(".vsg-health .vsg-h-main")).waitForDisplayed({ timeout: 10_000 });
+		// A Central abre como janela que sobe de baixo: espera parar antes de tocar.
+		await modalStill();
 	});
 
 	after(async function () {

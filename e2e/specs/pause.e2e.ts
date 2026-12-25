@@ -237,6 +237,17 @@ describe("Pausa com opções", function () {
 		await browser.saveScreenshot(path.join(RESULTS, "pausa-calendario-erro.png"));
 		assert.equal((await panelState()).paused, null, "nada foi pausado");
 		// Tema escuro: as cores vêm do tema do Obsidian; o texto do dia escolhido e dos dias comuns tem contraste AA.
+		// Precisa de um dia escolhido e de outro dia liberado na mesma página do calendário. Perto da virada do
+		// mês (ex.: 25/12, limite em 1/1) a página do último dia permitido só tem esse dia: vai para a página com
+		// mais dias liberados (a janela de 8 dias sempre deixa uma com 4 ou mais) e escolhe o primeiro.
+		const enabledNow = async () => (await modal.$$(".vsg-cal-day:not([disabled])")).length;
+		const arrows = await modal.$$(".vsg-cal-arrow");
+		if ((await enabledNow()) < 2 && !(await pickerState()).prevDisabled) await arrows[0].click();
+		if ((await enabledNow()) < 2 && !(await pickerState()).nextDisabled) await arrows[1].click();
+		await (await modal.$$(".vsg-cal-day:not([disabled])"))[0].click();
+		// Tira o mouse de cima do dia (o hover muda o fundo) e espera a transição de cor acabar antes de medir.
+		await (await modal.$(".vsg-cal-title, .modal-title")).moveTo();
+		await settle();
 		const contrast = await browser.executeObsidian(({ app }) => {
 			// eslint-disable-next-line @typescript-eslint/no-explicit-any
 			(app as any).changeTheme("obsidian");

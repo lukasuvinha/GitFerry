@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 import * as path from "node:path";
 import { connectFakeGitHub, syncNow } from "../support/gitferry.ts";
 import { minuteOf, pickerState, settle, wheel, wheelHour24 } from "../support/picker.ts";
+import { modalStill } from "../support/modal-fit.ts";
 
 const RESULTS = process.env.E2E_RESULTS ?? path.resolve("e2e/results");
 
@@ -35,7 +36,7 @@ describe("Pausa no celular emulado", function () {
 	});
 
 	it("celular: tocar abre o Personalizado; dia e minuto escolhidos com o dedo; pausa até o horário escolhido", async function () {
-		// Como a pessoa abre no celular: o plugin põe o painel na gaveta lateral (openHealth).
+		// Como a pessoa abre no celular: o botão da Central (openHealth), que abre a janela por cima das notas.
 		await browser.executeObsidian(async ({ app }) => {
 			// eslint-disable-next-line @typescript-eslint/no-explicit-any
 			const p = (app as any).plugins.plugins.gitferry;
@@ -44,6 +45,8 @@ describe("Pausa no celular emulado", function () {
 			// eslint-disable-next-line @typescript-eslint/no-explicit-any
 			for (const leaf of app.workspace.getLeavesOfType("gitferry-health")) (leaf.view as any).refresh?.();
 		});
+		// A janela sobe de baixo com animação: tocar antes de ela parar erra o botão.
+		await modalStill();
 		const pause = await browser.$('.vsg-health .vsg-h-main button[aria-haspopup="menu"]');
 		await pause.waitForDisplayed({ timeout: 10_000 });
 		await tap(pause);

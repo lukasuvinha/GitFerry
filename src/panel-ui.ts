@@ -79,36 +79,48 @@ export function ribbonLook(state: CentralState): RibbonLook {
 	return { iconKey: "status", cls: `vsg-state-${look.cls}`, headline: look.headline, badge };
 }
 
-/** Onde o painel fica neste aparelho: aba fixa à esquerda, à direita, ou só quando for aberto. */
-export const STATUS_TAB_CHOICES = ["left", "right", "off"] as const;
+/**
+ * Onde a Central abre neste aparelho (pedido do Lukas, 2026-12-25): "modal" é uma janela por cima das
+ * notas (o padrão, no celular e no PC); "right" e "left" são o painel lateral de antes, como aba fixa.
+ */
+export const STATUS_TAB_CHOICES = ["modal", "right", "left"] as const;
 export type StatusTabChoice = (typeof STATUS_TAB_CHOICES)[number];
 
 export interface StatusTabPlan {
 	choice: StatusTabChoice;
-	/** Lado em que o painel é criado quando ainda não existe. */
+	/** Lado em que o painel lateral é criado quando ainda não existe. */
 	side: "left" | "right";
-	/** Manter uma aba do painel aberta desde o início do app. */
+	/** Manter uma aba do painel aberta desde o início do app (só no painel lateral). */
 	keep: boolean;
 }
 
 /**
- * A escolha deste aparelho (guardada só nele) ou o padrão: no celular, aba fixa na barra lateral
- * esquerda, que abre sem nenhuma nota aberta e fica ao lado do explorador de arquivos; no computador,
- * como antes, o painel só abre quando pedido, à direita (lá existe a barra de status). Valor guardado
- * que não está na lista é ignorado.
+ * A escolha deste aparelho (guardada só nele) ou o padrão: a janela. Antes, o celular tinha a aba fixa
+ * à esquerda por padrão, e o "Abrir" mexia nela escondida na gaveta lateral, sem nada mudar na tela.
+ * O antigo "off" (só quando for aberto) vira a janela, que também só aparece quando aberta. Valor
+ * guardado que não está na lista é ignorado.
  */
 export function statusTabPlan(raw: string | null, mobile: boolean): StatusTabPlan {
 	const valid = raw !== null && (STATUS_TAB_CHOICES as readonly string[]).includes(raw);
-	const choice: StatusTabChoice = valid ? (raw as StatusTabChoice) : mobile ? "left" : "off";
-	if (choice === "off") return { choice, side: mobile ? "left" : "right", keep: false };
+	const choice: StatusTabChoice = valid ? (raw as StatusTabChoice) : "modal";
+	if (choice === "modal") return { choice, side: mobile ? "left" : "right", keep: false };
 	return { choice, side: choice, keep: true };
 }
 
-export type OpenPlan = { action: "reveal" } | { action: "create"; side: "left" | "right" };
+export type OpenPlan = { action: "modal" } | { action: "reveal" } | { action: "create"; side: "left" | "right" };
 
-/** Abrir o painel: se já existe em algum lugar, mostra onde está; senão, cria no lado escolhido. */
+/** Abrir a Central: a janela; ou, no painel lateral, mostra a aba onde está ou cria no lado escolhido. */
 export function openPlan(exists: boolean, plan: StatusTabPlan): OpenPlan {
+	if (!plan.keep) return { action: "modal" };
 	return exists ? { action: "reveal" } : { action: "create", side: plan.side };
+}
+
+/**
+ * Abas do painel a fechar: na janela, todas (o Obsidian restaura abas do layout salvo, e a Central não
+ * deve aparecer sozinha quando o app abre); no painel lateral, as extras (AUD-19).
+ */
+export function tabsToClose<T>(leaves: readonly T[], plan: StatusTabPlan): T[] {
+	return plan.keep ? extraTabs(leaves) : leaves.slice();
 }
 
 /**

@@ -1,6 +1,6 @@
 // Sync health panel: what's going on, what's pending, what needs attention, and how to fix it.
 
-import { ItemView, Menu, Notice, setIcon, setTooltip, TFile, WorkspaceLeaf } from "obsidian";
+import { ItemView, Menu, Modal, Notice, setIcon, setTooltip, TFile, WorkspaceLeaf, type App } from "obsidian";
 import { confirmPlan } from "./ui.ts";
 import type VaultSyncPlugin from "./main.ts";
 import { pauseUntilText } from "./pause.ts";
@@ -48,8 +48,15 @@ function triggerLabel(trigger: string): string {
 	return Object.prototype.hasOwnProperty.call(TRIGGER_KEY, trigger) ? t(TRIGGER_KEY[trigger]) : trigger;
 }
 
-export class HealthView extends ItemView {
+/**
+ * O conteúdo da Central (estado, botões, histórico, dispositivos), desenhado dentro de um elemento
+ * qualquer. Antes vivia dentro do HealthView (a aba lateral); separado, a mesma Central aparece na
+ * janela (HealthModal, o padrão desde 2026-12-25) ou no painel lateral, sem duplicar código.
+ */
+export class HealthBody {
 	private plugin: VaultSyncPlugin;
+	readonly app: App;
+	readonly contentEl: HTMLElement;
 	private remoteInfo: { ahead: boolean | null; budget: string; devices: SeenDevice[]; deviceList: DeviceList; error?: string } | null = null;
 	/** "Mostrar escondidos" da lista de dispositivos; vale enquanto o painel estiver aberto. */
 	private hiddenDevicesOpen = false;
@@ -59,21 +66,12 @@ export class HealthView extends ItemView {
 	/** Filtro do histórico (Central, etapa 6); vale enquanto o painel estiver aberto. */
 	private historyFilter: HistoryFilter = "all";
 
-	constructor(leaf: WorkspaceLeaf, plugin: VaultSyncPlugin) {
-		super(leaf);
+	constructor(app: App, plugin: VaultSyncPlugin, contentEl: HTMLElement) {
+		this.app = app;
 		this.plugin = plugin;
+		this.contentEl = contentEl;
 	}
-	getViewType() {
-		return HEALTH_VIEW;
-	}
-	getDisplayText() {
-		return t("health.title");
-	}
-	getIcon() {
-		// Beta.4: o mesmo branch do Git da faixa e do comando (antes, um batimento cardíaco).
-		return this.plugin.icon("status");
-	}
-	async onOpen() {
+	open() {
 		this.render();
 		void this.loadRemote();
 		void this.plugin.checkOtherSync().then(() => this.render());
@@ -658,5 +656,67 @@ export class HealthView extends ItemView {
 		this.button(row, t("c.clearAll"), async () => {
 			if (await p.clearLogConfirmed()) this.refresh();
 		});
+	}
+}
+
+/** A Central como aba do painel lateral (a opção "Painel lateral" nas configurações). */
+export class HealthView extends ItemView {
+	readonly body: HealthBody;
+	private plugin: VaultSyncPlugin;
+
+	constructor(leaf: WorkspaceLeaf, plugin: VaultSyncPlugin) {
+		super(leaf);
+		this.plugin = plugin;
+		this.body = new HealthBody(this.app, plugin, this.contentEl);
+	}
+	getViewType() {
+		return HEALTH_VIEW;
+	}
+	getDisplayText() {
+		return t("health.title");
+	}
+	getIcon() {
+		// Beta.4: o mesmo branch do Git da faixa e do comando (antes, um batimento cardíaco).
+		return this.plugin.icon("status");
+	}
+	async onOpen() {
+		this.body.open();
+	}
+	/** Re-render local info immediately; optionally re-query GitHub. */
+	refresh(withRemote = false) {
+		this.body.refresh(withRemote);
+	}
+}
+
+/**
+ * A Central como janela por cima das notas, no celular e no PC (o padrão desde 2026-12-25, pedido do
+ * Lukas): abre pelo botão, fecha com o X, Esc ou o voltar do celular, e não aparece sozinha quando o
+ * Obsidian abre. Quando uma ação da Central abre uma nota, a janela fecha para a nota ficar visível.
+ */
+export class HealthModal extends Modal {
+	readonly body: HealthBody;
+	private onDone: () => void;
+
+	constructor(app: App, plugin: VaultSyncPlugin, onDone: () => void) {
+		super(app);
+		this.onDone = onDone;
+		this.body = new HealthBody(app, plugin, this.contentEl);
+	}
+	onOpen() {
+		this.modalEl.addClass("vsg-health-modal");
+		this.setTitle(t("health.title"));
+		this.body.open();
+		// "Abrir" uma cópia de conflito, o histórico de uma nota etc. abrem uma nota atrás da janela.
+		const ref = this.app.workspace.on("file-open", () => this.close());
+		this.closeRefs.push(() => this.app.workspace.offref(ref));
+	}
+	private closeRefs: (() => void)[] = [];
+	onClose() {
+		for (const off of this.closeRefs.splice(0)) off();
+		this.contentEl.empty();
+		this.onDone();
+	}
+	refresh(withRemote = false) {
+		this.body.refresh(withRemote);
 	}
 }
