@@ -107,7 +107,34 @@ export function statusTabPlan(raw: string | null, mobile: boolean): StatusTabPla
 	return { choice, side: choice, keep: true };
 }
 
-export type OpenPlan = { action: "modal" } | { action: "reveal" } | { action: "create"; side: "left" | "right" };
+/**
+ * A opção nas configurações (pedido do Lukas, 2026-12-25): primeiro "janela ou painel lateral"; o lado
+ * só aparece com o painel. O valor guardado continua modal/left/right, então quem já tinha um lado
+ * segue com ele sem migração.
+ */
+export type PanelPlace = "modal" | "panel";
+
+export function placeOf(choice: StatusTabChoice): PanelPlace {
+	return choice === "modal" ? "modal" : "panel";
+}
+
+/**
+ * O que guardar quando a pessoa escolhe janela ou painel. No painel, mantém o lado que já tinha; sem
+ * um, usa o lado de costume do aparelho (celular: gaveta da esquerda; computador: barra da direita).
+ * Valor fora da lista: null (não muda nada).
+ */
+export function choiceFor(place: string, current: StatusTabPlan, mobile: boolean): StatusTabChoice | null {
+	if (place === "modal") return "modal";
+	if (place !== "panel") return null;
+	return current.keep ? current.choice : mobile ? "left" : "right";
+}
+
+/** O lado escolhido no segundo menu; só "left" ou "right" passam. */
+export function sideChoice(side: string): "left" | "right" | null {
+	return side === "left" || side === "right" ? side : null;
+}
+
+export type OpenPlan ={ action: "modal" } | { action: "reveal" } | { action: "create"; side: "left" | "right" };
 
 /** Abrir a Central: a janela; ou, no painel lateral, mostra a aba onde está ou cria no lado escolhido. */
 export function openPlan(exists: boolean, plan: StatusTabPlan): OpenPlan {

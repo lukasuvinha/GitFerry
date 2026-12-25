@@ -142,3 +142,34 @@ export function stacked(m: MainRow): string | null {
 	if (Math.abs(second[0].left - m.rowLeft) > 1 || Math.abs(second[second.length - 1].right - m.rowRight) > 1) return "a segunda linha não ocupa a largura toda";
 	return null;
 }
+
+export type Sheet = { inner: number; modalTop: number; modalBottom: number; titleTop: number; closeTop: number; headerBottom: number; cardTop: number };
+
+/** Medidas da janela da Central no celular: topo, fundo, título, X e o primeiro cartão. */
+export async function sheet(): Promise<Sheet | null> {
+	return browser.executeObsidian(() => {
+		const m = document.querySelector<HTMLElement>(".modal.vsg-health-modal");
+		if (!m) return null;
+		const r = (el: Element | null | undefined) => el?.getBoundingClientRect();
+		const close = [...document.querySelectorAll<HTMLElement>(".modal-container .modal-close-button, .modal-container .modal-header-button")].find((c) => c.getBoundingClientRect().width > 0);
+		return {
+			inner: innerHeight,
+			modalTop: Math.round(r(m)!.top),
+			modalBottom: Math.round(r(m)!.bottom),
+			titleTop: Math.round(r(m.querySelector(".modal-title"))?.top ?? -1),
+			closeTop: Math.round(r(close)?.top ?? -1),
+			headerBottom: Math.round(r(m.querySelector(".modal-header"))?.bottom ?? r(m.querySelector(".modal-title"))?.bottom ?? -1),
+			cardTop: Math.round(r(m.querySelector(".vsg-h-status"))?.top ?? -1),
+		};
+	});
+}
+
+/** Simula a barra de status do Android (a área segura do topo), que a emulação do Chrome não tem. */
+export async function fakeStatusBar(px: number | null): Promise<void> {
+	await browser.executeObsidian((_o, v) => {
+		for (const el of [document.documentElement, document.body]) {
+			if (v === null) el.style.removeProperty("--safe-area-inset-top");
+			else el.style.setProperty("--safe-area-inset-top", `${v}px`);
+		}
+	}, px);
+}

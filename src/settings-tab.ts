@@ -4,6 +4,7 @@ import { App, Modal, Notice, Platform, PluginSettingTab, requireApiVersion, Sett
 import type { SettingDefinitionItem } from "obsidian";
 import type VaultSyncPlugin from "./main.ts";
 import { openPauseMenu } from "./pause-ui.ts";
+import { choiceFor, placeOf, sideChoice } from "./panel-ui.ts";
 import type { ConflictStrategy, NoticeLevel } from "./types.ts";
 import type { SyncMode } from "./plan.ts";
 import { localizeError } from "./errors.ts";
@@ -587,19 +588,49 @@ export class VaultSyncSettingTab extends PluginSettingTab {
 				items: [
 					{ name: "", desc: t("s.deviceIntro"), render: () => undefined, searchable: false },
 					{
-						// Onde a Central abre, escolhido por aparelho: janela (padrão) ou painel lateral (2026-12-25).
+						// Onde a Central abre, escolhido por aparelho: primeiro janela (padrão) ou painel lateral; o
+						// lado só aparece com o painel (pedido do Lukas, 2026-12-25). Redesenha para mostrar ou
+						// esconder o menu do lado.
 						name: t("s.statusTab"),
 						desc: t("s.statusTabDesc"),
 						render: (st) =>
 							st.addDropdown((d) =>
 								d
-									.addOptions({ modal: t("s.statusTabModal"), right: t("s.statusTabRight"), left: t("s.statusTabLeft") })
-									.setValue(p.statusTab().choice)
-									.onChange((v) => {
-										if (v === "modal" || v === "left" || v === "right") void p.setStatusTab(v);
+									.addOptions({ modal: t("s.statusTabModal"), panel: t("s.statusTabPanel") })
+									.setValue(placeOf(p.statusTab().choice))
+									.onChange(async (v) => {
+										const choice = choiceFor(v, p.statusTab(), Platform.isMobile);
+										if (!choice) return;
+										await p.setStatusTab(choice);
+										this.refresh();
 									}),
 							),
 					},
+					...(p.statusTab().keep
+						? [
+								{
+									// No celular as barras laterais são gavetas (abrem puxando da borda): o nome diz isso.
+									name: t("s.statusTabSide"),
+									cls: "vsg-indent",
+									render: (st: Setting) =>
+										st.addDropdown((d) =>
+											d
+												.addOptions(
+													Platform.isMobile
+														? { left: t("s.statusTabDrawerLeft"), right: t("s.statusTabDrawerRight") }
+														: { right: t("s.statusTabRight"), left: t("s.statusTabLeft") },
+												)
+												.setValue(p.statusTab().side)
+												.onChange(async (v) => {
+													const side = sideChoice(v);
+													if (!side) return;
+													await p.setStatusTab(side);
+													this.refresh();
+												}),
+										),
+								} as Item,
+							]
+						: []),
 					{
 						name: t("s.battery"),
 						desc: t("s.batteryDesc"),

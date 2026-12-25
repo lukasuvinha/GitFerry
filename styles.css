@@ -1364,7 +1364,17 @@
 body:not(.is-phone) .modal.vsg-health-modal .modal-content.vsg-health {
 	padding: 0;
 }
+/* Celular: folha inferior do Material 3, presa embaixo, com a altura do conteúdo e no máximo até a
+   barra de status do Android (área segura do topo), como as janelas grandes do próprio Obsidian. Antes,
+   "max-height: 100%" deixava o título e o X embaixo da barra de status e sobrava um espaço vazio
+   embaixo (teste do Lukas na beta.12). A área segura de baixo (barra de gestos) fica dentro da folha. */
 .is-phone .modal.vsg-health-modal {
 	width: 100%;
-	max-height: 100%;
+	height: auto;
+	max-height: calc(100% - var(--safe-area-inset-top));
+	margin-top: auto;
+	border-radius: var(--touch-radius-s) var(--touch-radius-s) 0 0;
+}
+.is-phone .modal.vsg-health-modal .modal-content.vsg-health {
+	padding-bottom: calc(var(--size-4-4) + var(--safe-area-inset-bottom));
 }
