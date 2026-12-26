@@ -228,7 +228,7 @@ test("EXT-04 attack: an absurd iteration count in the marker is refused before d
 
 // ---------- EXT-05: sha sem conferência antes da URL ----------
 
-test("EXT-05: an id that is not a sha never reaches a GitHub address", todo("EXT-05"), async () => {
+test("EXT-05: an id that is not a sha never reaches a GitHub address", async () => {
 	const gh = new GitHub(() => ({ token: "t", apiBase: "https://api.github.com", owner: "o", repo: "r" }));
 	const urls: string[] = [];
 	gh.send = async (r) => {
