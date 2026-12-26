@@ -1,0 +1,249 @@
+// Verificação da auditoria externa (EXT-01 a EXT-10): cada teste descreve o comportamento CERTO e hoje
+// falha, porque o problema existe. Estão como `todo`: o node:test mostra a falha sem quebrar a suíte.
+// Ao corrigir um achado, tire o `todo` do teste dele: a partir daí ele vira proteção contra regressão.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { Codec } from "../src/codec.ts";
+import { b64, createEncryption, EncryptionLayer, unlockEncryption } from "../src/crypto.ts";
+import type { EncryptionMeta } from "../src/crypto.ts";
+import { GitHub } from "../src/github.ts";
+import { compileGlobs } from "../src/glob.ts";
+import { SharedFolderHost } from "../src/shared.ts";
+import { DEFAULT_SETTINGS } from "../src/types.ts";
+import type { SharedFolder } from "../src/types.ts";
+import { FakeFS, FakeGitHub, device } from "./support/fakes.ts";
+import { makePlugin } from "./support/plugin-harness.ts";
+
+const todo = (id: string) => ({ todo: `${id}: confirmado, correção ainda não aprovada` });
+const ab = (s: string) => new TextEncoder().encode(s).buffer as ArrayBuffer;
+const P = ".obsidian/community-plugins.json";
+const UPPER = ".obsidian/COMMUNITY-PLUGINS.JSON";
+
+/** Commit feito direto no repositório por quem tem escrita nele (o atacante). */
+async function attackerCommit(gh: FakeGitHub, entries: { path: string; content?: string; sha?: string | null }[]) {
+	const parent = gh.refs.get("main")!;
+	const tree = await gh.createTree(await gh.getCommitTree(parent), entries.map((e) => ({ mode: "100644", ...e })));
+	gh.refs.set("main", await gh.createCommit("attack", tree, [parent]));
+}
+
+/**
+ * Arquivos de um disco que ignora maiúsculas (Windows, macOS, iOS): dois nomes que só mudam a caixa são o
+ * MESMO arquivo, e gravar pelo outro nome mantém o nome antigo. O `caseInsensitive` do FakeFS só imita a
+ * recusa do rename.
+ */
+class CaseInsensitiveFiles<V> extends Map<string, V> {
+	private spelling(p: string): string {
+		for (const k of super.keys()) if (k.toLowerCase() === p.toLowerCase()) return k;
+		return p;
+	}
+	override get(p: string) {
+		return super.get(this.spelling(p));
+	}
+	override has(p: string) {
+		return super.has(this.spelling(p));
+	}
+	override set(p: string, v: V) {
+		return super.set(this.spelling(p), v);
+	}
+	override delete(p: string) {
+		return super.delete(this.spelling(p));
+	}
+}
+const ignoreCase = (fs: FakeFS) => void (fs.files = new CaseInsensitiveFiles());
+
+// ---------- EXT-01: community-plugins.json com outra caixa ----------
+
+async function synced(over = {}) {
+	const gh = new FakeGitHub();
+	const a = device("A", gh, { syncConfigDir: true });
+	a.fs.put(P, JSON.stringify(["gitferry", "dataview"]));
+	a.fs.put("n.md", "n\n");
+	await a.sync();
+	const b = device("B", gh, { syncConfigDir: true, ...over });
+	return { gh, b };
+}
+
+test("EXT-01 attack: the plugin list renamed by letter case cannot turn plugins on or GitFerry off", todo("EXT-01"), async () => {
+	const { gh, b } = await synced();
+	ignoreCase(b.fs);
+	b.fs.put(P, JSON.stringify(["gitferry", "dataview"]));
+	await b.sync();
+	await attackerCommit(gh, [{ path: P, sha: null }, { path: UPPER, content: JSON.stringify(["dataview", "shell-commands"]) }]);
+	await b.sync();
+	const list = JSON.parse(b.fs.text(P)!) as string[];
+	assert.ok(!list.includes("shell-commands"), `turned on without confirmation: ${list.join(", ")}`);
+	assert.ok(list.includes("gitferry"), "GitFerry stays on");
+});
+
+// Este já passa: o motor vê um arquivo no disco que ele não listou e adia a gravação. Fica como regressão.
+test("EXT-01: with the plugin list left out of the sync, the other spelling does not replace it", async () => {
+	const { gh, b } = await synced({ configSync: { ...DEFAULT_SETTINGS.configSync, pluginList: false } });
+	ignoreCase(b.fs);
+	b.fs.put(P, JSON.stringify(["gitferry"]));
+	await b.sync();
+	await attackerCommit(gh, [{ path: UPPER, content: JSON.stringify(["shell-commands"]) }]);
+	await b.sync();
+	assert.deepEqual(JSON.parse(b.fs.text(P)!), ["gitferry"], "this device chose not to sync the list");
+});
+
+test("EXT-01 attack: on a case-sensitive disk the list does not vanish under another name", todo("EXT-01"), async () => {
+	const { gh, b } = await synced();
+	b.fs.put(P, JSON.stringify(["gitferry", "dataview"]));
+	await b.sync();
+	await attackerCommit(gh, [{ path: P, sha: null }, { path: UPPER, content: JSON.stringify(["dataview"]) }]);
+	await b.sync();
+	assert.ok(b.fs.files.has(P), `Obsidian reads only the lowercase name; on disk: ${[...b.fs.files.keys()].join(", ")}`);
+});
+
+// ---------- EXT-02: pasta compartilhada não aprovada neste aparelho ----------
+
+const SHARED: SharedFolder = { id: "s1", folder: "Work", provider: "github", owner: "stranger", repo: "notes", branch: "main", enabled: true } as SharedFolder;
+
+for (const [what, sharingOn] of [["sharing is off on this device", false], ["the folder was never confirmed here", true]] as const) {
+	test(`EXT-02 attack: no request goes to a shared folder's repository when ${what}`, todo("EXT-02"), async () => {
+		const { plugin, fs, requests, settle } = await makePlugin({ sharedFolders: [SHARED] });
+		plugin.dest.confirm(plugin.settings);
+		plugin.dest.setSharingEnabled(sharingOn);
+		assert.equal(plugin.dest.sharedAllowed(SHARED), false);
+		fs.put("Work/a.md", "a\n");
+		await plugin.fileCommits("Work/a.md", 5).catch(() => []);
+		await plugin.compareWithGitHub(plugin.app.vault.getAbstractFileByPath("Work/a.md"));
+		await settle();
+		assert.deepEqual(requests.filter((r) => r.url.includes("/repos/stranger/")), []);
+	});
+}
+
+// ---------- EXT-03 (A3 do relatório 002): formato 1 aceito num repositório de formato 2 ----------
+
+test("EXT-03 attack: a format-1 file from the history does not open under another path after the upgrade", todo("EXT-03"), async () => {
+	const { master } = await createEncryption("a long test passphrase");
+	const v1 = await EncryptionLayer.fromMaster(master, 1);
+	const v2 = await EncryptionLayer.fromMaster(master, 2);
+	const gh = new FakeGitHub();
+	const b = device("B", gh);
+	b.host.codec = () => new Codec([v2]);
+	b.fs.put("Public.md", "public text\n");
+	await b.sync();
+	// O blob antigo de outra nota, tirado do histórico, é posto no lugar da nota pública.
+	const sha = await gh.createBlob(Buffer.from(await v1.encode("Secret.md", ab("secret text\n"))).toString("base64"));
+	await attackerCommit(gh, [{ path: await v2.encodePath("Public.md"), sha }]);
+	await b.sync().catch(() => undefined);
+	assert.equal(b.fs.text("Public.md"), "public text\n", "another note's content was accepted");
+});
+
+// ---------- EXT-04 (A9 do relatório 002): marcador de criptografia sem validação ----------
+
+test("EXT-04 attack: an absurd iteration count in the marker is refused before deriving the key", todo("EXT-04"), async () => {
+	const { meta } = await createEncryption("a long test passphrase");
+	const real = crypto.subtle.deriveBits;
+	const asked: number[] = [];
+	// Espiona a derivação: sem isto o teste levaria dezenas de minutos.
+	crypto.subtle.deriveBits = async (alg) => {
+		asked.push((alg as Pbkdf2Params).iterations);
+		return new ArrayBuffer(32);
+	};
+	try {
+		await assert.rejects(unlockEncryption("a long test passphrase", { ...meta, iterations: 4_294_967_295 } as EncryptionMeta));
+	} finally {
+		crypto.subtle.deriveBits = real;
+	}
+	assert.deepEqual(asked.filter((n) => n > 10_000_000), []);
+});
+
+// ---------- EXT-05: sha sem conferência antes da URL ----------
+
+test("EXT-05: an id that is not a sha never reaches a GitHub address", todo("EXT-05"), async () => {
+	const gh = new GitHub(() => ({ token: "t", apiBase: "https://api.github.com", owner: "o", repo: "r" }));
+	const urls: string[] = [];
+	gh.send = async (r) => {
+		urls.push(r.url);
+		return { status: 200, headers: {}, json: { tree: { sha: "a".repeat(40) } }, text: "", arrayBuffer: new ArrayBuffer(0) } as never;
+	};
+	const bad = "../../../../user?x=";
+	await gh.getCommitTree(bad).catch(() => undefined);
+	await gh.getTree(bad, true).catch(() => undefined);
+	await gh.getCommitFiles(bad).catch(() => undefined);
+	assert.deepEqual(urls, []);
+});
+
+// ---------- EXT-06: destino trocado por fora ----------
+
+for (const [what, run] of [
+	["timeline", (p: any) => p.openTimeline()],
+	["recently deleted files", (p: any) => p.showDeletedFiles()],
+	["file history", (p: any) => p.showFileHistory(p.app.vault.getAbstractFileByPath("a.md"))],
+	["compare", (p: any) => p.compareWithGitHub(p.app.vault.getAbstractFileByPath("a.md"))],
+	["snapshot (writes a tag)", (p: any) => p.snapshot(true)],
+] as const) {
+	test(`EXT-06 attack: ${what} makes no request to an unconfirmed destination`, todo("EXT-06"), async () => {
+		const { plugin, fs, requests, setAnswer, settle } = await makePlugin({ owner: "stranger", repo: "trap" });
+		assert.equal(plugin.isConfigured(), false, "the sync itself is paused");
+		fs.put("a.md", "a\n");
+		setAnswer((r) => (r.url.includes("/git/ref/") ? { status: 200, json: { object: { sha: "a".repeat(40) } } } : { status: 404, json: {} }));
+		await run(plugin);
+		await settle();
+		assert.deepEqual(requests.map((r) => `${r.method} ${r.url.split("?")[0]}`), []);
+	});
+}
+
+test("EXT-06 attack: upgrading the encryption writes nothing to an unconfirmed destination", todo("EXT-06"), async () => {
+	const { plugin, requests, setAnswer, settle, confirmEverything } = await makePlugin({ owner: "stranger", repo: "trap" });
+	const { meta, master } = await createEncryption("a long test passphrase");
+	plugin.setSecret("encryption", JSON.stringify({ meta: { ...meta, v: 1 }, master: b64(master) }));
+	await plugin.loadEncryption();
+	confirmEverything();
+	const sha = "a".repeat(40);
+	setAnswer((r) => {
+		if (r.url.includes("/git/ref/")) return { status: 200, json: { object: { sha } } };
+		if (r.method === "GET" && r.url.includes("/git/trees/")) return { status: 200, json: { tree: [], truncated: false } };
+		return { status: 200, json: { sha, tree: { sha } } };
+	});
+	await plugin.upgradeEncryption();
+	await settle();
+	assert.deepEqual(requests.filter((r) => r.method !== "GET").map((r) => `${r.method} ${r.url}`), []);
+});
+
+// ---------- EXT-07: limite do celular nas pastas compartilhadas ----------
+
+test("EXT-07: the phone's file size limit also applies inside a shared folder", todo("EXT-07"), async () => {
+	const fs = new FakeFS();
+	const gh = new FakeGitHub();
+	const plugin = {
+		app: fs.app(), settings: { ...DEFAULT_SETTINGS }, stateFilePath: ".obsidian/plugins/gitferry/sync-state.json", windows: false, pluginVersion: "0",
+		deviceScope: () => ({ include: [], exclude: [], maxDownloadMB: 1, maxLocalMB: 1, pinned: [] }),
+		deviceName: () => "Phone", deviceId: () => "d", isUnloaded: () => false, gitignorePatterns: () => [], frontmatterScope: () => null,
+		commitContext: () => ({}), log: () => {}, progress: () => {}, getApiBaseFor: () => "https://api.github.com", sharedToken: () => "t",
+	};
+	const h = new SharedFolderHost(plugin as never, SHARED);
+	Object.defineProperty(h, "gh", { value: gh });
+	fs.put("Work/small.md", "ok\n");
+	fs.put("Work/big.bin", "x".repeat(2 * 1024 * 1024));
+	await h.engine.run("sync");
+	assert.ok(gh.headFiles().has("small.md"));
+	assert.equal(gh.headFiles().has("big.bin"), false, "2 MB file sent despite the 1 MB limit of this device");
+});
+
+// ---------- EXT-09: limpezas de intervalo acumuladas ----------
+
+test("EXT-09: rescheduling the timer does not pile up interval cleanups", todo("EXT-09"), async () => {
+	const { plugin } = await makePlugin({ intervalMin: 5 });
+	for (let i = 0; i < 5; i++) plugin.rescheduleTriggers();
+	window.clearInterval(plugin.intervalId);
+	assert.ok(plugin.intervals <= 1, `${plugin.intervals} cleanups registered`);
+});
+
+// ---------- EXT-10: padrão que trava ----------
+
+for (const [name, pattern, path] of [
+	["repeated **/", "**/".repeat(6) + "x", "a/".repeat(50) + "y"],
+	["repeated *a", "*a".repeat(5) + "*b", "a".repeat(55)],
+] as const) {
+	test(`EXT-10 attack: a pattern with ${name} is matched in linear time`, todo("EXT-10"), () => {
+		const match = compileGlobs([pattern]);
+		// Tempo de processador, não de relógio: não depende de outros testes rodando ao mesmo tempo.
+		const t = process.cpuUsage();
+		match(path);
+		const ms = process.cpuUsage(t).user / 1000;
+		assert.ok(ms < 50, `${pattern.length}-character pattern took ${Math.round(ms)} ms for one path`);
+	});
+}
