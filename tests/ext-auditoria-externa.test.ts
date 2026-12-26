@@ -329,7 +329,7 @@ test("EXT-06: a sync already running ends in the old, confirmed repository; noth
 
 // ---------- EXT-07: limite do celular nas pastas compartilhadas ----------
 
-test("EXT-07: the phone's file size limit also applies inside a shared folder", todo("EXT-07"), async () => {
+test("EXT-07: the phone's file size limit also applies inside a shared folder", async () => {
 	const fs = new FakeFS();
 	const gh = new FakeGitHub();
 	const plugin = {

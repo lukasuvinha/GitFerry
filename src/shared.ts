@@ -97,7 +97,7 @@ export class SharedFolderHost implements SyncHost {
 	}
 	deviceScope(): DeviceScope {
 		const ds = this.plugin.deviceScope();
-		return { include: [sharedFolderPattern(this.def.folder)], exclude: ds.exclude, maxDownloadMB: ds.maxDownloadMB, pinned: ds.pinned };
+		return { include: [sharedFolderPattern(this.def.folder)], exclude: ds.exclude, maxDownloadMB: ds.maxDownloadMB, maxLocalMB: ds.maxLocalMB, pinned: ds.pinned };
 	}
 	isUnloaded(): boolean {
 		return this.plugin.isUnloaded();
