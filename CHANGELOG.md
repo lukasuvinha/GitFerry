@@ -2,7 +2,13 @@
 
 **English** · [Português (Brasil)](CHANGELOG.pt-BR.md)
 
-## Unreleased
+## 0.1.1-beta.13 (2026-12-25)
+
+> **Beta (pre-release).** Keep a backup of your vault and try it on a test vault first.
+
+> **Token: use a classic token for now.** In our Android tests a **fine-grained** token did not sync, and in 0.1.1-beta.12 a fine-grained token with the private vault repository selected listed only public repositories, while a **classic** token worked well. This is a known problem, to be checked before the final 0.1.1 (see Limits). With a classic token, use only the `repo` scope and a short expiration, and revoke it when you stop testing.
+
+> **Updating from 0.1.1-beta.5 or earlier on a phone:** the phone's default limit is 20 MB per file since 0.1.1-beta.6 (it was 25 MB for downloads). A file of 20 to 25 MB that the phone already downloaded is suspended there: nothing is lost, and raising the phone's limit to 25 keeps syncing it.
 
 **Status panel**
 - **Main buttons side by side in the wide window.** In the status window on a computer, *Pause* and *Review* sat at the left under *Sync now*, with an empty space on the right. When the panel is wide (the window on a computer, or a widened sidebar), *Sync now*, *Pause* and *Review* now share one line at the same width. On a phone, in a narrow window and in the side panel they stay as before: *Sync now* across the full width and the others below it.
@@ -17,6 +23,20 @@
 
 **Add another device**
 - **Show QR code button.** The QR code came from Vault Sync for Git, which never showed it on phones, though the text mentioned scanning. Next to *Copy link* there is now a **Show QR code** button with a small QR icon, on phones and desktop. The code is drawn on the device. With the token included, the QR code holds only the link with the encrypted token; the one-time code stays on screen, apart from it.
+
+**Testing on a phone** (Android phone such as a Galaxy S25, on a test vault)
+1. Open the status window. Its title and **X** sit below the phone's status bar, and there is no empty band at the bottom.
+2. Drag the window down by its title: it follows your finger and closes, and Android's notification shade does not open. Drag only a little and let go: it slides back.
+3. Open it again, with the content at the top. Pull down from the middle of the window: it closes. Scroll down a bit first and pull down again: now it only scrolls.
+4. **Tools → Sync history** opens over the status window, as a sheet you can drag down to close; you are back on the status window.
+5. **Tools → Resolve divergence** on a test vault with a file only on the phone: the window lists it under *Only on this device*. Tap **Cancel**: nothing changes. Open it again, pick **GitHub wins** and cancel the next screen: the file is still there.
+6. **Tools → Add another device → Show QR code**: a QR code appears; tap **Hide QR code** to hide it. Scan it from another device's camera if you can.
+7. **Side panel on the left:** in Settings → *This device only* → *Where the status panel opens*, choose **Side panel**, then **Left drawer** in *Panel side*, and open the status. If the panel shows up in the **right** drawer instead, run **Copy diagnostics (for a bug report)** from the command palette right away and send the text: the log now records what was asked, what was stored and where the tab went.
+
+**Testing on a computer**
+1. Open the status window: *Sync now*, *Pause* and *Review* share one line.
+2. **Tools → Sync history** opens as a window, not a sidebar tab; **Esc** closes it.
+3. **Tools → Add another device → Show QR code** shows the QR code under the link.
 
 ## 0.1.1-beta.12 (2026-12-25)
 

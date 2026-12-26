@@ -2,7 +2,13 @@
 
 [English](CHANGELOG.md) · **Português (Brasil)**
 
-## Unreleased
+## 0.1.1-beta.13 (2026-12-25)
+
+> **Beta (pre-release).** Faça backup do seu cofre e teste antes num cofre de teste.
+
+> **Token: por enquanto, use um token clássico.** Nos nossos testes no Android, um token **fine-grained** não sincronizou, e na 0.1.1-beta.12 um token fine-grained com o repositório privado do cofre escolhido listou só repositórios públicos, enquanto um token **clássico** funcionou bem. É um problema conhecido, que será conferido antes da 0.1.1 final (veja Limites). Com um token clássico, use só o escopo `repo` e uma validade curta, e revogue o token quando parar de testar.
+
+> **Atualizando da 0.1.1-beta.5 ou anterior no celular:** desde a 0.1.1-beta.6 o limite padrão do celular é 20 MB por arquivo (era 25 MB para downloads). Um arquivo de 20 a 25 MB que o celular já baixou fica suspenso nele: nada se perde, e aumentar o limite do celular para 25 faz ele continuar sincronizando.
 
 **Painel de status**
 - **Botões principais lado a lado na janela larga.** Na janela de status no computador, *Pausar* e *Revisar* ficavam à esquerda, embaixo de *Sincronizar agora*, com um espaço vazio à direita. Quando o painel é largo (a janela no computador, ou uma barra lateral alargada), *Sincronizar agora*, *Pausar* e *Revisar* agora dividem uma linha só, com a mesma largura. No celular, numa janela estreita e no painel lateral continuam como antes: *Sincronizar agora* na largura toda e os outros embaixo.
@@ -17,6 +23,20 @@
 
 **Adicionar outro dispositivo**
 - **Botão Mostrar QR code.** O QR code veio do Vault Sync for Git, que nunca o mostrava no celular, embora o texto falasse em escanear. Ao lado de *Copiar link* agora há um botão **Mostrar QR code** com um ícone pequeno de QR, no celular e no computador. O código é desenhado no próprio aparelho. Com o token incluído, o QR code leva só o link com o token cifrado; o código de uso único fica na tela, separado.
+
+**Testando no celular** (Android, como um Galaxy S25, num cofre de teste)
+1. Abra a janela de status. O título e o **X** ficam abaixo da barra de status do celular, e não sobra faixa vazia embaixo.
+2. Arraste a janela para baixo pelo título: ela acompanha o dedo e fecha, e a cortina de notificações do Android não abre. Arraste só um pouco e solte: ela volta.
+3. Abra de novo, com o conteúdo no topo. Puxe para baixo do meio da janela: ela fecha. Role um pouco para baixo antes e puxe de novo: agora só rola.
+4. **Ferramentas → Histórico de sincronização** abre por cima da janela de status, como uma folha que fecha arrastando para baixo; você volta para a janela de status.
+5. **Ferramentas → Resolver divergência**, num cofre de teste com um arquivo só no celular: a janela lista esse arquivo em *Só neste dispositivo*. Toque em **Cancelar**: nada muda. Abra de novo, escolha **O GitHub vence** e cancele a tela seguinte: o arquivo continua lá.
+6. **Ferramentas → Adicionar outro dispositivo → Mostrar QR code**: aparece um QR code; **Esconder QR code** esconde. Se puder, escaneie com a câmera de outro aparelho.
+7. **Painel na esquerda:** em Configurações → *Somente este dispositivo* → *Onde o painel de status abre*, escolha **Painel lateral** e depois **Gaveta da esquerda** em *Lado do painel*, e abra o status. Se o painel aparecer na gaveta da **direita**, rode na hora **Copiar diagnóstico (para relatar um bug)** pela paleta de comandos e mande o texto: o log agora registra o que foi pedido, o que foi guardado e onde a aba foi parar.
+
+**Testando no computador**
+1. Abra a janela de status: *Sincronizar agora*, *Pausar* e *Revisar* ficam na mesma linha.
+2. **Ferramentas → Histórico de sincronização** abre como janela, não como aba lateral; **Esc** fecha.
+3. **Ferramentas → Adicionar outro dispositivo → Mostrar QR code** mostra o QR code embaixo do link.
 
 ## 0.1.1-beta.12 (2026-12-25)
 
