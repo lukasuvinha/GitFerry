@@ -28,8 +28,12 @@ export const HELP_KINDS = [
 	"tooLarge",
 	"lfs",
 	"configCode",
+	"tooManyRules",
 	"newerFormat",
 	"sha256Repo",
+	"destination",
+	"oldFormat",
+	"badMarker",
 	"generic",
 ] as const;
 
@@ -74,16 +78,21 @@ const KIND_OF: Record<ErrCode, HelpKind> = {
 	wrongPass: "encrypted",
 	encMismatch: "otherKey",
 	decryptFailed: "otherKey",
+	oldFormat: "oldFormat",
 	notEncrypted: "otherKey",
 	encryptionOff: "encSetup",
+	badMarker: "badMarker",
 	restorePullOnly: "pullOnly",
 	overwritePullOnly: "pullOnly",
 	tooLarge: "tooLarge",
 	repoTooLarge: "tooLarge",
 	lfsUnsupported: "lfs",
 	configCodeBlocked: "configCode",
+	gitignoreTooLarge: "tooManyRules",
 	newerFormat: "newerFormat",
 	sha256Repo: "sha256Repo",
+	destNotConfirmed: "destination",
+	sharedNotAllowed: "destination",
 };
 
 /** A explicação de um código (de erro gravado no histórico ou tirado do erro). Desconhecido = genérico. */

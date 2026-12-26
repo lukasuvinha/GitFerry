@@ -1,7 +1,7 @@
 // Turn on / unlock end-to-end encryption.
 
 import { App, Modal, Notice, Setting } from "obsidian";
-import { createEncryption, keyMatches, MARKER_PATH, passphraseStrength, pickMarker, unlockEncryption } from "./crypto.ts";
+import { createEncryption, keyMatches, MARKER_PATH, MAX_MARKER_BYTES, parseMarker, passphraseStrength, pickMarker, unlockEncryption } from "./crypto.ts";
 import { normalizeSubdir } from "./codec.ts";
 import type { EncryptionMeta } from "./crypto.ts";
 import type VaultSyncPlugin from "./main.ts";
@@ -16,13 +16,13 @@ export async function readRemoteMarker(plugin: VaultSyncPlugin): Promise<Encrypt
 	if (!head) return null;
 	const sub = normalizeSubdir(plugin.settings.repoSubdir);
 	let data: ArrayBuffer | null;
-	if (!sub) data = await plugin.gh.getFileAt(MARKER_PATH, head);
+	if (!sub) data = await plugin.gh.getFileAt(MARKER_PATH, head, { maxBytes: MAX_MARKER_BYTES });
 	else {
 		// Its own copy, else (migration) the root copy of an older version when this vault is the encrypted one.
 		const picked = pickMarker(await plugin.gh.listTree(await plugin.gh.getCommitTree(head)), sub, plugin.isEncrypted());
 		data = picked.sha ? await plugin.gh.getBlob(picked.sha) : null;
 	}
-	return data ? (JSON.parse(new TextDecoder().decode(data)) as EncryptionMeta) : null;
+	return data ? parseMarker(data) : null;
 }
 
 export class EncryptionModal extends Modal {

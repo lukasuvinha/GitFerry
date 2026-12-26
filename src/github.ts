@@ -18,6 +18,13 @@ export interface GitHubConfig {
 	repo: string;
 	/** Called once after a 401 with the token that failed (e.g. to refresh a sign-in token); true = retry. */
 	onUnauthorized?: (failedToken: string) => Promise<boolean>;
+	/**
+	 * EXT-06: trava no único caminho até o repositório. Chamada antes de toda requisição a /repos/...;
+	 * lança quando este destino não foi aprovado neste aparelho. Fica aqui, e não em cada comando, para que
+	 * um comando novo já nasça protegido. Contas e listas (/user, /rate_limit) não passam por ela: o
+	 * assistente precisa delas antes de existir um destino.
+	 */
+	guard?: () => void;
 }
 
 export interface NewTreeEntry {
@@ -55,6 +62,11 @@ const UPLOAD_BATCH = 8;
 export const LARGE_UPLOAD_BYTES = 4 * 1024 * 1024;
 /** Issue #7: um id de 64 caracteres hexadecimais é de um repositório no formato SHA-256. */
 const SHA256_ID = /^[0-9a-f]{64}$/i;
+/** EXT-05: um id fora do formato mudaria o endereço pedido com o token. Conferido em todo id que vira URL. */
+function needSha(sha: unknown, what: string): void {
+	if (!isShaLike(sha)) throw new Error(`Invalid ${what} id: refusing to call the GitHub API.`);
+}
+
 function refuseSha256(sha: unknown): void {
 	if (typeof sha === "string" && SHA256_ID.test(sha)) throw new SyncError("sha256Repo", { host: "GitHub" });
 }
@@ -214,6 +226,7 @@ export class GitHub implements Remote {
 		opts: { accept?: string; okStatuses?: number[]; sizeHint?: number } = {},
 	): Promise<RequestUrlResponse> {
 		let c = this.cfg();
+		if (path.startsWith("/repos/")) c.guard?.();
 		if (!c.token) throw codedRemoteError((m, st, i) => new GitHubError(m, st, i), "noToken", 401, "GitHub");
 		const url = (c.apiBase || "https://api.github.com").replace(/\/+$/, "") + path;
 		let lastErr: unknown;
@@ -434,10 +447,12 @@ export class GitHub implements Remote {
 	}
 
 	async getCommitTree(sha: string): Promise<string> {
+		needSha(sha, "commit");
 		return (await this.json<GhCommit>("GET", `${this.repoPath}/git/commits/${sha}`)).tree.sha;
 	}
 
 	async getTree(sha: string, recursive: boolean): Promise<{ tree: TreeEntry[]; truncated: boolean }> {
+		needSha(sha, "tree");
 		return this.json<GhTree>("GET", `${this.repoPath}/git/trees/${sha}${recursive ? "?recursive=1" : ""}`);
 	}
 
@@ -463,7 +478,7 @@ export class GitHub implements Remote {
 
 	async getBlob(sha: string, hint?: BlobHint): Promise<ArrayBuffer> {
 		// AUD-1: os shas da base salva também chegam aqui (marcas de alteração no editor).
-		if (!isShaLike(sha)) throw new Error("Invalid blob id: refusing to call the GitHub blobs API.");
+		needSha(sha, "blob");
 		const res = await this.request("GET", `${this.repoPath}/git/blobs/${sha}`, undefined, {
 			accept: "application/vnd.github.raw+json",
 			// O tempo limite do download cresce com o tamanho do arquivo, quando a listagem informou.
@@ -554,6 +569,7 @@ export class GitHub implements Remote {
 	}
 
 	async getCommitFiles(sha: string): Promise<{ parent: string | null; files: CommitFile[] }> {
+		needSha(sha, "commit");
 		// Files come 300 per page (GitHub stops at 3000 in total).
 		const c = await this.json<GhCommitDetail>("GET", `${this.repoPath}/commits/${sha}?per_page=300&page=1`);
 		const files = [...(c.files ?? [])];

@@ -542,7 +542,8 @@ export class VaultSyncSettingTab extends PluginSettingTab {
 							desc:
 								t("s.sharedRowDesc", { host: HOSTS[f.provider]?.label ?? f.provider, branch: f.branch }) +
 								(f.githubFormat ? ` · ${t("sh.ghFormat")}` : "") +
-								(p.dest.sharedConfirmed(f) ? "" : ` · ${t("h.sharedUnconfirmed")}`),
+								(p.dest.sharedConfirmed(f) ? "" : ` · ${t("h.sharedUnconfirmed")}`) +
+								(p.sharedWithoutBackup().some((x) => x.id === f.id) ? ` · ⚠ ${t("h.sharedNoBackup")}` : ""),
 							render: (st) => {
 								// Selo "sem criptografia" (021 §1): toda pasta compartilhada hoje vai em texto puro.
 								st.nameEl.createSpan({ cls: "vsg-badge vsg-badge-warn", text: t("sh.badgeOpen"), attr: { title: t("sh.badgeOpenTip"), "aria-label": t("sh.badgeOpenTip") } });

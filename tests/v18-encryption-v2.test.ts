@@ -46,10 +46,11 @@ test("format 2: content only decrypts under its own path; equal content at two p
 	const b = await v2.encode("Notes/b.md", ab("same text\n"));
 	assert.notDeepEqual(new Uint8Array(a), new Uint8Array(b), "no shared nonce across paths");
 	assert.deepEqual(new Uint8Array(await v2.encode("Notes/a.md", ab("same text\n"))), new Uint8Array(a), "deterministic per path");
-	// Older files keep opening (history), with either layer.
+	// Older files keep opening from the history only (A3): anywhere else a format-2 layer refuses them.
 	const old = await v1.encode("x.md", ab("old\n"));
 	assert.equal(dec.decode(new Uint8Array(old).slice(0, 4)), "VSG1");
-	assert.equal(dec.decode(await v2.decode("whatever.md", old)), "old\n");
+	await assert.rejects(v2.decode("whatever.md", old), (e: { code?: string }) => e.code === "oldFormat");
+	assert.equal(dec.decode(await v2.decode("whatever.md", old, { legacy: true })), "old\n");
 	assert.equal(v1.id.startsWith("enc:") && v2.id.startsWith("enc:"), true);
 	assert.notEqual(v1.id, v2.id, "the format is part of the codec identity");
 });

@@ -2,6 +2,21 @@
 
 **English** · [Português (Brasil)](CHANGELOG.pt-BR.md)
 
+## Unreleased
+
+**Security** (from an external audit; every fix has a test that reproduces the problem)
+- **Nothing is sent to a repository you haven't confirmed.** When the settings file changed the repository from outside, sync paused, but history, compare, recently deleted files, snapshots and *Upgrade encryption* still used the new address, and the last two could write to it. The check is now in the GitHub client, so every command obeys it.
+- **Shared folders that are off or not confirmed on a device are left alone, and you are told they have no backup.** History, compare, *Use the repository version*, *Open on GitHub* and change markers no longer contact their repository. The status panel, the settings and a one-time notice say that the folder isn't backed up from that device. It is never sent to the main repository by itself.
+- **The plugin list can't be replaced through another spelling.** `COMMUNITY-PLUGINS.JSON` in the repository could turn on an installed plugin without asking, or make the list disappear. Other spellings never sync, and a list deleted or renamed in the repository stays on the device.
+- **Exclude patterns can't freeze the app.** A short pattern with many wildcards, for example in a `.gitignore` that came from the repository, could lock Obsidian. Matching now takes one pass over each path. More than 128 KB of `.gitignore` rules stops the sync with a message.
+- **The older encryption format is refused in an upgraded repository.** Someone with write access could put one note's old file in place of another. Older versions still open from the history, and restoring them stores the current format.
+- **The encryption marker is checked before use:** 600,000 to 5,000,000 iterations, a valid salt and check value, at most 4 KB.
+- **The phone's size limit for sending also applies inside shared folders.**
+- Every id that becomes part of a GitHub address is checked first.
+
+**Fixes**
+- *Make this device match the repository* moves a local file to the trash only after the repository's version was downloaded and opened.
+
 ## 0.1.1-beta.13 (2026-12-25)
 
 > **Beta (pre-release).** Keep a backup of your vault and try it on a test vault first.

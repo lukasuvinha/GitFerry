@@ -5,7 +5,7 @@
 import { TFile, TFolder } from "obsidian";
 import type { App, TAbstractFile } from "obsidian";
 import { isHiddenPath, parentDir, pool } from "./util.ts";
-import { writeBlocked } from "./config-guard.ts";
+import { pluginListPath, writeBlocked } from "./config-guard.ts";
 import { SyncError } from "./errors.ts";
 import { incomingPluginList, pluginListView } from "./plugin-list.ts";
 import type { HeldPlugins } from "./plugin-list.ts";
@@ -20,7 +20,7 @@ export const SELF_PLUGIN_ID = "gitferry";
  * Returns null when nothing needs to change (not that file, not a JSON list, or already listed).
  */
 export function keepSelfEnabled(path: string, configDir: string, data: ArrayBuffer): ArrayBuffer | null {
-	if (path !== `${configDir}/community-plugins.json`) return null;
+	if (path !== pluginListPath(configDir)) return null;
 	let list: unknown;
 	try {
 		list = JSON.parse(new TextDecoder().decode(data));
@@ -53,7 +53,7 @@ export class VaultIO {
 		this.held = held ?? { get: () => mem, set: (v) => (mem = v) };
 	}
 	private get pluginListPath() {
-		return `${this.app.vault.configDir}/community-plugins.json`;
+		return pluginListPath(this.app.vault.configDir);
 	}
 
 	private get adapter() {

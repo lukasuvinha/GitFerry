@@ -4,6 +4,14 @@
 
 import { gitBlobSha } from "./util.ts";
 
+export interface DecodeOptions {
+	/**
+	 * A3/EXT-03: aceita também o formato antigo da criptografia, que não prende o conteúdo ao caminho. Só
+	 * para versões do histórico pedidas pela pessoa (ver, restaurar); nunca para o que o sync baixa.
+	 */
+	legacy?: boolean;
+}
+
 export interface Layer {
 	/** Part of the sync baseline identity: changing layers starts a fresh (non-deleting) baseline. */
 	readonly id: string;
@@ -18,7 +26,7 @@ export interface Layer {
 	encode?(path: string, data: ArrayBuffer): Promise<ArrayBuffer>;
 	/** Stored form without side effects, used for hashing. Defaults to encode. */
 	storedForm?(path: string, data: ArrayBuffer): Promise<ArrayBuffer>;
-	decode?(path: string, blob: ArrayBuffer): Promise<ArrayBuffer>;
+	decode?(path: string, blob: ArrayBuffer, opts?: DecodeOptions): Promise<ArrayBuffer>;
 }
 
 export class Codec {
@@ -73,9 +81,9 @@ export class Codec {
 		return this.transformsContent ? this.run(path, data, true) : Promise.resolve(data);
 	}
 
-	async decode(path: string, blob: ArrayBuffer): Promise<ArrayBuffer> {
+	async decode(path: string, blob: ArrayBuffer, opts?: DecodeOptions): Promise<ArrayBuffer> {
 		let d = blob;
-		for (const l of [...this.layers].reverse()) if (l.transformsContent && l.decode) d = await l.decode(path, d);
+		for (const l of [...this.layers].reverse()) if (l.transformsContent && l.decode) d = await l.decode(path, d, opts);
 		return d;
 	}
 }

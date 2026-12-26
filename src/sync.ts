@@ -3,6 +3,7 @@
 import { arrayBufferToBase64 } from "obsidian";
 import type { App } from "obsidian";
 import { Codec, PLAIN, RepoSubdirLayer } from "./codec.ts";
+import type { DecodeOptions } from "./codec.ts";
 import { renderCommitTemplate, templateFor } from "./commit-template.ts";
 import { EncryptionLayer, MARKER_PATH, markerPathFor, pickMarker } from "./crypto.ts";
 
@@ -31,7 +32,7 @@ import type {
 import { asText, conflictCopyPath, encodeText, errMsg, gitBlobSha, isHiddenPath, isShaLike, pool, portableNameProblem, sleep, SHA_RE } from "./util.ts";
 import { parsePointer } from "./lfs-guard.ts";
 import { configPatterns } from "./scope-config.ts";
-import { configPathAllowed } from "./config-guard.ts";
+import { configPathAllowed, pluginListPath } from "./config-guard.ts";
 import { t } from "./i18n.ts";
 import { addSkip, localizeError, SyncError } from "./errors.ts";
 import type { ErrCode, ErrParams, SkipCode, SkipNote, SkipSink } from "./errors.ts";
@@ -295,10 +296,10 @@ export class SyncEngine {
 	}
 
 	/** File content as stored at `ref`, decoded (decrypted) for display or restore. */
-	async readRemoteFile(path: string, ref: string): Promise<ArrayBuffer | null> {
+	async readRemoteFile(path: string, ref: string, opts?: DecodeOptions): Promise<ArrayBuffer | null> {
 		this.loadCodec();
 		const data = await this.gh.getFileAt(await this.codec.encodePath(path), ref);
-		return data ? this.codec.decode(path, data) : null;
+		return data ? this.codec.decode(path, data, opts) : null;
 	}
 
 	/** Decoded file list of a commit: vault path → stored entry. */
@@ -454,11 +455,24 @@ export class SyncEngine {
 		};
 	}
 
+	/**
+	 * EXT-01: a lista de plugins apagada no repositório nunca é apagada aqui: o Obsidian abriria sem nenhum
+	 * plugin, nem o GitFerry. Sem base ela conta como nunca sincronizada: fica no aparelho e sobe de novo.
+	 */
+	private keepPluginList(ctx: { base: Record<string, string>; remoteShas: Map<string, string>; skipPaths: Set<string> }) {
+		const list = pluginListPath(this.host.app.vault.configDir);
+		if (!ctx.base[list] || ctx.remoteShas.has(list) || ctx.skipPaths.has(list)) return;
+		const base = { ...ctx.base };
+		delete base[list];
+		ctx.base = base;
+	}
+
 	/** Dry run: what would happen, without touching anything. */
 	async preview(mode: SyncMode): Promise<Preview> {
 		this.loadCodec();
 		const ctx = await this.gather(false, {}, true, { mode });
 		for (const [from, to] of ctx.caseRenames) this.rekey(ctx, from, to);
+		this.keepPluginList(ctx);
 		const plan = decide(ctx.base, ctx.localShas, ctx.remoteShas, mode, ctx.scope, { pushKeepsRemote: true });
 		let decisions = await this.similarRenames(detectRenames(plan.decisions, ctx.base, ctx.localShas, ctx.remoteShas), ctx.base, ctx.localShas, ctx.remoteShas, { cache: ctx.cacheNext, remote: ctx.remote });
 		decisions = await this.keepMovedOutOfScope(decisions, ctx.base, ctx, () => {});
@@ -869,7 +883,7 @@ export class SyncEngine {
 		this.io.selfRepaired = false;
 		if (selfRepaired) {
 			// The cache describes the downloaded bytes, not the repaired file: forget it so it is re-hashed.
-			delete state.cache[`${this.host.app.vault.configDir}/community-plugins.json`];
+			delete state.cache[pluginListPath(this.host.app.vault.configDir)];
 			state.dirty = true;
 		}
 		const configDue = walksDisk && (full || selfRepaired || now - state.lastConfigScan > CONFIG_SCAN_MS);
@@ -1345,6 +1359,7 @@ export class SyncEngine {
 			}
 		}
 
+		this.keepPluginList(ctx);
 		const plan = decide(ctx.base, ctx.localShas, ctx.remoteShas, mode, ctx.scope, { pushKeepsRemote: true });
 		let decisions = await this.similarRenames(detectRenames(plan.decisions, ctx.base, ctx.localShas, ctx.remoteShas), ctx.base, ctx.localShas, ctx.remoteShas, { cache: cacheNext, remote });
 
@@ -1772,7 +1787,7 @@ export class SyncEngine {
 		// A read-only device: the repository's list of enabled plugins wins (writing it keeps this plugin
 		// on). A conflict copy of it would do nothing, and the plugin's own re-adding would make one on
 		// every change elsewhere.
-		if (mode === "pull" && d.path === `${this.host.app.vault.configDir}/community-plugins.json`) return writeRemote();
+		if (mode === "pull" && d.path === pluginListPath(this.host.app.vault.configDir)) return writeRemote();
 		if (mode === "pull") return keepBoth(false);
 
 		// First sync with an existing vault on both sides: the setup wizard may say which side wins.
@@ -2090,9 +2105,11 @@ export class SyncEngine {
 			delete cacheNext[from];
 			delete cacheNext[to];
 		}
-		const write = async (p: string) => {
+		const write = async (p: string, trashFirst = false) => {
 			const sha = remoteShas.get(p)!;
 			const data = await this.blob(p, sha);
+			// Só depois de baixar e abrir a versão do repositório: se ela for recusada, a local fica no lugar.
+			if (trashFirst) await this.io.removeRecoverable(p);
 			await this.io.write(p, data);
 			const st = await this.io.stat(p);
 			const n = await this.normHash(p, data, sha);
@@ -2101,11 +2118,8 @@ export class SyncEngine {
 		// Overwritten and removed files hold local work that isn't in the repository: they always go to a
 		// recoverable trash, never a permanent delete. Empty folders are pruned after all writes finished.
 		await this.io.deferPruning(async () => {
-			await pool(plan.overwrite, 4, async (p) => {
-				await this.io.removeRecoverable(p);
-				await write(p);
-			});
-			await pool(plan.download, 4, write);
+			await pool(plan.overwrite, 4, (p) => write(p, true));
+			await pool(plan.download, 4, (p) => write(p));
 			for (const p of plan.remove) {
 				await this.io.removeRecoverable(p);
 				delete cacheNext[p];
@@ -2206,11 +2220,13 @@ export class SyncEngine {
 		const plan: RestorePlan = { changed: [], added: [], removed: [] };
 		const upserts: Upsert[] = [];
 		const deletes: string[] = [];
+		const pathOf = new Map<string, string>();
 		for (const [p, e] of tgt) {
 			const c = cur.get(p);
 			if (!c) plan.added.push(p);
 			else if (c.sha !== e.sha) plan.changed.push(p);
 			else continue;
+			pathOf.set(c?.raw ?? e.raw, p);
 			// Reuse the old blob as stored (still encrypted if the repo is): no decrypt/re-encrypt.
 			upserts.push({ path: c?.raw ?? e.raw, mode: e.mode, sha: e.sha, load: () => this.verifiedBlob(e.sha, p) });
 		}
@@ -2221,6 +2237,19 @@ export class SyncEngine {
 		}
 		if (!upserts.length && !deletes.length) return plan;
 		if (!(await confirm(plan))) throw new SyncCancelled("restoreCancelled");
+
+		// A3: uma versão de antes da atualização está no formato 1, que os aparelhos agora recusam: regrava no
+		// formato atual. As outras seguem como estão guardadas, sem decifrar.
+		const enc = this.codec.layers.find((l): l is EncryptionLayer => l instanceof EncryptionLayer);
+		if (enc?.format === 2) {
+			await pool(upserts, 4, async (u) => {
+				const read = u.load;
+				if (!enc.isLegacy(await read())) return;
+				const p = pathOf.get(u.path) as string;
+				delete u.sha;
+				u.load = async () => this.codec.encode(p, await this.codec.decode(p, await read(), { legacy: true }));
+			});
+		}
 
 		const what = !prefix ? "vault" : this.hidesNames ? "a folder" : `"${prefix}"`;
 		const message = `${this.host.deviceName()}: restore ${what} to ${commit.slice(0, 7)}\n\n${plan.changed.length} restored, ${plan.added.length} brought back, ${plan.removed.length} removed\n\n${this.trailer(this.host.deviceName())}`;
