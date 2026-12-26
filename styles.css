@@ -657,6 +657,16 @@
 	border-radius: var(--radius-s);
 	image-rendering: pixelated;
 }
+/* "Mostrar QR code": ícone de QR pequeno + texto, ao lado de "Copiar link" (beta.12, pedido do Lukas). */
+.vsg-qr-button {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--size-4-2);
+}
+.vsg-qr-button svg {
+	width: var(--icon-s);
+	height: var(--icon-s);
+}
 
 /* Settings: folded sections and indented sub-options */
 .vsg-group {
@@ -789,6 +799,17 @@
 .vsg-history {
 	padding: var(--size-4-2);
 	overflow-x: hidden;
+}
+/* O histórico em janela (padrão desde a beta.12): largura da Central, altura limitada e rolagem por dentro.
+   No celular vira folha inferior (.vsg-sheet). */
+.modal.vsg-history-modal {
+	width: min(560px, calc(100vw - 2 * var(--size-4-4)));
+	max-width: 100%;
+	max-height: 90vh;
+}
+.modal.vsg-history-modal .modal-content.vsg-history {
+	overflow-y: auto;
+	padding: 0;
 }
 .vsg-hist-bar {
 	display: flex;
@@ -1364,17 +1385,34 @@
 body:not(.is-phone) .modal.vsg-health-modal .modal-content.vsg-health {
 	padding: 0;
 }
-/* Celular: folha inferior do Material 3, presa embaixo, com a altura do conteúdo e no máximo até a
-   barra de status do Android (área segura do topo), como as janelas grandes do próprio Obsidian. Antes,
-   "max-height: 100%" deixava o título e o X embaixo da barra de status e sobrava um espaço vazio
-   embaixo (teste do Lukas na beta.12). A área segura de baixo (barra de gestos) fica dentro da folha. */
-.is-phone .modal.vsg-health-modal {
+/* Celular: folha inferior do Material 3 (Central e histórico, classe vsg-sheet posta por sheet.ts), presa
+   embaixo, com a altura do conteúdo e no máximo até a barra de status do Android (área segura do topo),
+   como as janelas grandes do próprio Obsidian. Antes, "max-height: 100%" deixava o título e o X embaixo
+   da barra de status e sobrava um espaço vazio embaixo (teste do Lukas na beta.12). A área segura de
+   baixo (barra de gestos) fica dentro da folha. Ela fecha arrastando para baixo (sheet.ts). */
+.is-phone .modal.vsg-sheet {
 	width: 100%;
 	height: auto;
 	max-height: calc(100% - var(--safe-area-inset-top));
 	margin-top: auto;
 	border-radius: var(--touch-radius-s) var(--touch-radius-s) 0 0;
+	will-change: transform;
 }
-.is-phone .modal.vsg-health-modal .modal-content.vsg-health {
+.is-phone .modal.vsg-sheet .modal-content {
+	overflow-y: auto;
+	overscroll-behavior-y: contain;
 	padding-bottom: calc(var(--size-4-4) + var(--safe-area-inset-bottom));
+}
+/* Alça no topo da folha: mostra que dá para puxar para baixo (Material 3, 32x4). */
+.is-phone .modal.vsg-sheet::before {
+	content: "";
+	position: absolute;
+	top: var(--size-4-2);
+	left: 50%;
+	width: 32px;
+	height: 4px;
+	margin-left: -16px;
+	border-radius: 2px;
+	background: var(--background-modifier-border-hover);
+	pointer-events: none;
 }

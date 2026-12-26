@@ -25,9 +25,9 @@ O GitFerry terá o próprio GitHub App (só *Contents: read and write* nos repos
 
 ## Adicionar outro aparelho com link ou QR code
 
-Num aparelho que já sincroniza, escolha **Adicionar outro dispositivo** (painel de status, configurações ou paleta de comandos). Ele mostra um QR code e um link com o repositório, o branch e as suas escolhas de sync. Instale o plugin no aparelho novo e depois leia o código com a câmera dele ou abra o link lá. O aparelho novo mostra exatamente o que o link vai mudar e pergunta antes de aplicar.
+Num aparelho que já sincroniza, escolha **Adicionar outro dispositivo** (painel de status, configurações ou paleta de comandos). Ele cria um link com o repositório, o branch e as suas escolhas de sync; **Mostrar QR code**, ao lado de *Copiar link*, desenha esse link como QR code (no celular e no computador, feito no próprio aparelho, sem enviar nada a outro serviço). Instale o plugin no aparelho novo e depois leia o código com a câmera dele ou abra o link lá. O aparelho novo mostra exatamente o que o link vai mudar e pergunta antes de aplicar.
 
-- Se quiser, inclua o token. Ele é criptografado com um código de uso único, mostrado ao lado do QR code e nunca incluído no link; digite esse código no aparelho novo.
+- Se quiser, inclua o token. Ele é criptografado com um código de uso único, mostrado na tela separado do QR code e nunca incluído no link nem no QR code; digite esse código no aparelho novo.
 - Links que apontam para outro serviço ou servidor de API são recusados.
 - Só abra links de configuração que você mesmo criou.
 

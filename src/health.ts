@@ -1,6 +1,7 @@
 // Sync health panel: what's going on, what's pending, what needs attention, and how to fix it.
 
 import { ItemView, Menu, Modal, Notice, setIcon, setTooltip, TFile, WorkspaceLeaf, type App } from "obsidian";
+import { asSheet } from "./sheet.ts";
 import { confirmPlan } from "./ui.ts";
 import type VaultSyncPlugin from "./main.ts";
 import { pauseUntilText } from "./pause.ts";
@@ -492,8 +493,11 @@ export class HealthBody {
 		this.button(tl, t("health.timeline"), () => p.openTimeline());
 		this.button(tl, t("hist.title"), () => p.openHistory());
 		this.button(tl, t("health.snapshot"), () => p.snapshot(true));
-		this.button(tl, t("health.reset"), () => p.resetToGitHub());
-		this.button(tl, t("cmd.overwrite"), () => p.overwriteRemote());
+		// Os dois "Igualar" viraram um só botão, que mostra o que difere e pergunta o lado que vence (beta.12).
+		// Os comandos antigos continuam na paleta de comandos para quem já sabe o lado.
+		// this.button(tl, t("health.reset"), () => p.resetToGitHub());
+		// this.button(tl, t("cmd.overwrite"), () => p.overwriteRemote());
+		this.button(tl, t("dv.title"), () => p.resolveDivergence());
 		this.button(tl, t("health.freeSpace"), () => p.freeUpSpace());
 		this.button(tl, t("link.addDevice"), () => p.openSetupLink());
 		this.button(tl, t("health.wizard"), () => p.openWizard());
@@ -704,6 +708,8 @@ export class HealthModal extends Modal {
 	}
 	onOpen() {
 		this.modalEl.addClass("vsg-health-modal");
+		// No celular: folha presa embaixo, abaixo da barra de status, que fecha arrastando para baixo.
+		asSheet(this);
 		this.setTitle(t("health.title"));
 		this.body.open();
 		// "Abrir" uma cópia de conflito, o histórico de uma nota etc. abrem uma nota atrás da janela.

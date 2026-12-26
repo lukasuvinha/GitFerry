@@ -6,7 +6,9 @@ import { GITHUB_API, HOSTS, makeRemote } from "./hosts.ts";
 import type { Remote } from "./remote.ts";
 import { HEALTH_VIEW, HealthModal, HealthView } from "./health.ts";
 import { devicesPathFor, writeDeviceList, type DeviceList } from "./devices.ts";
-import { HISTORY_VIEW, HistoryView } from "./history-view.ts";
+import { HISTORY_VIEW, HistoryModal, HistoryView } from "./history-view.ts";
+import { actionFor, compareSides, sideOptions, type Divergence } from "./divergence.ts";
+import { chooseSide } from "./divergence-ui.ts";
 import type { HistoryHost } from "./history-view.ts";
 import { decodeCommitFiles, followRenames, HISTORY_PAGE, parentPathOf, replaceWithRepositoryVersion } from "./history.ts";
 import type { PathCommit } from "./history.ts";
@@ -1646,6 +1648,7 @@ export default class VaultSyncPlugin extends Plugin implements SyncHost {
 				const v = leaf.view;
 				if (v instanceof HistoryView) v.refreshIfChanged();
 			}
+			this.historyModal?.refreshIfChanged();
 		}
 	}
 
@@ -2207,12 +2210,21 @@ export default class VaultSyncPlugin extends Plugin implements SyncHost {
 
 	// ---------------- history sidebar ----------------
 
+	/** O histórico aberto como janela (só um por vez), para receber a atualização depois de cada sync. */
+	historyModal: HistoryModal | null = null;
+
+	/**
+	 * Abre o histórico numa janela por cima das notas (folha inferior no celular). Antes abria uma aba na
+	 * barra da direita, que no celular ficava escondida na gaveta, atrás da Central (teste do Lukas na
+	 * beta.12). Uma aba de histórico de um layout salvo continua funcionando; ela só não é mais criada aqui.
+	 */
 	async openHistory() {
-		const existing = this.app.workspace.getLeavesOfType(HISTORY_VIEW)[0];
-		const leaf = existing ?? this.app.workspace.getRightLeaf(false);
-		if (!leaf) return;
-		if (!existing) await leaf.setViewState({ type: HISTORY_VIEW, active: true });
-		await this.app.workspace.revealLeaf(leaf);
+		if (this.historyModal) return;
+		const m = new HistoryModal(this.app, this.historyHost(), () => {
+			if (this.historyModal === m) this.historyModal = null;
+		});
+		this.historyModal = m;
+		m.open();
 	}
 
 	/** Repository, branch, folder and last-synced commit: what the history sidebar's list depends on. */
@@ -2401,6 +2413,36 @@ export default class VaultSyncPlugin extends Plugin implements SyncHost {
 	}
 
 	/** One forward commit that makes the repository equal to this device (the opposite of reset). */
+	/**
+	 * "Resolver divergência" (beta.12, pedido do Lukas): um botão no lugar dos dois "Igualar". Compara sem
+	 * mudar nada, mostra o que difere, e o lado escolhido roda a ação antiga, que mostra a lista exata e
+	 * pede confirmação. Cancelar em qualquer passo não muda nada.
+	 */
+	async resolveDivergence() {
+		if (!this.isConfigured()) return void new Notice(this.configProblem()!);
+		if (!this.beginExclusive()) return;
+		this.setStatus("syncing", t("m.comparing"));
+		let diff: Divergence | null;
+		try {
+			await this.loadGitignore();
+			diff = await compareSides(this.engine);
+		} catch (err) {
+			this.endExclusive();
+			new Notice(t("dv.failed", { error: this.errorText(err) }), 8000);
+			this.setStatus("error", this.errorText(err));
+			this.log(errMsg(err));
+			return;
+		}
+		this.endExclusive();
+		this.setStatus("idle");
+		if (!diff) return void new Notice(t("m.alreadyMatches"));
+		const side = await chooseSide(this.app, diff, this.hostLabel(), sideOptions(this.settings.mode));
+		const action = side ? actionFor(side) : null;
+		this.log(`Resolve divergence: ${diff.onlyHere.length} only here, ${diff.onlyRepo.length} only in the repository, ${diff.different.length} different; chose ${action ?? "nothing"}.`);
+		if (action === "reset") await this.resetToGitHub();
+		else if (action === "overwrite") await this.overwriteRemote();
+	}
+
 	async overwriteRemote() {
 		if (!this.isConfigured()) return void new Notice(this.configProblem()!);
 		if (!this.beginExclusive()) return;
@@ -2544,6 +2586,7 @@ export default class VaultSyncPlugin extends Plugin implements SyncHost {
 		});
 		this.addCommand({ id: "setup-link", name: t("cmd.setupLink"), callback: () => this.openSetupLink() });
 		this.addCommand({ id: "overwrite-remote", name: t("cmd.overwrite"), callback: () => void this.overwriteRemote() });
+		this.addCommand({ id: "resolve-divergence", name: t("dv.title"), callback: () => void this.resolveDivergence() });
 		this.addCommand({ id: "pause", name: t("cmd.pause"), callback: () => (this.isPaused() ? this.resumeSync() : this.pauseSync(null)) });
 		this.addCommand({ id: "pause-hour", name: t("cmd.pauseHour"), callback: () => this.pauseSync(60) });
 		this.addCommand({ id: "copy-diagnostics", name: t("cmd.diagnostics"), callback: () => void this.copyDiagnostics() });

@@ -173,3 +173,87 @@ export async function fakeStatusBar(px: number | null): Promise<void> {
 		}
 	}, px);
 }
+
+/** Arrasta o dedo (toque) de (x, y) até dy pixels abaixo, em passos, e solta. */
+export async function touchDrag(x: number, y: number, dy: number, steps = 8, stepMs = 25): Promise<void> {
+	// Uma folha baixa tem o título perto do fim da tela: o dedo para na borda, não fora dela.
+	const vh = await browser.executeObsidian(() => window.innerHeight);
+	dy = Math.min(dy, vh - 2 - y);
+	let a = browser.action("pointer", { parameters: { pointerType: "touch" } }).move({ x: Math.round(x), y: Math.round(y), origin: "viewport" }).down().pause(40);
+	for (let i = 1; i <= steps; i++) a = a.move({ x: Math.round(x), y: Math.round(y + (dy * i) / steps), origin: "viewport", duration: stepMs });
+	await a.pause(40).up().perform();
+	await browser.pause(450);
+}
+
+/** Pontos da folha da Central para tocar: o título e o meio do conteúdo; e quanto o conteúdo está rolado. */
+export async function sheetPoints(): Promise<{ title: { x: number; y: number }; content: { x: number; y: number }; scrollTop: number; scrollable: boolean } | null> {
+	return browser.executeObsidian(() => {
+		const m = document.querySelector<HTMLElement>(".modal.vsg-health-modal");
+		if (!m) return null;
+		const title = m.querySelector<HTMLElement>(".modal-title")!.getBoundingClientRect();
+		const c = m.querySelector<HTMLElement>(".modal-content")!;
+		const r = c.getBoundingClientRect();
+		return {
+			title: { x: title.left + title.width / 2, y: title.top + title.height / 2 },
+			content: { x: r.left + r.width / 2, y: r.top + Math.min(r.height / 2, 300) },
+			scrollTop: c.scrollTop,
+			scrollable: c.scrollHeight > c.clientHeight + 10,
+		};
+	});
+}
+
+/** Clica num botão da seção Ferramentas da Central aberta, pelo texto. */
+export async function clickTool(label: string): Promise<void> {
+	const ok = await browser.executeObsidian((_o, text) => {
+		const b = [...document.querySelectorAll<HTMLButtonElement>(".modal.vsg-health-modal .vsg-h-section button, .vsg-health .vsg-h-section button")].find((x) => x.textContent?.trim() === text);
+		if (!b) return false;
+		b.scrollIntoView({ block: "center" });
+		b.click();
+		return true;
+	}, label);
+	if (!ok) throw new Error(`botão de Ferramentas não encontrado: ${label}`);
+	await browser.pause(500);
+}
+
+export interface HistoryState {
+	modal: boolean;
+	leaves: number;
+	top: number;
+	bottom: number;
+	left: number;
+	right: number;
+	titleTop: number;
+	title: string;
+	hasFilter: boolean;
+	onTop: boolean;
+}
+
+/** Onde está o histórico: janela (com posição) e quantas abas laterais dele existem. */
+export async function historyState(): Promise<HistoryState> {
+	return browser.executeObsidian(({ app }) => {
+		const m = document.querySelector<HTMLElement>(".modal.vsg-history-modal");
+		const r = m?.getBoundingClientRect();
+		const t = m?.querySelector<HTMLElement>(".modal-title");
+		const all = [...document.querySelectorAll(".modal-container")];
+		return {
+			modal: !!m,
+			leaves: app.workspace.getLeavesOfType("gitferry-history").length,
+			top: r?.top ?? -1,
+			bottom: r?.bottom ?? -1,
+			left: r?.left ?? -1,
+			right: r?.right ?? -1,
+			titleTop: t?.getBoundingClientRect().top ?? -1,
+			title: t?.textContent ?? "",
+			hasFilter: !!m?.querySelector(".vsg-hist-filter"),
+			onTop: !!m && all[all.length - 1]?.contains(m),
+		};
+	});
+}
+
+/** Pontos para tocar no histórico em janela: o título. */
+export async function historyTitlePoint(): Promise<{ x: number; y: number }> {
+	return browser.executeObsidian(() => {
+		const r = document.querySelector<HTMLElement>(".modal.vsg-history-modal .modal-title")!.getBoundingClientRect();
+		return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+	});
+}

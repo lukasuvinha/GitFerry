@@ -45,12 +45,12 @@ Quando um arquivo mudou dos dois lados, escolha o que acontece: **mesclar automa
 - Um commit por sync. Os commits levam uma linha `Device:`, então dá para ver qual aparelho fez cada mudança.
 - **Histórico de versões** de qualquer arquivo pelo menu do arquivo (**Git: Histórico de versões**, ao lado do *Abrir histórico de versões* do próprio Obsidian Sync), com **Comparar com o atual**. O histórico acompanha o arquivo através das renomeações: versões de antes de uma renomeação mostram o nome que o arquivo tinha na época, e abrem e restauram corretamente.
 - **Linha do tempo:** percorra cada sync e snapshot, e restaure o cofre inteiro ou uma única pasta a um ponto anterior. As restaurações são commits novos, então o histórico nunca é reescrito e uma restauração pode ser desfeita do mesmo jeito.
-- **Barra lateral do histórico de sincronização** (faixa lateral ou **Abrir histórico de sincronização**): cada sync com data, aparelho e autor, e os arquivos alterados (adicionados, modificados, apagados, renomeados; nomes criptografados aparecem decifrados). Clique num arquivo para ver o diff, restaure um único arquivo, veja os arquivos naquele ponto ou restaure uma pasta ou o cofre inteiro. Filtre por caminho, carregue syncs mais antigos; funciona pelo teclado e no celular.
+- **Histórico de sincronização** (faixa lateral, **Abrir histórico de sincronização** ou *Ferramentas* no painel de status): abre como uma janela por cima das notas (no celular, uma folha que sobe de baixo e fecha arrastando para baixo). Cada sync com data, aparelho e autor, e os arquivos alterados (adicionados, modificados, apagados, renomeados; nomes criptografados aparecem decifrados). Clique num arquivo para ver o diff, restaure um único arquivo, veja os arquivos naquele ponto ou restaure uma pasta ou o cofre inteiro. Filtre por caminho, carregue syncs mais antigos; funciona pelo teclado e no celular.
 - **Usar a versão do repositório** de um arquivo (em *Comparar com o repositório*, na lista de arquivos editados do painel de status, no menu do arquivo e num comando): troca o arquivo deste aparelho pela versão mais recente do repositório. A versão deste aparelho vai para a lixeira antes, e o próximo sync não envia nada para esse arquivo.
 - **Mudanças desde o último sync no editor:** linhas adicionadas, alteradas ou apagadas desde o último sync ficam marcadas ao lado do texto (computador e celular). Clique ou toque numa marca para ver o texto do último sync e **Reverter**; ou use **Reverter esta alteração**, **Ir para a próxima alteração** e **Ir para a alteração anterior**. O texto do último sync é lido uma vez por versão e guardado na memória, decifrado no aparelho; arquivos acima de 1 MB e arquivos binários não ganham marcas. Desligue em *Configurações → Comportamento do sync*.
 - **Quem alterou esta linha por último:** percorre as últimas 30 versões do arquivo no aparelho (então funciona com criptografia), acompanhando o arquivo através das renomeações, e mostra a data, o aparelho e o commit da última mudança na linha sob o cursor, com um botão para abrir aquela versão. Também aparece no balão da mudança, para a linha como ela estava no último sync. Funciona também nas pastas compartilhadas, pelo repositório próprio da pasta.
 - **Recuperar arquivos excluídos**, além de tags de snapshot diárias ou manuais.
-- **Igualar este dispositivo ao repositório** descarta as mudanças locais não sincronizadas. Arquivos substituídos e removidos vão para a lixeira antes.
+- **Resolver divergência** (*Ferramentas* no painel de status, ou um comando): compara este dispositivo com o repositório sem mudar nada e lista o que está só aqui, só no repositório e diferente nos dois. Você escolhe o lado que vence; a próxima tela lista cada arquivo antes de qualquer mudança, e *Cancelar* em qualquer passo não muda nada. *O repositório vence* iguala este dispositivo ao repositório e descarta as mudanças locais não sincronizadas (arquivos substituídos e removidos vão para a lixeira antes). Ele substitui os dois botões *Igualar*; os dois comandos continuam na paleta de comandos.
 
 ## Veja antes de sincronizar
 
@@ -115,7 +115,7 @@ A interface segue o idioma do Obsidian. Cada tela e mensagem de erro está dispo
 - **Mudanças no servidor:** um ponto no ícone da faixa lateral e na barra de status quando outro aparelho enviou e este ainda não sincronizou (conferido a cada 5 minutos enquanto o Obsidian está aberto).
 - **Escolha de repositório e branch** (Configurações → *Repositório* / *Branch* → *Escolher*): escolha entre os repositórios que o seu token ou o app conectado podem usar, e troque de branch ou crie um, por exemplo um branch de rascunhos. Trocar começa uma comparação nova; nada é apagado.
 - **Abrir ou copiar o link de uma nota no servidor:** menu do arquivo (**Git: Abrir no …** / **Git: Copiar link no …**) ou comandos; os links apontam para o último commit sincronizado. Também as páginas de histórico.
-- **Igualar o repositório a este dispositivo:** um commit para a frente que envia as versões deste aparelho e apaga o que não está aqui (continua no histórico). O oposto de *Igualar este dispositivo ao repositório*.
+- **Igualar o repositório a este dispositivo** (*Este dispositivo vence* em *Resolver divergência*, ou um comando): um commit para a frente que envia as versões deste aparelho e apaga o que não está aqui (continua no histórico). Não aparece num aparelho que só baixa.
 - **Manter pastas vazias** entre aparelhos (desligado com criptografia).
 - **Deixar uma pasta fora** pelo menu do arquivo (**Git: Deixar esta pasta fora da sincronização**).
 - **Nomes que o Windows não aceita** (como `a:b.md`) aparecem no painel de status; um aparelho Windows os pula em vez de falhar.
@@ -164,16 +164,17 @@ Os nomes abaixo são os que aparecem com o Obsidian em português.
 | Mostrar quem alterou esta linha por último | Data, aparelho e commit da última mudança na linha sob o cursor |
 | Comparar arquivo atual com o repositório | Diff com a versão mais recente do repositório |
 | Usar a versão do repositório deste arquivo | Trocar a nota aberta pela versão mais recente do repositório (a local vai para a lixeira) |
-| Abrir histórico de sincronização | Barra lateral com os syncs recentes, os arquivos alterados, diffs e restauração |
+| Abrir histórico de sincronização | Janela com os syncs recentes, os arquivos alterados, diffs e restauração |
 | Recuperar arquivos excluídos | Restaurar arquivos apagados em syncs anteriores |
 | Mostrar registro de sincronização | Atividade recente do sync |
 | Abrir repositório no navegador | Abrir o repositório no serviço |
 | Abrir o arquivo atual no servidor / Abrir o histórico do arquivo atual no servidor / Copiar link do arquivo atual no servidor | A página, o histórico ou o link permanente da nota no serviço |
 | Pausar ou retomar a sincronização automática / Pausar a sincronização automática por uma hora | Parar os syncs automáticos neste aparelho |
 | Igualar o repositório a este dispositivo | Um commit para a frente que deixa o repositório com os arquivos deste aparelho |
+| Resolver divergência | Lista o que difere entre este aparelho e o repositório e pergunta qual lado vence |
 | Copiar diagnóstico (para relatar um bug) | Versões, configurações e log recente, com os tokens escondidos |
 | Sincronizar arquivo atual agora | Sincronizar só a nota aberta |
 | Sincronizar com uma mensagem própria… | Sincronizar uma vez com uma mensagem de commit que você digita |
 | Sincronizar e fechar o Obsidian | Sincronizar e fechar o Obsidian se o sync deu certo (computador) |
 | Editar padrões de exclusão | Editar os padrões de exclusão numa janela |
-| Adicionar outro dispositivo (link de configuração) | Mostrar um QR code e um link de configuração para um aparelho novo |
+| Adicionar outro dispositivo (link de configuração) | Link de configuração para um aparelho novo, com o botão *Mostrar QR code* |

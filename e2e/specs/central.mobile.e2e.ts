@@ -5,7 +5,7 @@ import { browser } from "@wdio/globals";
 import { describe, it, before, after } from "mocha";
 import assert from "node:assert/strict";
 import * as path from "node:path";
-import { centralView, collapseSides, fakeStatusBar, mainRow, openCentral, setPlace, sheet, stacked } from "../support/central.ts";
+import { centralView, collapseSides, fakeStatusBar, mainRow, openCentral, setPlace, sheet, sheetPoints, stacked, touchDrag } from "../support/central.ts";
 import { connectFakeGitHub } from "../support/gitferry.ts";
 
 const RESULTS = process.env.E2E_RESULTS ?? path.resolve("e2e/results");
@@ -100,6 +100,52 @@ describe("Central no celular emulado: janela por padrão; painel lateral revelad
 		} finally {
 			await fakeStatusBar(null);
 		}
+	});
+
+	it("arrastar o cabeçalho para baixo fecha a folha", async function () {
+		await openCentral();
+		const pts = await sheetPoints();
+		assert.ok(pts);
+		await touchDrag(pts.title.x, pts.title.y, 320);
+		await browser.waitUntil(async () => !(await centralView()).healthModal, { timeout: 4000, timeoutMsg: "arrastar o cabeçalho não fechou a folha" });
+	});
+
+	it("com o conteúdo no topo, puxar para baixo de qualquer ponto fecha a folha", async function () {
+		await openCentral();
+		const pts = await sheetPoints();
+		assert.ok(pts);
+		assert.equal(pts.scrollTop, 0);
+		await touchDrag(pts.content.x, pts.content.y, 320);
+		await browser.waitUntil(async () => !(await centralView()).healthModal, { timeout: 4000, timeoutMsg: "puxar o conteúdo no topo não fechou a folha" });
+	});
+
+	it("soltar antes do limite volta a folha inteira", async function () {
+		await openCentral();
+		const pts = await sheetPoints();
+		assert.ok(pts);
+		const before = await sheet();
+		await touchDrag(pts.title.x, pts.title.y, 50, 10, 60);
+		await browser.pause(300);
+		const after = await sheet();
+		assert.ok(after, "a folha fechou com um puxão curto e lento");
+		assert.equal(after.modalTop, before!.modalTop, `a folha não voltou ao lugar: ${JSON.stringify({ before, after })}`);
+	});
+
+	it("com o conteúdo rolado, puxar para baixo só rola o conteúdo (a folha fica)", async function () {
+		const pts0 = await sheetPoints();
+		assert.ok(pts0?.scrollable, "conteúdo curto demais para o teste");
+		await browser.executeObsidian(() => {
+			document.querySelector<HTMLElement>(".modal.vsg-health-modal .modal-content")!.scrollTop = 400;
+		});
+		await browser.pause(200);
+		const pts = await sheetPoints();
+		assert.ok(pts && pts.scrollTop > 100, JSON.stringify(pts));
+		await touchDrag(pts.content.x, pts.content.y, 200);
+		const after = await sheetPoints();
+		assert.ok(after, "a folha fechou em vez de rolar");
+		assert.ok(after.scrollTop < pts.scrollTop, `o conteúdo não rolou: ${pts.scrollTop} -> ${after.scrollTop}`);
+		await browser.keys("Escape");
+		await browser.waitUntil(async () => !(await centralView()).healthModal, { timeout: 5000 });
 	});
 
 	it("painel lateral à esquerda: com a gaveta fechada, Abrir abre a gaveta, foca a aba e a Central fica à vista", async function () {

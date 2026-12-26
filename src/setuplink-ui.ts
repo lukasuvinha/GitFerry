@@ -1,9 +1,9 @@
 // "Add a device" screens: create a setup link and QR code on a configured device, and confirm before
 // applying a link opened on a new one. Links can come from anywhere, so nothing is applied unasked.
 
-import { App, Modal, Notice, Platform, Setting } from "obsidian";
+import { App, Modal, Notice, Setting } from "obsidian";
 import { actionRow } from "./action-row.ts";
-import qrcode from "qrcode-generator";
+import { qrPath } from "./qr.ts";
 import type VaultSyncPlugin from "./main.ts";
 import { HOSTS } from "./hosts.ts";
 import { DEFAULT_SETTINGS } from "./types.ts";
@@ -15,17 +15,15 @@ import { normalizeSubdir } from "./codec.ts";
 
 const SVG = "http://www.w3.org/2000/svg";
 
-/** Draws a QR code as one SVG path (no innerHTML, scales crisply). */
-function renderQr(parent: HTMLElement, text: string) {
-	const qr = qrcode(0, "M");
-	qr.addData(text, "Byte");
-	qr.make();
-	const n = qr.getModuleCount();
-	const quiet = 4;
-	let d = "";
-	for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (qr.isDark(r, c)) d += `M${c + quiet},${r + quiet}h1v1h-1z`;
+/**
+ * Desenha o QR code do link como um só caminho SVG (sem innerHTML, nítido em qualquer tamanho). O desenho
+ * vem de qrPath (qr.ts), feito no aparelho. Devolve false quando o link não cabe num QR code.
+ */
+function renderQr(parent: HTMLElement, text: string): boolean {
+	const q = qrPath(text);
+	if (!q) return false;
 	const svg = document.createElementNS(SVG, "svg");
-	svg.setAttribute("viewBox", `0 0 ${n + quiet * 2} ${n + quiet * 2}`);
+	svg.setAttribute("viewBox", `0 0 ${q.size} ${q.size}`);
 	svg.setAttribute("class", "vsg-qr");
 	svg.setAttribute("role", "img");
 	svg.setAttribute("aria-label", t("link.qrLabel"));
@@ -34,10 +32,11 @@ function renderQr(parent: HTMLElement, text: string) {
 	bg.setAttribute("height", "100%");
 	bg.setAttribute("fill", "#fff");
 	const path = document.createElementNS(SVG, "path");
-	path.setAttribute("d", d);
+	path.setAttribute("d", q.d);
 	path.setAttribute("fill", "#000");
 	svg.append(bg, path);
 	parent.appendChild(svg);
+	return true;
 }
 
 async function copy(text: string) {
@@ -119,21 +118,38 @@ export class CreateSetupLinkModal extends Modal {
 		}
 		const link = buildSetupLink(payload);
 		out.empty();
-		// A phone can scan the code with its camera; on a phone, share the link instead.
-		if (!Platform.isMobile) {
-			// Very long links (many custom patterns) don't fit in a QR code: then share the link only.
-			const box = out.createDiv({ cls: "vsg-qr-box" });
-			try {
-				renderQr(box, link);
-			} catch {
-				box.remove();
-				out.createEl("p", { cls: "vsg-muted", text: t("link.tooLongForQr") });
-			}
-		}
-		new Setting(out)
-			.setName(t("link.link"))
-			.setDesc(t("link.linkDesc"))
-			.addButton((b) => b.setButtonText(t("link.copyLink")).setCta().onClick(() => void copy(link)));
+		// O QR code fica atrás de um botão, no celular e no PC. O original (Vault Sync for Git 1.3.0) mostrava
+		// o QR só no computador; no Android não aparecia nada, embora o texto falasse em escanear (teste do
+		// Lukas na beta.12). Um celular mostrando o QR para outro escanear também é útil. O QR leva só o link
+		// (com o token cifrado, se incluído); o código de uso único continua só na tela, separado.
+		let qrBox: HTMLElement | null = null;
+		const row = actionRow(new Setting(out)).setName(t("link.link")).setDesc(t("link.linkDesc"));
+		row.addButton((b) => {
+			b.setIcon("qr-code").setTooltip(t("link.showQr"));
+			b.buttonEl.addClass("vsg-qr-button");
+			const label = b.buttonEl.createSpan({ text: t("link.showQr") });
+			b.buttonEl.setAttr("aria-expanded", "false");
+			b.onClick(() => {
+				if (qrBox) {
+					qrBox.remove();
+					qrBox = null;
+				} else {
+					qrBox = createDiv({ cls: "vsg-qr-box" });
+					row.settingEl.after(qrBox);
+					// Links muito longos (muitos padrões personalizados) não cabem num QR code: então só o link.
+					if (!renderQr(qrBox, link)) {
+						qrBox.empty();
+						qrBox.removeClass("vsg-qr-box");
+						qrBox.createEl("p", { cls: "vsg-muted", text: t("link.tooLongForQr") });
+					}
+				}
+				const open = !!qrBox;
+				label.setText(open ? t("link.hideQr") : t("link.showQr"));
+				b.setTooltip(open ? t("link.hideQr") : t("link.showQr"));
+				b.buttonEl.setAttr("aria-expanded", String(open));
+			});
+		});
+		row.addButton((b) => b.setButtonText(t("link.copyLink")).setCta().onClick(() => void copy(link)));
 		if (code) {
 			const box = out.createDiv({ cls: "vsg-link-code" });
 			box.createDiv({ cls: "vsg-muted", text: t("link.codeIntro") });

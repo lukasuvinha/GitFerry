@@ -7,7 +7,7 @@ import { t as tr } from "./i18n.ts";
 import { localizeError } from "./errors.ts";
 import { actionRow } from "./action-row.ts";
 
-function list(el: HTMLElement, items: string[], max = 200) {
+export function list(el: HTMLElement, items: string[], max = 200) {
 	const ul = el.createEl("ul", { cls: "vsg-list" });
 	for (const i of items.slice(0, max)) ul.createEl("li", { text: i });
 	if (items.length > max) ul.createEl("li", { text: tr("u.andMore", { n: items.length - max }) });
