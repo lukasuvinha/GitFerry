@@ -16,10 +16,24 @@ export interface GuardOptions {
 
 /**
  * Forma de comparação de um segmento: o Windows ignora pontos e espaços no fim do nome, e Windows,
- * macOS e iOS ignoram maiúsculas. NFC porque o macOS pode entregar nomes em NFD.
+ * macOS e iOS ignoram maiúsculas. NFC porque o macOS pode entregar nomes em NFD. Maiúscula e depois
+ * minúscula: o "ſ" (s longo) já é minúsculo, mas um disco que dobra caixa o trata como "s".
  */
 function fold(seg: string): string {
-	return seg.normalize("NFC").replace(/[. ]+$/, "").toLowerCase();
+	return seg.normalize("NFC").replace(/[. ]+$/, "").toUpperCase().toLowerCase();
+}
+
+/** A lista de plugins ligados, no único nome que o Obsidian lê. */
+export const pluginListPath = (configDir: string) => `${configDir}/community-plugins.json`;
+
+/**
+ * EXT-01: a lista de plugins escrita com outra grafia (COMMUNITY-PLUGINS.JSON). Num disco que ignora
+ * maiúsculas é o MESMO arquivo, e as proteções da lista (P4) olhavam só o nome certo.
+ */
+export function pluginListVariant(path: string, configDir: string): boolean {
+	if (path === pluginListPath(configDir)) return false;
+	const segs = path.split("/");
+	return segs.length === 2 && fold(segs[0]) === fold(configDir) && fold(segs[1]) === "community-plugins.json";
 }
 
 /**
@@ -46,7 +60,7 @@ export function hasShortName(path: string): boolean {
  * configurações, código de plugin. Fora disso a resposta é true: aí decidem as outras regras de escopo.
  */
 export function configPathAllowed(path: string, configDir: string, opts: GuardOptions): boolean {
-	if (hasShortName(path)) return false;
+	if (hasShortName(path) || pluginListVariant(path, configDir)) return false;
 	const segs = path.split("/");
 	if (segs.length === 0 || fold(segs[0]) !== fold(configDir)) return true;
 	if (segs.length < 2 || fold(segs[1]) !== "plugins") return true;
@@ -66,7 +80,7 @@ export function configPathAllowed(path: string, configDir: string, opts: GuardOp
  * nível de uma pasta de plugin (cópias de conflito do data.json), porque o Obsidian não executa .json.
  */
 export function writeBlocked(path: string, configDir: string): boolean {
-	if (hasShortName(path)) return true;
+	if (hasShortName(path) || pluginListVariant(path, configDir)) return true;
 	const segs = path.split("/");
 	if (segs.length < 3 || fold(segs[0]) !== fold(configDir) || fold(segs[1]) !== "plugins") return false;
 	const id = fold(segs[2]);

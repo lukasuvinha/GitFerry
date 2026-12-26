@@ -31,7 +31,7 @@ import type {
 import { asText, conflictCopyPath, encodeText, errMsg, gitBlobSha, isHiddenPath, isShaLike, pool, portableNameProblem, sleep, SHA_RE } from "./util.ts";
 import { parsePointer } from "./lfs-guard.ts";
 import { configPatterns } from "./scope-config.ts";
-import { configPathAllowed } from "./config-guard.ts";
+import { configPathAllowed, pluginListPath } from "./config-guard.ts";
 import { t } from "./i18n.ts";
 import { addSkip, localizeError, SyncError } from "./errors.ts";
 import type { ErrCode, ErrParams, SkipCode, SkipNote, SkipSink } from "./errors.ts";
@@ -454,11 +454,24 @@ export class SyncEngine {
 		};
 	}
 
+	/**
+	 * EXT-01: a lista de plugins apagada no repositório nunca é apagada aqui: o Obsidian abriria sem nenhum
+	 * plugin, nem o GitFerry. Sem base ela conta como nunca sincronizada: fica no aparelho e sobe de novo.
+	 */
+	private keepPluginList(ctx: { base: Record<string, string>; remoteShas: Map<string, string>; skipPaths: Set<string> }) {
+		const list = pluginListPath(this.host.app.vault.configDir);
+		if (!ctx.base[list] || ctx.remoteShas.has(list) || ctx.skipPaths.has(list)) return;
+		const base = { ...ctx.base };
+		delete base[list];
+		ctx.base = base;
+	}
+
 	/** Dry run: what would happen, without touching anything. */
 	async preview(mode: SyncMode): Promise<Preview> {
 		this.loadCodec();
 		const ctx = await this.gather(false, {}, true, { mode });
 		for (const [from, to] of ctx.caseRenames) this.rekey(ctx, from, to);
+		this.keepPluginList(ctx);
 		const plan = decide(ctx.base, ctx.localShas, ctx.remoteShas, mode, ctx.scope, { pushKeepsRemote: true });
 		let decisions = await this.similarRenames(detectRenames(plan.decisions, ctx.base, ctx.localShas, ctx.remoteShas), ctx.base, ctx.localShas, ctx.remoteShas, { cache: ctx.cacheNext, remote: ctx.remote });
 		decisions = await this.keepMovedOutOfScope(decisions, ctx.base, ctx, () => {});
@@ -869,7 +882,7 @@ export class SyncEngine {
 		this.io.selfRepaired = false;
 		if (selfRepaired) {
 			// The cache describes the downloaded bytes, not the repaired file: forget it so it is re-hashed.
-			delete state.cache[`${this.host.app.vault.configDir}/community-plugins.json`];
+			delete state.cache[pluginListPath(this.host.app.vault.configDir)];
 			state.dirty = true;
 		}
 		const configDue = walksDisk && (full || selfRepaired || now - state.lastConfigScan > CONFIG_SCAN_MS);
@@ -1345,6 +1358,7 @@ export class SyncEngine {
 			}
 		}
 
+		this.keepPluginList(ctx);
 		const plan = decide(ctx.base, ctx.localShas, ctx.remoteShas, mode, ctx.scope, { pushKeepsRemote: true });
 		let decisions = await this.similarRenames(detectRenames(plan.decisions, ctx.base, ctx.localShas, ctx.remoteShas), ctx.base, ctx.localShas, ctx.remoteShas, { cache: cacheNext, remote });
 
@@ -1772,7 +1786,7 @@ export class SyncEngine {
 		// A read-only device: the repository's list of enabled plugins wins (writing it keeps this plugin
 		// on). A conflict copy of it would do nothing, and the plugin's own re-adding would make one on
 		// every change elsewhere.
-		if (mode === "pull" && d.path === `${this.host.app.vault.configDir}/community-plugins.json`) return writeRemote();
+		if (mode === "pull" && d.path === pluginListPath(this.host.app.vault.configDir)) return writeRemote();
 		if (mode === "pull") return keepBoth(false);
 
 		// First sync with an existing vault on both sides: the setup wizard may say which side wins.

@@ -12,6 +12,7 @@ import { chooseSide } from "./divergence-ui.ts";
 import type { HistoryHost } from "./history-view.ts";
 import { decodeCommitFiles, followRenames, HISTORY_PAGE, parentPathOf, replaceWithRepositoryVersion } from "./history.ts";
 import type { PathCommit } from "./history.ts";
+import { pluginListPath } from "./config-guard.ts";
 import { nestedHiddenIndex, VaultIO, keepSelfEnabled } from "./io.ts";
 import type { HeldPluginsStore } from "./io.ts";
 import { acceptHeld, heldStoreIn } from "./plugin-list.ts";
@@ -390,7 +391,7 @@ export default class VaultSyncPlugin extends Plugin implements SyncHost {
 	 */
 	private async repairSelfEnabled() {
 		if (!this.settings.syncConfigDir) return;
-		const path = `${this.app.vault.configDir}/community-plugins.json`;
+		const path = pluginListPath(this.app.vault.configDir);
 		try {
 			const a = this.app.vault.adapter;
 			if (!(await a.exists(path))) return;
@@ -1297,7 +1298,7 @@ export default class VaultSyncPlugin extends Plugin implements SyncHost {
 			const ok = await confirmPlan(this.app, t("hp.title"), t("hp.body"), [{ title: t("hp.list"), items: ask }], t("hp.turnOn"), true);
 			const now = this.heldPluginsStore.get();
 			const a = this.app.vault.adapter;
-			const path = `${this.app.vault.configDir}/community-plugins.json`;
+			const path = pluginListPath(this.app.vault.configDir);
 			if (!ok) {
 				this.heldPluginsStore.set({ ...now, declined: [...new Set([...now.declined, ...ask])] });
 				await this.saveHeldDecision();

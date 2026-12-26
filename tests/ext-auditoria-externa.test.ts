@@ -7,6 +7,7 @@ import { Codec } from "../src/codec.ts";
 import { b64, createEncryption, EncryptionLayer, unlockEncryption } from "../src/crypto.ts";
 import type { EncryptionMeta } from "../src/crypto.ts";
 import { GitHub } from "../src/github.ts";
+import { configPathAllowed, writeBlocked } from "../src/config-guard.ts";
 import { compileGlobs, gitignoreTooLarge, MAX_GITIGNORE_CHARS } from "../src/glob.ts";
 import { SharedFolderHost } from "../src/shared.ts";
 import { DEFAULT_SETTINGS } from "../src/types.ts";
@@ -63,7 +64,7 @@ async function synced(over = {}) {
 	return { gh, b };
 }
 
-test("EXT-01 attack: the plugin list renamed by letter case cannot turn plugins on or GitFerry off", todo("EXT-01"), async () => {
+test("EXT-01 attack: the plugin list renamed by letter case cannot turn plugins on or GitFerry off", async () => {
 	const { gh, b } = await synced();
 	ignoreCase(b.fs);
 	b.fs.put(P, JSON.stringify(["gitferry", "dataview"]));
@@ -86,13 +87,51 @@ test("EXT-01: with the plugin list left out of the sync, the other spelling does
 	assert.deepEqual(JSON.parse(b.fs.text(P)!), ["gitferry"], "this device chose not to sync the list");
 });
 
-test("EXT-01 attack: on a case-sensitive disk the list does not vanish under another name", todo("EXT-01"), async () => {
+test("EXT-01 attack: on a case-sensitive disk the list does not vanish under another name", async () => {
 	const { gh, b } = await synced();
 	b.fs.put(P, JSON.stringify(["gitferry", "dataview"]));
 	await b.sync();
 	await attackerCommit(gh, [{ path: P, sha: null }, { path: UPPER, content: JSON.stringify(["dataview"]) }]);
 	await b.sync();
 	assert.ok(b.fs.files.has(P), `Obsidian reads only the lowercase name; on disk: ${[...b.fs.files.keys()].join(", ")}`);
+});
+
+test("EXT-01 attack: the plugin list renamed or deleted in the repository stays here, with every plugin", async () => {
+	for (const [mode, to] of [["sync", null], ["sync", ".obsidian/other.json"], ["sync", "note.json"], ["pull", null], ["pull", "note.json"]] as const) {
+		const { gh, b } = await synced();
+		b.fs.put(P, JSON.stringify(["gitferry", "dataview"]));
+		await b.sync();
+		const same = gh.headFiles().get(P)!; // mesmo conteúdo = mesmo sha: o motor vê uma renomeação
+		await attackerCommit(gh, [{ path: P, sha: null }, ...(to ? [{ path: to, content: same }] : [])]);
+		await b.sync(mode);
+		await b.sync(mode);
+		assert.deepEqual(JSON.parse(b.fs.text(P) ?? "null"), ["gitferry", "dataview"], `${mode}, moved to ${to}`);
+		assert.equal(gh.headFiles().has(P), mode === "sync", "sync mode puts the list back in the repository");
+	}
+});
+
+test("EXT-01 attack: every other spelling of the list is out of the sync and refused on write", () => {
+	for (const p of [UPPER, ".Obsidian/community-plugins.json", ".obsidian/community-plugins.json.", ".obsidian/community-plugin\u017f.json"]) {
+		assert.equal(configPathAllowed(p, ".obsidian", { pluginSettings: true }), false, p);
+		assert.equal(writeBlocked(p, ".obsidian"), true, p);
+	}
+	assert.equal(configPathAllowed(P, ".obsidian", { pluginSettings: false }), true);
+	assert.equal(writeBlocked(P, ".obsidian"), false);
+	// A mesma troca de letra não pode abrir a pasta de código dos plugins.
+	assert.equal(configPathAllowed(".obsidian/plugin\u017f/x/main.js", ".obsidian", { pluginSettings: true }), false);
+	assert.equal(writeBlocked(".obsidian/plugin\u017f/x/main.js", ".obsidian"), true);
+});
+
+test("EXT-01: a read-only device takes the repository's list on a conflict, without turning plugins on", async () => {
+	const { gh, b } = await synced();
+	b.fs.put(P, JSON.stringify(["gitferry", "dataview"]));
+	await b.sync();
+	b.fs.put(P, JSON.stringify(["gitferry", "dataview", "mine"]));
+	await attackerCommit(gh, [{ path: P, content: JSON.stringify(["dataview", "shell-commands"]) }]);
+	await b.sync("pull");
+	const list = JSON.parse(b.fs.text(P)!) as string[];
+	assert.ok(list.includes("gitferry") && !list.includes("shell-commands"), list.join(", "));
+	assert.deepEqual([...b.fs.files.keys()].filter((p) => p.startsWith(".obsidian/community")), [P], "no conflict copy");
 });
 
 // ---------- EXT-02: pasta compartilhada não aprovada neste aparelho ----------
