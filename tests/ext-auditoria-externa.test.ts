@@ -191,7 +191,7 @@ test("EXT-02: a confirmed shared folder keeps its history", async () => {
 
 // ---------- EXT-03 (A3 do relatório 002): formato 1 aceito num repositório de formato 2 ----------
 
-test("EXT-03 attack: a format-1 file from the history does not open under another path after the upgrade", todo("EXT-03"), async () => {
+test("EXT-03 attack: a format-1 file from the history does not open under another path after the upgrade", async () => {
 	const { master } = await createEncryption("a long test passphrase");
 	const v1 = await EncryptionLayer.fromMaster(master, 1);
 	const v2 = await EncryptionLayer.fromMaster(master, 2);
@@ -205,6 +205,47 @@ test("EXT-03 attack: a format-1 file from the history does not open under anothe
 	await attackerCommit(gh, [{ path: await v2.encodePath("Public.md"), sha }]);
 	await b.sync().catch(() => undefined);
 	assert.equal(b.fs.text("Public.md"), "public text\n", "another note's content was accepted");
+	// Nem pelos caminhos em que a pessoa pede a versão ATUAL do repositório.
+	const old = (e: unknown) => (e as { code?: string }).code === "oldFormat";
+	await assert.rejects(b.engine.readRemoteFile("Public.md", gh.refs.get("main")!), old, "compare and use the repository's version");
+	await assert.rejects(b.engine.resetToRemote(async () => true), old);
+	assert.equal(b.fs.text("Public.md"), "public text\n", "the refused reset left the local note in place");
+	// A saída que a mensagem indica: um aparelho com a versão certa regrava o repositório.
+	await b.engine.overwriteRemote(async () => true);
+	assert.deepEqual((await b.sync()).errors, []);
+	assert.equal(Buffer.from(gh.rawFiles().get(await v2.encodePath("Public.md"))!).subarray(0, 4).toString(), "VSG2");
+});
+
+test("EXT-03: history from before the upgrade still opens, and restoring it stores the new format", async () => {
+	const { master } = await createEncryption("a long test passphrase");
+	const v1 = await EncryptionLayer.fromMaster(master, 1);
+	const v2 = await EncryptionLayer.fromMaster(master, 2);
+	const gh = new FakeGitHub();
+	let layer = v1;
+	const a = device("A", gh);
+	a.host.codec = () => new Codec([layer]);
+	a.fs.put("n.md", "before\n");
+	a.fs.put("gone.md", "gone\n");
+	await a.sync();
+	const before = gh.refs.get("main")!;
+	await a.engine.upgradeEncryption(new Codec([v2]), "{}");
+	layer = v2;
+	await a.sync();
+	a.fs.put("n.md", "after\n");
+	a.fs.files.delete("gone.md");
+	await a.sync();
+	const text = (d: ArrayBuffer | null) => new TextDecoder().decode(d!);
+	await assert.rejects(a.engine.readRemoteFile("n.md", before), "never by default");
+	assert.equal(text(await a.engine.readRemoteFile("n.md", before, { legacy: true })), "before\n");
+
+	await a.engine.restoreTo(before, "", async () => true);
+	assert.equal(a.fs.text("n.md"), "before\n");
+	assert.equal(a.fs.text("gone.md"), "gone\n");
+	for (const [p, d] of gh.rawFiles()) if (p.startsWith("e/")) assert.equal(Buffer.from(d).subarray(0, 4).toString(), "VSG2", p);
+	const b = device("B", gh);
+	b.host.codec = () => new Codec([v2]);
+	assert.deepEqual((await b.sync()).errors, [], "another device accepts the restored files");
+	assert.equal(b.fs.text("n.md"), "before\n");
 });
 
 // ---------- EXT-04 (A9 do relatório 002): marcador de criptografia sem validação ----------

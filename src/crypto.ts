@@ -7,13 +7,14 @@
 //   A file only decrypts under its own path, so nobody with write access can swap two files' contents
 //   unnoticed; equal content at one path still gives equal ciphertext (change detection, git dedupe).
 // - Content, format 1 (older repositories): "VSG1" ‖ nonce ‖ AES-GCM, nonce = HMAC(content), not bound
-//   to the path. Always readable (history), written only to repositories still on format 1.
+//   to the path. Written only to repositories still on format 1. In a format-2 repository it is refused
+//   by the sync and read only for history the user asks for (view, restore) and by the upgrade.
 // - Names: every path becomes e/<base64url(nonce ‖ AES-GCM(path))>, split into ≤180-char segments,
 //   with nonce = HMAC(path). Deterministic, so all devices compute the same repository path.
 // - A small marker file (MARKER_PATH, not encrypted) stores the salt, iterations and a check value
 //   so devices can verify the passphrase. It never contains key material.
 
-import type { Layer } from "./codec.ts";
+import type { DecodeOptions, Layer } from "./codec.ts";
 import { t as tr } from "./i18n.ts";
 import { SyncError } from "./errors.ts";
 
@@ -102,7 +103,7 @@ export async function deriveMaster(passphrase: string, salt: Uint8Array, iterati
 
 export class EncryptionLayer implements Layer {
 	readonly id: string;
-	/** Content format this layer writes (it reads both). */
+	/** Content format this layer writes. Format 2 reads format 1 only with `legacy` (see decode). */
 	readonly format: 1 | 2;
 	readonly transformsContent = true;
 	readonly transformsPaths = true;
@@ -154,11 +155,20 @@ export class EncryptionLayer implements Layer {
 		return ab(out);
 	}
 
-	async decode(path: string, blob: ArrayBuffer): Promise<ArrayBuffer> {
+	/** Conteúdo no formato 1 num repositório que já usa o 2 (veio do histórico, ou alguém o pôs de volta). */
+	isLegacy(blob: ArrayBuffer): boolean {
+		const u = new Uint8Array(blob);
+		return this.format === 2 && u.length >= 32 && MAGIC.every((b, i) => u[i] === b);
+	}
+
+	async decode(path: string, blob: ArrayBuffer, opts?: DecodeOptions): Promise<ArrayBuffer> {
 		const u = new Uint8Array(blob);
 		const v1 = u.length >= 32 && MAGIC.every((b, i) => u[i] === b);
 		const v2 = u.length >= 32 && MAGIC2.every((b, i) => u[i] === b);
 		if (!v1 && !v2) throw new SyncError("notEncrypted", { path });
+		// A3/EXT-03: o formato 1 abre em qualquer caminho. Quem tem escrita no repositório poderia pôr o
+		// arquivo antigo de uma nota no lugar de outra, e a troca passaria sem aviso.
+		if (this.isLegacy(blob) && !opts?.legacy) throw new SyncError("oldFormat", { path });
 		try {
 			// Format 2 only decrypts under the path it was written for: a file moved or swapped in the
 			// repository by someone else fails here instead of showing another file's content.

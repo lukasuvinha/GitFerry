@@ -2322,8 +2322,8 @@ export default class VaultSyncPlugin extends Plugin implements SyncHost {
 			showDiff: (c, parent, f) =>
 				new DiffModal(this.app, `${f.path} @ ${c.sha.slice(0, 7)}`, async () => {
 					const [before, after] = await Promise.all([
-						parent && f.status !== "added" ? this.engine.readRemoteFile(parentPathOf(f), parent) : Promise.resolve(null),
-						f.status !== "deleted" ? this.engine.readRemoteFile(f.path, c.sha) : Promise.resolve(null),
+						parent && f.status !== "added" ? this.engine.readRemoteFile(parentPathOf(f), parent, { legacy: true }) : Promise.resolve(null),
+						f.status !== "deleted" ? this.engine.readRemoteFile(f.path, c.sha, { legacy: true }) : Promise.resolve(null),
 					]);
 					const o = await this.textOf(f.path, before);
 					const n = await this.textOf(f.path, after);
@@ -2777,7 +2777,7 @@ export default class VaultSyncPlugin extends Plugin implements SyncHost {
 			// Line history reads the repository the file syncs with: a shared folder's, else the vault's.
 			hasHistory: (path) => !this.sharedProblem(path) && (!!sharedOf(path) || this.isConfigured()),
 			listCommits: (path, limit) => this.fileCommits(path, limit),
-			readVersion: (path, sha) => (sharedOf(path)?.engine ?? this.engine).readRemoteFile(path, sha),
+			readVersion: (path, sha) => (sharedOf(path)?.engine ?? this.engine).readRemoteFile(path, sha, { legacy: true }),
 			openVersion: (path, commit) => void this.openVersion(path, commit, { path: commit.path, engine: sharedOf(path)?.engine }),
 			canBrowse: async (path) => !!sharedOf(path) || !(await this.needsUnlock()),
 			log: (m) => this.log(m),
@@ -2832,7 +2832,7 @@ export default class VaultSyncPlugin extends Plugin implements SyncHost {
 	 */
 	private async openVersion(path: string, commit: { sha: string; message: string; date: string }, from: { path?: string; engine?: SyncEngine } = {}) {
 		try {
-			const data = await (from.engine ?? this.engine).readRemoteFile(from.path ?? path, commit.sha);
+			const data = await (from.engine ?? this.engine).readRemoteFile(from.path ?? path, commit.sha, { legacy: true });
 			if (!data) return void new Notice(t("m.notInVersion"));
 			let current: string | null | undefined;
 			if (await this.app.vault.adapter.exists(path)) current = asText(path, await this.io.read(path));
