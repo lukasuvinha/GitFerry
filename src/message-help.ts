@@ -88,6 +88,7 @@ const KIND_OF: Record<ErrCode, HelpKind> = {
 	newerFormat: "newerFormat",
 	sha256Repo: "sha256Repo",
 	destNotConfirmed: "destination",
+	sharedNotAllowed: "destination",
 };
 
 /** A explicação de um código (de erro gravado no histórico ou tirado do erro). Desconhecido = genérico. */

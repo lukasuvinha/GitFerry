@@ -1094,7 +1094,7 @@ export default class VaultSyncPlugin extends Plugin implements SyncHost {
 		// repositório, a visibilidade fica "desconhecida" e o nome da pasta precisa ser digitado.
 		let visibility: RepoVisibility = "unknown";
 		try {
-			const info = await this.sharedHostsCached().find((h) => h.def.id === f.id)?.gh.getRepo();
+			const info = await this.sharedHostsCached().find((h) => h.def.id === f.id)?.probe.getRepo();
 			if (info) visibility = info.private ? "private" : "public";
 		} catch {
 			/* fica "unknown" */
@@ -1104,12 +1104,34 @@ export default class VaultSyncPlugin extends Plugin implements SyncHost {
 		return true;
 	}
 
+	/**
+	 * EXT-02: pastas compartilhadas que não valem neste aparelho. O repositório principal as deixa de fora
+	 * (são de outro repositório), então nada delas sai daqui: a pessoa precisa saber que estão sem backup.
+	 */
+	sharedWithoutBackup(): SharedFolder[] {
+		return this.sharedHostsCached().filter((h) => h.activeOnThisDevice() && !this.dest.sharedAllowed(h.def)).map((h) => h.def);
+	}
+	/** Avisa uma vez por pasta neste aparelho; volta a avisar se ela for ligada e desligada de novo. */
+	private warnSharedWithoutBackup() {
+		const fresh = this.sharedWithoutBackup().filter((f) => {
+			const inside = this.app.vault.getFiles().some((x) => x.path.startsWith(f.folder.replace(/\/+$/, "") + "/"));
+			return inside && !this.localGet(`sharedNoBackup:${f.id}`);
+		});
+		if (!fresh.length) return;
+		for (const f of fresh) this.localSet(`sharedNoBackup:${f.id}`, "1");
+		const folders = fresh.map((f) => f.folder).join(", ");
+		this.log(`Shared folders without a backup from this device (sharing off or not confirmed): ${folders}`);
+		new Notice(t("m.sharedNoBackup", { folders }), 15000);
+	}
+
 	private async syncShared(mode: SyncMode): Promise<string[]> {
 		const errors: string[] = [];
+		this.warnSharedWithoutBackup();
 		for (const h of await this.sharedHosts()) {
 			if (!h.activeOnThisDevice()) continue;
 			// P5/F1-5: compartilhamento desligado neste aparelho, ou pasta não escolhida aqui: não sincroniza.
 			if (!this.dest.sharedAllowed(h.def)) continue;
+			this.localSet(`sharedNoBackup:${h.def.id}`, null);
 			try {
 				const r = await h.engine.run(mode);
 				h.lastError = null;
@@ -2175,6 +2197,8 @@ export default class VaultSyncPlugin extends Plugin implements SyncHost {
 	async compareWithGitHub(file: TFile) {
 		const problem = this.configProblem();
 		if (problem) return void new Notice(problem);
+		const off = this.sharedProblem(file.path);
+		if (off) return void new Notice(off, 8000);
 		let differs = false;
 		new DiffModal(
 			this.app,
@@ -2204,6 +2228,8 @@ export default class VaultSyncPlugin extends Plugin implements SyncHost {
 	async useRepositoryVersion(path: string) {
 		const problem = this.configProblem();
 		if (problem) return void new Notice(problem);
+		const off = this.sharedProblem(path);
+		if (off) return void new Notice(off, 8000);
 		if (this.syncing) return void new Notice(t("notice.busy"));
 		// A note inside a shared folder lives in that folder's repository.
 		const shared = (await this.sharedHosts()).find((h) => path.startsWith(h.def.folder.replace(/\/+$/, "") + "/"));
@@ -2683,6 +2709,8 @@ export default class VaultSyncPlugin extends Plugin implements SyncHost {
 
 	/** Opens a file's page (or history) on the host, or copies a link to it at the last synced commit. */
 	private async openOnHost(file: TFile, what: "file" | "history" | "copy") {
+		const off = this.sharedProblem(file.path);
+		if (off) return void new Notice(off, 8000);
 		// A note inside a shared folder lives in that folder's repository.
 		const shared = (await this.sharedHosts()).find((h) => file.path.startsWith(h.def.folder.replace(/\/+$/, "") + "/"));
 		if (!shared && this.isEncrypted()) return void new Notice(t("m.hostLinkEncrypted"));
@@ -2745,9 +2773,9 @@ export default class VaultSyncPlugin extends Plugin implements SyncHost {
 			app: this.app,
 			// Without a repository there is no last-synced version, so nothing is marked.
 			enabled: () => this.settings.changeMarkers,
-			hostFor: (path) => sharedOf(path) ?? this,
+			hostFor: (path) => (this.sharedProblem(path) ? null : (sharedOf(path) ?? this)),
 			// Line history reads the repository the file syncs with: a shared folder's, else the vault's.
-			hasHistory: (path) => !!sharedOf(path) || this.isConfigured(),
+			hasHistory: (path) => !this.sharedProblem(path) && (!!sharedOf(path) || this.isConfigured()),
 			listCommits: (path, limit) => this.fileCommits(path, limit),
 			readVersion: (path, sha) => (sharedOf(path)?.engine ?? this.engine).readRemoteFile(path, sha),
 			openVersion: (path, commit) => void this.openVersion(path, commit, { path: commit.path, engine: sharedOf(path)?.engine }),
@@ -2769,6 +2797,12 @@ export default class VaultSyncPlugin extends Plugin implements SyncHost {
 		});
 	}
 
+	/** EXT-02: por que o repositório da pasta compartilhada deste caminho não pode ser consultado aqui, ou null. */
+	private sharedProblem(path: string): string | null {
+		const def = this.sharedHostOf(path)?.def;
+		return def && !this.dest.sharedAllowed(def) ? localizeError(new SyncError("sharedNotAllowed", { folder: def.folder })) : null;
+	}
+
 	/** The shared folder a vault path belongs to, if any. */
 	private sharedHostOf(path: string): SharedFolderHost | null {
 		return this.sharedHostsCached().find((h) => path.startsWith(h.def.folder.replace(/\/+$/, "") + "/")) ?? null;
@@ -2777,6 +2811,8 @@ export default class VaultSyncPlugin extends Plugin implements SyncHost {
 	private async showFileHistory(file: TFile) {
 		const problem = this.configProblem();
 		if (problem) return void new Notice(problem);
+		const off = this.sharedProblem(file.path);
+		if (off) return void new Notice(off, 8000);
 		// Shared folders are never encrypted: only the vault's own repository may need unlocking.
 		if (!this.sharedHostOf(file.path) && (await this.needsUnlock())) return;
 		new CommitListModal(this.app, t("m.history", { path: file.path }), async () => {

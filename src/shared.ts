@@ -4,6 +4,7 @@
 
 import { normalizePath } from "obsidian";
 import { Codec, PrefixLayer } from "./codec.ts";
+import { SyncError } from "./errors.ts";
 import { GitHubFormatLayer } from "./ghformat.ts";
 import { LfsGuardLayer } from "./lfs-guard.ts";
 import { makeRemote } from "./hosts.ts";
@@ -27,16 +28,24 @@ export class SharedFolderHost implements SyncHost {
 	readonly engine: SyncEngine;
 	private plugin: VaultSyncPlugin;
 	private remote: Remote;
+	/** Sem a trava: só para ler a visibilidade do repositório enquanto a pessoa confirma a pasta. */
+	readonly probe: Remote;
 
 	constructor(plugin: VaultSyncPlugin, def: SharedFolder) {
 		this.plugin = plugin;
 		this.def = def;
-		this.remote = makeRemote(def.provider, () => {
+		const cfg = () => {
 			// Its own token (bound to its host), else the main token (and sign-in renewal), but only for the same host.
 			const own = plugin.sharedToken(def);
 			const auth = own ? { token: own, bearer: false, onUnauthorized: () => Promise.resolve(false) } : plugin.borrowedAuth(def.provider);
 			return { ...auth, apiBase: plugin.getApiBaseFor(def.provider), owner: def.owner, repo: def.repo };
-		});
+		};
+		// EXT-02: o repositório de uma pasta que não vale neste aparelho não recebe nem uma consulta.
+		const guard = () => {
+			if (!plugin.dest.sharedAllowed(def)) throw new SyncError("sharedNotAllowed", { folder: def.folder });
+		};
+		this.remote = makeRemote(def.provider, () => ({ ...cfg(), guard }));
+		this.probe = makeRemote(def.provider, cfg);
 		this.engine = new SyncEngine(this);
 	}
 

@@ -139,7 +139,7 @@ test("EXT-01: a read-only device takes the repository's list on a conflict, with
 const SHARED: SharedFolder = { id: "s1", folder: "Work", provider: "github", owner: "stranger", repo: "notes", branch: "main", enabled: true } as SharedFolder;
 
 for (const [what, sharingOn] of [["sharing is off on this device", false], ["the folder was never confirmed here", true]] as const) {
-	test(`EXT-02 attack: no request goes to a shared folder's repository when ${what}`, todo("EXT-02"), async () => {
+	test(`EXT-02 attack: no request goes to a shared folder's repository when ${what}`, async () => {
 		const { plugin, fs, requests, settle } = await makePlugin({ sharedFolders: [SHARED] });
 		plugin.dest.confirm(plugin.settings);
 		plugin.dest.setSharingEnabled(sharingOn);
@@ -147,10 +147,47 @@ for (const [what, sharingOn] of [["sharing is off on this device", false], ["the
 		fs.put("Work/a.md", "a\n");
 		await plugin.fileCommits("Work/a.md", 5).catch(() => []);
 		await plugin.compareWithGitHub(plugin.app.vault.getAbstractFileByPath("Work/a.md"));
+		await plugin.useRepositoryVersion("Work/a.md");
+		await plugin.openOnHost(plugin.app.vault.getAbstractFileByPath("Work/a.md"), "file");
+		// Pasta que já sincronizou aqui e foi desligada: os marcadores teriam uma base para baixar.
+		const [host] = await plugin.sharedHosts();
+		host.state.base["Work/a.md"] = "b".repeat(40);
+		await plugin.createChangeMarkers().baseFor("Work/a.md");
+		await assert.rejects(host.gh.getRef("main"), (e: { code?: string }) => e.code === "sharedNotAllowed", "locked on the way to GitHub too");
 		await settle();
 		assert.deepEqual(requests.filter((r) => r.url.includes("/repos/stranger/")), []);
 	});
 }
+
+test("EXT-02: a shared folder that is off here is reported as without a backup, and stays out of the main repository", async () => {
+	const { plugin, fs } = await makePlugin({ sharedFolders: [SHARED] });
+	const logs: string[] = [];
+	plugin.log = (m: string) => void logs.push(m);
+	await plugin.syncShared("sync");
+	assert.equal(logs.length, 0, "an empty folder has nothing to back up");
+	fs.put("Work/a.md", "a\n");
+	await plugin.syncShared("sync");
+	await plugin.syncShared("sync");
+	assert.equal(logs.filter((l) => l.includes("without a backup") && l.includes("Work")).length, 1, "said once, not on every sync");
+	assert.deepEqual(plugin.sharedWithoutBackup().map((f: SharedFolder) => f.folder), ["Work"]);
+	assert.deepEqual(plugin.extraExcludes(), ["/Work/"], "never sent to the main repository by itself");
+	plugin.dest.setSharingEnabled(true);
+	plugin.dest.confirmShared(SHARED);
+	assert.deepEqual(plugin.sharedWithoutBackup(), []);
+	await plugin.syncShared("sync");
+	plugin.dest.setSharingEnabled(false);
+	await plugin.syncShared("sync");
+	assert.equal(logs.filter((l) => l.includes("without a backup")).length, 2, "turned off again: said again");
+});
+
+test("EXT-02: a confirmed shared folder keeps its history", async () => {
+	const { plugin, requests } = await makePlugin({ sharedFolders: [SHARED] });
+	plugin.dest.confirm(plugin.settings);
+	plugin.dest.setSharingEnabled(true);
+	plugin.dest.confirmShared(SHARED);
+	await plugin.fileCommits("Work/a.md", 5).catch(() => []);
+	assert.ok(requests.some((r) => r.url.includes("/repos/stranger/notes/commits")));
+});
 
 // ---------- EXT-03 (A3 do relatório 002): formato 1 aceito num repositório de formato 2 ----------
 
