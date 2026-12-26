@@ -1,8 +1,11 @@
-// History sidebar: recent syncs (commits) of the main repository with device, author and changed files.
+// History: recent syncs (commits) of the main repository with device, author and changed files.
 // Expanding a sync lists its files (decoded: encrypted names show decrypted); a file opens its diff
 // against the previous version. Restore actions reuse the timeline's code. Works with keyboard and touch.
+// O conteúdo (HistoryBody) é o mesmo na janela (HistoryModal, o padrão desde o pedido do Lukas na beta.12:
+// no celular a aba abria escondida numa gaveta) e na aba lateral de um layout salvo (HistoryView).
 
-import { debounce, ItemView, setIcon, WorkspaceLeaf } from "obsidian";
+import { Component, debounce, ItemView, Modal, setIcon, WorkspaceLeaf, type App } from "obsidian";
+import { asSheet } from "./sheet.ts";
 import type { CommitInfo } from "./remote.ts";
 import { appendPage, filterFiles, HISTORY_PAGE } from "./history.ts";
 import type { FileStatus, HistoryCommit, HistoryFile } from "./history.ts";
@@ -43,7 +46,8 @@ const STATUS: Record<FileStatus, { letter: string; key: Key }> = {
 	renamed: { letter: "R", key: "hist.renamed" },
 };
 
-export class HistoryView extends ItemView {
+/** O conteúdo do histórico, desenhado dentro de qualquer caixa (aba lateral ou janela). */
+export class HistoryBody extends Component {
 	private commits: HistoryCommit[] = [];
 	private page = 0;
 	private hasMore = false;
@@ -63,20 +67,18 @@ export class HistoryView extends ItemView {
 	private listEl!: HTMLElement;
 	private filterTimer = debounce(() => this.applyFilter(), 350, true);
 
-	constructor(leaf: WorkspaceLeaf, private host: HistoryHost) {
-		super(leaf);
-	}
-	getViewType() {
-		return HISTORY_VIEW;
-	}
-	getDisplayText() {
-		return t("hist.title");
-	}
-	getIcon() {
-		return "history";
+	constructor(
+		private app: App,
+		private host: HistoryHost,
+		private contentEl: HTMLElement,
+		/** Se a caixa está na tela (uma aba escondida adia as atualizações; a janela está sempre). */
+		private isShown: () => boolean,
+	) {
+		super();
 	}
 
-	async onOpen() {
+	open() {
+		this.load();
 		const el = this.contentEl;
 		el.empty();
 		el.addClass("vsg-history");
@@ -92,7 +94,7 @@ export class HistoryView extends ItemView {
 		this.listEl = el.createDiv({ cls: "vsg-hist-list" });
 		// A refresh skipped while the sidebar was hidden happens when it is shown again.
 		const wake = () => {
-			if (this.stale && this.containerEl.isShown()) {
+			if (this.stale && this.isShown()) {
 				this.stale = false;
 				this.refresh();
 			}
@@ -115,14 +117,15 @@ export class HistoryView extends ItemView {
 	refreshIfChanged() {
 		if (!this.listEl) return;
 		if (!this.error && this.shownVersion !== null && this.host.version() === this.shownVersion) return;
-		if (!this.containerEl.isShown()) return void (this.stale = true);
+		if (!this.isShown()) return void (this.stale = true);
 		this.refresh();
 	}
 
-	async onClose() {
+	close() {
 		this.askedUnlock = false;
 		this.filterTimer.cancel();
 		this.gen++;
+		this.unload();
 	}
 
 	/** Reloads the newest syncs (after a sync, or from the refresh button). */
@@ -295,5 +298,67 @@ export class HistoryView extends ItemView {
 		acts.createEl("button", { text: t("u.browseFiles") }).onClickEvent(() => this.host.browse(c));
 		acts.createEl("button", { text: t("u.restoreFolder") }).onClickEvent(() => this.host.restoreFolder(c));
 		acts.createEl("button", { text: t("u.restoreVault") }).onClickEvent(() => this.host.restoreVault(c));
+	}
+}
+
+/** Aba lateral do histórico (layouts salvos antes da janela continuam abrindo). */
+export class HistoryView extends ItemView {
+	private body: HistoryBody;
+
+	constructor(leaf: WorkspaceLeaf, host: HistoryHost) {
+		super(leaf);
+		this.body = new HistoryBody(this.app, host, this.contentEl, () => this.containerEl.isShown());
+	}
+	getViewType() {
+		return HISTORY_VIEW;
+	}
+	getDisplayText() {
+		return t("hist.title");
+	}
+	getIcon() {
+		return "history";
+	}
+	async onOpen() {
+		this.body.open();
+	}
+	onResize() {
+		this.body.onResize();
+	}
+	refreshIfChanged() {
+		this.body.refreshIfChanged();
+	}
+	async onClose() {
+		this.body.close();
+	}
+}
+
+/**
+ * O histórico numa janela por cima das notas (folha inferior no celular, que fecha arrastando). Quando
+ * uma ação abre uma nota, a janela fecha para a nota ficar à vista, como a Central.
+ */
+export class HistoryModal extends Modal {
+	readonly body: HistoryBody;
+	private offs: (() => void)[] = [];
+
+	constructor(app: App, host: HistoryHost, private onDone: () => void) {
+		super(app);
+		this.body = new HistoryBody(app, host, this.contentEl, () => true);
+	}
+	onOpen() {
+		this.modalEl.addClass("vsg-history-modal");
+		asSheet(this);
+		this.setTitle(t("hist.title"));
+		this.body.open();
+		const ref = this.app.workspace.on("file-open", () => this.close());
+		this.offs.push(() => this.app.workspace.offref(ref));
+	}
+	onClose() {
+		for (const off of this.offs.splice(0)) off();
+		this.body.close();
+		this.contentEl.empty();
+		this.onDone();
+	}
+	refreshIfChanged() {
+		this.body.refreshIfChanged();
 	}
 }

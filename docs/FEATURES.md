@@ -45,12 +45,12 @@ When a file changed on both sides, choose what happens: **merge automatically** 
 - One commit per sync. Commits carry a `Device:` line, so you can see which device made each change.
 - **Version history** of any file from the file menu (**Git: Version history**, next to Obsidian Sync's own *Open version history*), with **Compare with current**. History follows the file back through renames: versions from before a rename show the name the file had then, and open and restore correctly.
 - **Timeline:** browse every sync and snapshot, and restore the whole vault or a single folder to an earlier point. Restores are new commits, so history is never rewritten and a restore can be undone the same way.
-- **Sync history sidebar** (ribbon or **Open sync history**): every sync with its date, device and author, and its changed files (added, modified, deleted, renamed; encrypted names shown decrypted). Click a file for its diff, restore a single file, browse the files at that point or restore a folder or the whole vault. Filter by path, load older syncs, works with keyboard and on mobile.
+- **Sync history** (ribbon, **Open sync history**, or *Tools* in the status panel): opens as a window over your notes (a sheet from the bottom on phones, closed by dragging it down). Every sync with its date, device and author, and its changed files (added, modified, deleted, renamed; encrypted names shown decrypted). Click a file for its diff, restore a single file, browse the files at that point or restore a folder or the whole vault. Filter by path, load older syncs, works with keyboard and on mobile.
 - **Use the repository version** of one file (in *Compare with repository*, the status panel's list of edited files, the file menu and a command): replaces the file on this device with the repository's latest version. The version on this device goes to the trash first, and the next sync uploads nothing for that file.
 - **Changes since the last sync in the editor:** lines added, changed or deleted since the last sync are marked next to the text (desktop and mobile). Click or tap a mark to see the last-synced text and **Revert** it; or use **Revert this change**, **Go to next change** and **Go to previous change**. The last-synced text is read once per version and kept in memory, decrypted on the device; files over 1 MB and binary files get no marks. Turn it off under *Settings → Sync behaviour*.
 - **Who last changed this line:** walks the file's last 30 versions on the device (so it works with encryption), following the file back through renames, and shows the date, device and commit of the last change to the line under the cursor, with a button to open that version. Also in the change popover, for the line as it was at the last sync. Works in shared folders too, from the shared folder's own repository.
 - **Recover deleted files**, plus daily or manual snapshot tags.
-- **Make this device match the repository** discards unsynced local changes. Replaced and removed files go to the trash first.
+- **Resolve divergence** (*Tools* in the status panel, or a command): compares this device with the repository without changing anything and lists what is only here, only in the repository, and different on both. You pick the side that wins; the next screen lists every file before anything happens, and *Cancel* at any step changes nothing. *Repository wins* makes this device match the repository and discards unsynced local changes (replaced and removed files go to the trash first). It replaces the two *Make … match* buttons; both commands are still in the command palette.
 
 ## See before you sync
 
@@ -115,7 +115,7 @@ The interface follows Obsidian's language. Every screen and error message is ava
 - **Changes on the host**: a dot on the ribbon icon and status bar when another device pushed and this device hasn't synced yet (checked every 5 minutes while Obsidian is open).
 - **Repository and branch pickers** (Settings → *Repository* / *Branch* → *Choose*): pick from the repositories your token or the signed-in app can use, and switch branches or create one, for example a drafts branch. Switching starts a fresh comparison; nothing is deleted.
 - **Open or copy a note's link on the host**: file menu (**Git: Open on …** / **Git: Copy link on …**) or commands; links point at the last synced commit. History pages too.
-- **Make the repository match this device**: one forward commit that uploads this device's versions and deletes what isn't here (it stays in history). The opposite of *Make this device match the repository*.
+- **Make the repository match this device** (*This device wins* in *Resolve divergence*, or a command): one forward commit that uploads this device's versions and deletes what isn't here (it stays in history). Not offered on a device that only downloads.
 - **Keep empty folders** across devices (off with encryption).
 - **Exclude a folder** from the file menu (**Git: Exclude this folder from sync**).
 - **Names Windows can't store** (such as `a:b.md`) are listed in the status panel; a Windows device skips them instead of failing.
@@ -162,16 +162,17 @@ Counts are numbers of files in the main repository's sync; `error` is set when t
 | Show who last changed this line | Date, device and commit of the last change to the line under the cursor |
 | Compare current file with the repository | Diff against the repository's latest version |
 | Use the repository version of this file | Replace the open note with the repository's latest version (the local one goes to the trash) |
-| Open sync history | Sidebar of recent syncs with their changed files, diffs and restore |
+| Open sync history | Window with recent syncs, their changed files, diffs and restore |
 | Recover deleted files | Restore files deleted in earlier syncs |
 | Show sync log | Recent sync activity |
 | Open repository in browser | Open the repository on your host |
 | Open current file on the host / Open history of current file on the host / Copy link to current file on the host | The note's page, history or permalink on the host |
 | Pause or resume automatic sync / Pause automatic sync for an hour | Stop automatic syncs on this device |
 | Make the repository match this device | One forward commit that sets the repository to this device's files |
+| Resolve divergence | Lists what differs between this device and the repository and asks which side wins |
 | Copy diagnostics (for a bug report) | Versions, settings and recent log, with tokens hidden |
 | Sync current file now | Sync only the open note |
 | Sync with a custom message… | Sync once with a commit message you type |
 | Sync and close Obsidian | Sync, then close Obsidian if the sync succeeded (desktop) |
 | Edit exclude patterns | Edit the exclude patterns in a window |
-| Add another device (setup link) | Show a QR code and setup link for a new device |
+| Add another device (setup link) | Setup link for a new device, with a *Show QR code* button |
