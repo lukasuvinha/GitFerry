@@ -73,6 +73,7 @@ O projeto entra somente leitura no container; só `e2e/.obsidian-cache/` (o Obsi
 - **Passar no lint e nos testes.** `npm run lint` deve mostrar 0 erros e `npm test` deve passar. Recursos novos vêm com testes em três níveis: o caminho feliz, entradas ruins e um caso de ataque ou abuso.
 - **Lockfile.** Faça commit do `package-lock.json` sempre que as dependências mudarem, e confira que o `npm ci` funciona.
 - **Textos da interface.** O texto que o usuário vê passa por `t()`, com uma chave em `src/locales/en.ts`. Veja [docs/TRANSLATING.md](docs/pt-BR/TRANSLATING.md).
+- **Design.** Mudanças na interface seguem as regras de [docs/DESIGN.md](docs/DESIGN.md) (em inglês, com [resumo em português](docs/pt-BR/DESIGN.md)): visual do Obsidian, estrutura do Material 3. As telas atuais ainda não seguem tudo.
 - Mantenha a documentação em dia para tudo o que o usuário vai perceber: `CHANGELOG.md` e o guia a que o assunto pertence ([configuração](docs/pt-BR/SETUP.md), [recursos e comandos](docs/pt-BR/FEATURES.md), [segurança](docs/pt-BR/SECURITY.md), [limites](docs/pt-BR/LIMITS.md)). O README continua sendo uma visão geral curta: apresentação, instalação, começo rápido e as informações de uso de rede.
 
 ## Traduções
