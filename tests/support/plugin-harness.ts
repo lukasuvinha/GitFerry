@@ -8,6 +8,7 @@
 import { build } from "esbuild";
 import { createRequire } from "node:module";
 import { arrayBufferToBase64, normalizePath, TAbstractFile, TFile, TFolder } from "obsidian";
+import { VaultIO } from "../../src/io.ts";
 import { SyncEngine } from "../../src/sync.ts";
 import { DEFAULT_SETTINGS, emptyState } from "../../src/types.ts";
 import type { VaultSyncSettings } from "../../src/types.ts";
@@ -166,6 +167,7 @@ export async function makePlugin(over: Partial<VaultSyncSettings> = {}) {
 	const plugin = new Cls(app, { id: "gitferry", version: "0.0.0", dir: ".obsidian/plugins/gitferry" });
 	plugin.settings = { ...DEFAULT_SETTINGS, owner: "me", repo: "vault", ...over };
 	plugin.state = emptyState();
+	plugin.io = new VaultIO(plugin.app);
 	plugin.engine = new SyncEngine(plugin);
 	plugin.setToken("ghp_" + "x".repeat(36));
 	requests.length = 0;

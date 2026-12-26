@@ -66,7 +66,7 @@ import type { SignInFlow } from "./ghapp-ui.ts";
 import type { AppConfig, AppTokens } from "./ghapp.ts";
 import { webBase } from "./auth.ts";
 import { normalizeConfigSync } from "./scope-config.ts";
-import { compileGlobs, scopeGitignore } from "./glob.ts";
+import { compileGlobs, gitignoreTooLarge, MAX_GITIGNORE_CHARS, scopeGitignore } from "./glob.ts";
 import { ExplorerBadges } from "./explorer.ts";
 import { addScopeMenuItems, emitSyncEvent, frontmatterScope, installSyncExtras, SYNC_DONE_EVENT, SYNC_START_EVENT } from "./sync-extras.ts";
 import { parseSetupPayload, SETUP_ACTION } from "./setuplink.ts";
@@ -508,8 +508,12 @@ export default class VaultSyncPlugin extends Plugin implements SyncHost {
 				if (!(await a.exists(path))) continue;
 				nested.push(...scopeGitignore(path.slice(0, -"/.gitignore".length), (await a.read(path)).split(/\r?\n/)));
 			}
-			this.gitignoreLines = [...root, ...nested];
+			const lines = [...root, ...nested];
+			// EXT-10: para com um erro claro. Ignorar as regras enviaria o que a pessoa excluiu, e aplicá-las travaria o app.
+			if (gitignoreTooLarge(lines)) throw new SyncError("gitignoreTooLarge", { kb: MAX_GITIGNORE_CHARS / 1024 });
+			this.gitignoreLines = lines;
 		} catch (e) {
+			if (e instanceof SyncError) throw e;
 			// Keep the last rules: syncing with none could upload ignored files.
 			this.log(`Could not read .gitignore files (keeping the previous rules): ${errMsg(e)}`);
 		}
@@ -1934,7 +1938,6 @@ export default class VaultSyncPlugin extends Plugin implements SyncHost {
 		// 062: um sync começou (manual ou automático): a nova tentativa agendada perde o sentido. Se este
 		// também falhar, o catch agenda a próxima, com a espera seguinte.
 		this.applyRetry({ kind: "none" });
-		await this.loadGitignore();
 		this.changedDuringSync = false;
 		this.touchedDuringSync.clear();
 		this.onChangeDebounced?.cancel();
@@ -1951,6 +1954,8 @@ export default class VaultSyncPlugin extends Plugin implements SyncHost {
 		const event: SyncEventSummary = { trigger, mode, upToDate: false, uploaded: 0, downloaded: 0, deleted: 0, conflicts: 0 };
 		emitSyncEvent(this.app, SYNC_START_EVENT, { trigger, mode });
 		try {
+			// Dentro do try: um .gitignore recusado (EXT-10) precisa terminar o sync como qualquer erro.
+			await this.loadGitignore();
 			const r = await this.engine.run(mode, opts);
 			Object.assign(event, { upToDate: r.upToDate, uploaded: r.uploaded.length, downloaded: r.downloaded.length, deleted: r.deletedLocal.length + r.deletedRemote.length, conflicts: r.conflictCopies.length });
 			if (r.errors.length) event.error = redactSecrets(r.errors[0] ?? "");

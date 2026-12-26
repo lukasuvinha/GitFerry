@@ -7,7 +7,7 @@ import { Codec } from "../src/codec.ts";
 import { b64, createEncryption, EncryptionLayer, unlockEncryption } from "../src/crypto.ts";
 import type { EncryptionMeta } from "../src/crypto.ts";
 import { GitHub } from "../src/github.ts";
-import { compileGlobs } from "../src/glob.ts";
+import { compileGlobs, gitignoreTooLarge, MAX_GITIGNORE_CHARS } from "../src/glob.ts";
 import { SharedFolderHost } from "../src/shared.ts";
 import { DEFAULT_SETTINGS } from "../src/types.ts";
 import type { SharedFolder } from "../src/types.ts";
@@ -286,7 +286,7 @@ for (const [name, pattern, path] of [
 	["repeated **/", "**/".repeat(6) + "x", "a/".repeat(50) + "y"],
 	["repeated *a", "*a".repeat(5) + "*b", "a".repeat(55)],
 ] as const) {
-	test(`EXT-10 attack: a pattern with ${name} is matched in linear time`, todo("EXT-10"), () => {
+	test(`EXT-10 attack: a pattern with ${name} is matched in linear time`, () => {
 		const match = compileGlobs([pattern]);
 		// Tempo de processador, não de relógio: não depende de outros testes rodando ao mesmo tempo.
 		const t = process.cpuUsage();
@@ -295,3 +295,43 @@ for (const [name, pattern, path] of [
 		assert.ok(ms < 50, `${pattern.length}-character pattern took ${Math.round(ms)} ms for one path`);
 	});
 }
+
+test("EXT-10: the linear matcher gives the same answers as the regex it replaces", () => {
+	// A regex de antes, copiada aqui como referência; só com caminhos curtos, em que ela não trava.
+	const reference = (p: string) => {
+		const anchored = p.includes("/");
+		const body = p.replace(/^\//, "").replace(/\*\*\/|\*\*|\*|\?|\./g, (m) => (({ "**/": "(?:.*/)?", "**": ".*", "*": "[^/]*", "?": "[^/]", ".": "\\." }) as Record<string, string>)[m]);
+		return new RegExp(anchored ? `^${body}(?:/.*)?$` : `(?:^|.*/)${body}(?:/.*)?$`);
+	};
+	// Sorteio com semente fixa: o teste é igual em toda execução.
+	let seed = 7;
+	const pick = (list: string[]) => list[(seed = (seed * 48271) % 2147483647) % list.length];
+	const make = (list: string[], n: number) => Array.from({ length: n }, () => pick(list)).join("");
+	let hits = 0;
+	for (let i = 0; i < 4000; i++) {
+		const p = pick(["", "/"]) + "*" + make(["a", "b", ".", "/", "*", "**", "**/", "?"], 5) + "a";
+		const [re, match] = [reference(p), compileGlobs([p])];
+		for (let k = 0; k < 10; k++) {
+			const path = make(["a", "b", ".", "/", "a"], 1 + (k % 9));
+			assert.equal(match(path), re.test(path), `${p} on ${path}`);
+			if (match(path)) hits++;
+		}
+	}
+	assert.ok(hits > 1000, `the draw has to cover matches too (${hits})`);
+});
+
+test("EXT-10: everyday patterns with several wildcards keep working", () => {
+	const m = compileGlobs(["/Work/**/*.log", "*draft*", "!/keep/**/*draft*", "a\\*b*c*"]);
+	for (const p of ["Work/x.log", "Work/a/b/x.log", "n/my draft 2.md", "drafts/x.md", "a*bxcx"]) assert.equal(m(p), true, p);
+	for (const p of ["Work/x.md", "Other/x.log", "keep/a/draft.md", "aXbxcx"]) assert.equal(m(p), false, p);
+});
+
+test("EXT-10 attack: an oversized .gitignore stops the sync with a clear error, it never syncs what it excludes", async () => {
+	assert.equal(gitignoreTooLarge(["# " + "x".repeat(MAX_GITIGNORE_CHARS)]), false, "comments don't count");
+	const { plugin, fs } = await makePlugin({ useGitignore: true });
+	fs.put(".gitignore", "*a*b\n".repeat(40_000));
+	await assert.rejects(plugin.loadGitignore(), (e: { code?: string }) => e.code === "gitignoreTooLarge");
+	fs.put(".gitignore", "private/\n");
+	await plugin.loadGitignore();
+	assert.deepEqual(plugin.gitignorePatterns().filter(Boolean), ["private/"]);
+});
