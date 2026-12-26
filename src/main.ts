@@ -969,7 +969,16 @@ export default class VaultSyncPlugin extends Plugin implements SyncHost {
 	/** An encrypted repository viewed without the key would show scrambled names: ask to unlock first. */
 	private async needsUnlock(): Promise<boolean> {
 		if (this.isEncrypted()) return false;
-		const marker = await readRemoteMarker(this).catch(() => null);
+		let marker: EncryptionMeta | null = null;
+		try {
+			marker = await readRemoteMarker(this);
+		} catch (e) {
+			// A9: marcador recusado não é "sem criptografia": diz a causa em vez de mostrar nomes embaralhados.
+			if (e instanceof SyncError && (e.code === "badMarker" || e.code === "newerFormat")) {
+				new Notice(this.errorText(e), 10000);
+				return true;
+			}
+		}
 		if (!marker) return false;
 		new Notice(t("m.unlockToBrowse"));
 		this.openEncryption();

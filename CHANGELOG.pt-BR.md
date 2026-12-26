@@ -2,6 +2,21 @@
 
 [English](CHANGELOG.md) · **Português (Brasil)**
 
+## Unreleased
+
+**Segurança** (de uma auditoria externa; cada correção tem um teste que reproduz o problema)
+- **Nada é enviado a um repositório que você não confirmou.** Quando o arquivo de configurações trocava o repositório por fora, o sync pausava, mas o histórico, comparar, arquivos apagados, snapshots e *Atualizar a criptografia* ainda usavam o endereço novo, e os dois últimos podiam gravar nele. A conferência agora fica no cliente do GitHub, então todo comando obedece.
+- **Pastas compartilhadas desligadas ou não confirmadas num aparelho não são acessadas, e você é avisado de que estão sem backup.** Histórico, comparar, usar a versão do repositório, abrir no GitHub e os marcadores de alteração não consultam mais o repositório delas. O painel de status, as configurações e um aviso único dizem que a pasta está sem backup naquele aparelho. Ela nunca vai sozinha para o repositório principal.
+- **A lista de plugins não pode ser trocada por outra grafia.** `COMMUNITY-PLUGINS.JSON` no repositório podia ligar um plugin já instalado sem perguntar, ou fazer a lista sumir. Outras grafias nunca sincronizam, e uma lista apagada ou renomeada no repositório continua no aparelho.
+- **Padrões de exclusão não travam mais o app.** Um padrão curto com muitos curingas, por exemplo num `.gitignore` vindo do repositório, podia travar o Obsidian. A comparação agora lê cada caminho uma vez só. Mais de 128 KB de regras de `.gitignore` param o sync com uma mensagem.
+- **O formato antigo da criptografia é recusado num repositório já atualizado.** Alguém com acesso de escrita podia pôr o arquivo antigo de uma nota no lugar de outra. Versões antigas continuam abrindo pelo histórico, e restaurá-las grava no formato atual.
+- **O marcador da criptografia é conferido antes do uso:** de 600.000 a 5.000.000 iterações, sal e valor de conferência válidos, no máximo 4 KB.
+- **O limite de tamanho do celular para enviar também vale dentro das pastas compartilhadas.**
+- Todo id que vira parte de um endereço do GitHub é conferido antes.
+
+**Correções**
+- *Igualar este dispositivo ao repositório* só manda um arquivo local para a lixeira depois de baixar e abrir a versão do repositório.
+
 ## 0.1.1-beta.13 (2026-12-25)
 
 > **Beta (pre-release).** Faça backup do seu cofre e teste antes num cofre de teste.

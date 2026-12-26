@@ -33,7 +33,7 @@ export interface Req {
 }
 
 const requests: Req[] = [];
-let answer: (r: Req) => { status: number; json: unknown } = () => ({ status: 404, json: { message: "Not Found" } });
+let answer: (r: Req) => { status: number; json: unknown; bytes?: Uint8Array } = () => ({ status: 404, json: { message: "Not Found" } });
 
 class Base {
 	app: unknown;
@@ -124,7 +124,7 @@ const obsidian: Record<string, unknown> = {
 		const req = { method: r.method ?? "GET", url: r.url };
 		requests.push(req);
 		const a = answer(req);
-		return { status: a.status, headers: {}, json: a.json, text: JSON.stringify(a.json), arrayBuffer: new ArrayBuffer(0) };
+		return { status: a.status, headers: {}, json: a.json, text: JSON.stringify(a.json), arrayBuffer: a.bytes ? new Uint8Array(a.bytes).buffer : new ArrayBuffer(0) };
 	},
 };
 for (const n of ["AbstractInputSuggest", "App", "ButtonComponent", "Component", "FuzzySuggestModal", "ItemView", "Menu", "Notice", "PluginSettingTab", "TextComponent", "WorkspaceLeaf"]) {

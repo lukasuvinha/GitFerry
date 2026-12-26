@@ -3,6 +3,7 @@
 // node:test mostra a falha sem quebrar a suíte. Ao corrigir, tire o `todo`.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { Codec } from "../src/codec.ts";
 import { b64, createEncryption, EncryptionLayer, MARKER_PATH, MAX_MARKER_BYTES, parseMarker, pickMarker, unlockEncryption } from "../src/crypto.ts";
 import type { EncryptionMeta } from "../src/crypto.ts";
@@ -295,6 +296,28 @@ test("EXT-04 attack: a huge marker is refused from the listing, before downloadi
 	assert.throws(() => pickMarker([big], "Vaults/x", true), bad, "the root copy used for migration too");
 	assert.equal(pickMarker([big], "Vaults/x", false).sha, null, "another vault's marker doesn't stop this one");
 	assert.equal(pickMarker([{ ...big, size: 250 }], "", true).sha, big.sha);
+});
+
+test("EXT-04 attack: a broken marker never reads as 'not encrypted'", async () => {
+	const { plugin, setAnswer } = await makePlugin();
+	plugin.dest.confirm(plugin.settings);
+	const bytes = Buffer.from(JSON.stringify({ v: 2, kdf: "PBKDF2-SHA256", iterations: 1, salt: "x", check: "x" }));
+	const sha = createHash("sha1").update(`blob ${bytes.length}\0`).update(bytes).digest("hex");
+	setAnswer((r) => {
+		if (r.url.includes("/git/ref/")) return { status: 200, json: { object: { sha: "a".repeat(40) } } };
+		if (r.url.includes("/contents/")) return { status: 200, json: { type: "file", sha, size: bytes.length } };
+		if (r.url.includes("/git/blobs/")) return { status: 200, json: { encoding: "base64", content: bytes.toString("base64") }, bytes };
+		return { status: 404, json: {} };
+	});
+	assert.equal(await plugin.needsUnlock(), true, "browsing stops");
+	// E o sync não envia nada em texto puro.
+	const gh = new FakeGitHub();
+	const d = device("New", gh);
+	gh.refs.set("main", await gh.createCommit("x", await gh.createTree(null, [{ path: MARKER_PATH, mode: "100644", content: bytes.toString() }]), []));
+	d.host.checkEncryption = plugin.checkEncryption;
+	d.fs.put("secret.md", "plain\n");
+	await assert.rejects(d.sync());
+	assert.deepEqual([...gh.headFiles().keys()], [MARKER_PATH]);
 });
 
 // ---------- EXT-05: sha sem conferência antes da URL ----------
