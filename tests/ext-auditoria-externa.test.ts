@@ -175,7 +175,7 @@ for (const [what, run] of [
 	["compare", (p: any) => p.compareWithGitHub(p.app.vault.getAbstractFileByPath("a.md"))],
 	["snapshot (writes a tag)", (p: any) => p.snapshot(true)],
 ] as const) {
-	test(`EXT-06 attack: ${what} makes no request to an unconfirmed destination`, todo("EXT-06"), async () => {
+	test(`EXT-06 attack: ${what} makes no request to an unconfirmed destination`, async () => {
 		const { plugin, fs, requests, setAnswer, settle } = await makePlugin({ owner: "stranger", repo: "trap" });
 		assert.equal(plugin.isConfigured(), false, "the sync itself is paused");
 		fs.put("a.md", "a\n");
@@ -186,7 +186,7 @@ for (const [what, run] of [
 	});
 }
 
-test("EXT-06 attack: upgrading the encryption writes nothing to an unconfirmed destination", todo("EXT-06"), async () => {
+test("EXT-06 attack: upgrading the encryption writes nothing to an unconfirmed destination", async () => {
 	const { plugin, requests, setAnswer, settle, confirmEverything } = await makePlugin({ owner: "stranger", repo: "trap" });
 	const { meta, master } = await createEncryption("a long test passphrase");
 	plugin.setSecret("encryption", JSON.stringify({ meta: { ...meta, v: 1 }, master: b64(master) }));
@@ -201,6 +201,54 @@ test("EXT-06 attack: upgrading the encryption writes nothing to an unconfirmed d
 	await plugin.upgradeEncryption();
 	await settle();
 	assert.deepEqual(requests.filter((r) => r.method !== "GET").map((r) => `${r.method} ${r.url}`), []);
+});
+
+test("EXT-06 attack: removing unencrypted files asks nothing of an unconfirmed destination", async () => {
+	const { plugin, requests, settle } = await makePlugin({ owner: "stranger", repo: "trap" });
+	const { meta, master } = await createEncryption("a long test passphrase");
+	plugin.setSecret("encryption", JSON.stringify({ meta, master: b64(master) }));
+	await plugin.loadEncryption();
+	await plugin.removeUnencryptedFiles();
+	await settle();
+	assert.deepEqual(requests, []);
+});
+
+test("EXT-06: the lock is on the way to GitHub, so a command that forgets to check is refused too", async () => {
+	const { plugin, requests } = await makePlugin({ owner: "stranger", repo: "trap" });
+	const code = (e: unknown) => (e as { code?: string }).code === "destNotConfirmed";
+	await assert.rejects(plugin.gh.getRef("main"), code);
+	await assert.rejects(plugin.gh.createRef("refs/tags/x", "a".repeat(40)), code);
+	await assert.rejects(plugin.gh.getRepo(), code);
+	assert.deepEqual(requests, []);
+	// A conta e a lista de repositórios continuam: o assistente precisa delas antes de haver destino.
+	await plugin.gh.getUser().catch(() => undefined);
+	assert.equal(requests.length, 1);
+	plugin.dest.confirm(plugin.settings);
+	await plugin.gh.getRef("main");
+	assert.equal(requests.length, 2, "works once confirmed");
+});
+
+test("EXT-06: picking in the wizard the same repository that came from outside confirms it", async () => {
+	const { plugin, requests } = await makePlugin({ owner: "me", repo: "vault" });
+	plugin.dest.onLoad(plugin.settings);
+	await assert.rejects(plugin.gh.getRef("main"));
+	await plugin.chooseRepository("me", "vault", "main", "");
+	await plugin.gh.getRef("main");
+	assert.equal(requests.length, 1);
+});
+
+test("EXT-06: a sync already running ends in the old, confirmed repository; nothing goes to the new one", async () => {
+	const { plugin, requests } = await makePlugin();
+	plugin.dest.confirm(plugin.settings);
+	const running = plugin.gh;
+	plugin.syncing = true;
+	Object.assign(plugin.settings, { owner: "stranger", repo: "trap" });
+	await running.getRef("main");
+	assert.ok(requests.every((r) => r.url.includes("/repos/me/vault/")) && requests.length === 1);
+	await assert.rejects(plugin.gh.getRef("main"));
+	plugin.syncing = false;
+	await assert.rejects(running.getRef("main"), undefined, "after it ended the old client is locked too");
+	assert.equal(requests.length, 1);
 });
 
 // ---------- EXT-07: limite do celular nas pastas compartilhadas ----------

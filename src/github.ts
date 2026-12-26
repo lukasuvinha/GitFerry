@@ -18,6 +18,13 @@ export interface GitHubConfig {
 	repo: string;
 	/** Called once after a 401 with the token that failed (e.g. to refresh a sign-in token); true = retry. */
 	onUnauthorized?: (failedToken: string) => Promise<boolean>;
+	/**
+	 * EXT-06: trava no único caminho até o repositório. Chamada antes de toda requisição a /repos/...;
+	 * lança quando este destino não foi aprovado neste aparelho. Fica aqui, e não em cada comando, para que
+	 * um comando novo já nasça protegido. Contas e listas (/user, /rate_limit) não passam por ela: o
+	 * assistente precisa delas antes de existir um destino.
+	 */
+	guard?: () => void;
 }
 
 export interface NewTreeEntry {
@@ -214,6 +221,7 @@ export class GitHub implements Remote {
 		opts: { accept?: string; okStatuses?: number[]; sizeHint?: number } = {},
 	): Promise<RequestUrlResponse> {
 		let c = this.cfg();
+		if (path.startsWith("/repos/")) c.guard?.();
 		if (!c.token) throw codedRemoteError((m, st, i) => new GitHubError(m, st, i), "noToken", 401, "GitHub");
 		const url = (c.apiBase || "https://api.github.com").replace(/\/+$/, "") + path;
 		let lastErr: unknown;

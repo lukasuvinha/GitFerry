@@ -88,6 +88,19 @@ export class DestinationGuard {
 		return stamp === null ? "unconfirmed" : "changed";
 	}
 
+	/**
+	 * True quando o repositório (sem olhar branch e pasta) é o do carimbo. Serve só à operação que já estava
+	 * rodando quando o data.json mudou: ela termina no destino antigo, que foi confirmado aqui.
+	 */
+	stampedRepo(provider: string, owner: string, repo: string): boolean {
+		try {
+			const k = JSON.parse(this.kv.get(MAIN_STAMP) ?? "null") as unknown;
+			return Array.isArray(k) && k[0] === provider && k[1] === owner.trim().toLowerCase() && k[2] === repo.trim().toLowerCase();
+		} catch {
+			return false;
+		}
+	}
+
 	/** Confirmação explícita do usuário neste aparelho. */
 	confirm(s: DestinationSettings) {
 		const k = mainKey(s);

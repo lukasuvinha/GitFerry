@@ -192,11 +192,7 @@ export class SetupWizard extends Modal {
 		let subdir = p.settings.repoSubdir ?? "";
 		const pick = async (owner: string, name: string, branch: string) => {
 			this.stopRepoWatch();
-			p.settings.owner = owner;
-			p.settings.repo = name;
-			p.settings.branch = branch || "main";
-			p.settings.repoSubdir = normalizeSubdir(subdir);
-			await p.saveSettings();
+			await p.chooseRepository(owner, name, branch || "main", normalizeSubdir(subdir));
 			this.go("vault");
 		};
 		const signedInApp = p.usingGitHubApp();

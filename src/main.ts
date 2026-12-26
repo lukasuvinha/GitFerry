@@ -79,7 +79,7 @@ import type { RepoVisibility } from "./shared-open.ts";
 import { conflictResolver } from "./conflict-editor.ts";
 import { ChangeMarkers } from "./change-markers.ts";
 import { dropRemovedHosts, mainSyncBlocked, removedHostNotice, syncableSharedFolders } from "./removed-hosts.ts";
-import { localizeError, skippedLines, syncProblems } from "./errors.ts";
+import { localizeError, skippedLines, SyncError, syncProblems } from "./errors.ts";
 import { noticeVisible } from "./notice-level.ts";
 import { type ConfigIssue, type IssueAction, SkipReporter } from "./skip-notice.ts";
 import { PersistentLog, diagnosticsText, logSecretList } from "./sync-log.ts";
@@ -809,10 +809,19 @@ export default class VaultSyncPlugin extends Plugin implements SyncHost {
 		if (!this.remoteCache || this.remoteCache.kind !== key) {
 			this.remoteCache = {
 				kind: key,
-				remote: makeRemote(kind, () => ({ token: this.getToken(), apiBase: this.getApiBaseFor(kind), owner, repo, onUnauthorized: (failed) => this.ensureFreshToken(true, failed) })),
+				remote: makeRemote(kind, () => ({ token: this.getToken(), apiBase: this.getApiBaseFor(kind), owner, repo, onUnauthorized: (failed) => this.ensureFreshToken(true, failed), guard: () => this.guardDestination(kind, owner, repo) })),
 			};
 		}
 		return this.remoteCache.remote;
+	}
+	/**
+	 * EXT-06: recusa qualquer requisição a um destino que não foi confirmado neste aparelho. Uma operação já
+	 * em andamento (o motor fixa o cliente no começo) pode terminar no repositório antigo, o do carimbo.
+	 */
+	private guardDestination(kind: string, owner: string, repo: string) {
+		if (this.dest.check(this.settings) === "ok") return;
+		if (this.syncing && this.dest.stampedRepo(kind, owner, repo)) return;
+		throw new SyncError("destNotConfirmed", { repo: `${owner}/${repo}` });
 	}
 	/** An error as shown to the user: translated, with this repository's host as the default host name. */
 	errorText(e: unknown): string {
@@ -974,6 +983,10 @@ export default class VaultSyncPlugin extends Plugin implements SyncHost {
 	async upgradeEncryption() {
 		const rec = this.encryptionRecord();
 		if (!rec || (rec.meta.v ?? 1) !== 1) return;
+		// EXT-06: o sync abaixo é pulado sem erro quando há problema de configuração; sem esta checagem a
+		// atualização seguia e gravava no destino não confirmado.
+		const problem = this.configProblem();
+		if (problem) return void new Notice(problem);
 		if (!(await confirmPlan(this.app, t("e.upgradeTitle"), t("e.upgradeBody"), [], t("e.upgradeConfirm")))) return;
 		// Everything pending goes up first, so the re-encrypted commit holds this device's latest files.
 		this.lastError = null;
@@ -1001,6 +1014,8 @@ export default class VaultSyncPlugin extends Plugin implements SyncHost {
 	}
 
 	async removeUnencryptedFiles() {
+		const problem = this.configProblem();
+		if (problem) return void new Notice(problem);
 		if (!this.beginExclusive()) return;
 		try {
 			const removed = await this.engine.removeUnencryptedFiles((files) =>
@@ -1041,6 +1056,15 @@ export default class VaultSyncPlugin extends Plugin implements SyncHost {
 		if (!this.settings.owner || !this.settings.repo) return null;
 		const d = this.dest.check(this.settings);
 		return d === "ok" ? null : d;
+	}
+	/**
+	 * Repositório escolhido por uma pessoa neste aparelho (assistente). Confirma sempre: se for igual ao que
+	 * veio de fora, saveSettings() não vê mudança e não carimba, e a trava do EXT-06 pararia o assistente.
+	 */
+	async chooseRepository(owner: string, repo: string, branch: string, repoSubdir: string) {
+		Object.assign(this.settings, { owner, repo, branch, repoSubdir });
+		await this.saveSettings();
+		this.dest.confirm(this.settings);
 	}
 	/** Mostra o destino atual e só o aceita com confirmação explícita (A2). */
 	async confirmDestination(): Promise<boolean> {
@@ -1174,6 +1198,8 @@ export default class VaultSyncPlugin extends Plugin implements SyncHost {
 		this.settings.wizardShown = true;
 		if (token) this.setToken(token);
 		await this.saveSettings();
+		// O link foi aberto e aceito aqui, com o repositório na tela: vale como confirmação, mesmo se for o já carregado.
+		this.dest.confirm(this.settings);
 		this.log(`Setup link applied: ${s.provider} ${s.owner}/${s.repo} (${s.branch}).`);
 		// With a usable token the wizard goes straight to "this vault"; otherwise connect (sign in) first.
 		// A token entered for another host or server is never reused (getToken checks what it is for).
@@ -2059,6 +2085,8 @@ export default class VaultSyncPlugin extends Plugin implements SyncHost {
 	}
 
 	async snapshot(manual: boolean) {
+		const problem = this.configProblem();
+		if (problem) return void (manual && new Notice(problem));
 		try {
 			const head = this.state.head ?? (await this.gh.getRef(this.settings.branch));
 			if (!head) throw new Error(t("m.nothingToSnapshot"));
@@ -2139,6 +2167,8 @@ export default class VaultSyncPlugin extends Plugin implements SyncHost {
 	}
 
 	async compareWithGitHub(file: TFile) {
+		const problem = this.configProblem();
+		if (problem) return void new Notice(problem);
 		let differs = false;
 		new DiffModal(
 			this.app,
@@ -2356,6 +2386,8 @@ export default class VaultSyncPlugin extends Plugin implements SyncHost {
 	}
 
 	openTimeline() {
+		const problem = this.configProblem();
+		if (problem) return void new Notice(problem);
 		new TimelineModal(this.app, () => this.timelineEntries(), {
 			browse: (e) => void this.browseAt(e),
 			restoreVault: (e) => void this.restore(e, ""),
@@ -2374,6 +2406,8 @@ export default class VaultSyncPlugin extends Plugin implements SyncHost {
 	}
 
 	private async restore(e: TimelineEntry, folder: string) {
+		const problem = this.configProblem();
+		if (problem) return void new Notice(problem);
 		const what = folder ? t("m.whatFolder", { folder }) : t("m.whatVault");
 		if (!this.beginExclusive()) return;
 		this.setStatus("syncing", t("m.restoring", { what }));
@@ -2609,6 +2643,8 @@ export default class VaultSyncPlugin extends Plugin implements SyncHost {
 			id: "open-repo",
 			name: t("cmd.openRepo"),
 			callback: async () => {
+				const problem = this.configProblem();
+				if (problem) return void new Notice(problem);
 				const repo = await this.gh.getRepo().catch(() => null);
 				if (repo?.html_url) window.open(repo.html_url);
 				else new Notice(t("m.repoNotFound"));
@@ -2733,6 +2769,8 @@ export default class VaultSyncPlugin extends Plugin implements SyncHost {
 	}
 
 	private async showFileHistory(file: TFile) {
+		const problem = this.configProblem();
+		if (problem) return void new Notice(problem);
 		// Shared folders are never encrypted: only the vault's own repository may need unlocking.
 		if (!this.sharedHostOf(file.path) && (await this.needsUnlock())) return;
 		new CommitListModal(this.app, t("m.history", { path: file.path }), async () => {
@@ -2787,6 +2825,8 @@ export default class VaultSyncPlugin extends Plugin implements SyncHost {
 	}
 
 	private async showDeletedFiles() {
+		const problem = this.configProblem();
+		if (problem) return void new Notice(problem);
 		if (await this.needsUnlock()) return;
 		new CommitListModal(this.app, t("m.recentlyDeleted"), async () => {
 			const commits = await this.gh.listCommits(this.settings.branch, vaultCommitsPath(this.settings.repoSubdir), 25);
