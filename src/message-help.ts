@@ -33,6 +33,7 @@ export const HELP_KINDS = [
 	"sha256Repo",
 	"destination",
 	"oldFormat",
+	"badMarker",
 	"generic",
 ] as const;
 
@@ -80,6 +81,7 @@ const KIND_OF: Record<ErrCode, HelpKind> = {
 	oldFormat: "oldFormat",
 	notEncrypted: "otherKey",
 	encryptionOff: "encSetup",
+	badMarker: "badMarker",
 	restorePullOnly: "pullOnly",
 	overwritePullOnly: "pullOnly",
 	tooLarge: "tooLarge",

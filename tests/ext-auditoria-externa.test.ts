@@ -1,10 +1,10 @@
-// Verificação da auditoria externa (EXT-01 a EXT-10): cada teste descreve o comportamento CERTO e hoje
-// falha, porque o problema existe. Estão como `todo`: o node:test mostra a falha sem quebrar a suíte.
-// Ao corrigir um achado, tire o `todo` do teste dele: a partir daí ele vira proteção contra regressão.
+// Auditoria externa (EXT-01 a EXT-10): cada teste descreve o comportamento certo e nasceu falhando. Os
+// corrigidos viraram proteção contra regressão. O EXT-09 fica para depois da 0.1.1 e continua `todo`: o
+// node:test mostra a falha sem quebrar a suíte. Ao corrigir, tire o `todo`.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Codec } from "../src/codec.ts";
-import { b64, createEncryption, EncryptionLayer, unlockEncryption } from "../src/crypto.ts";
+import { b64, createEncryption, EncryptionLayer, MARKER_PATH, MAX_MARKER_BYTES, parseMarker, pickMarker, unlockEncryption } from "../src/crypto.ts";
 import type { EncryptionMeta } from "../src/crypto.ts";
 import { GitHub } from "../src/github.ts";
 import { configPathAllowed, writeBlocked } from "../src/config-guard.ts";
@@ -15,7 +15,7 @@ import type { SharedFolder } from "../src/types.ts";
 import { FakeFS, FakeGitHub, device } from "./support/fakes.ts";
 import { makePlugin } from "./support/plugin-harness.ts";
 
-const todo = (id: string) => ({ todo: `${id}: confirmado, correção ainda não aprovada` });
+const todo = (id: string) => ({ todo: `${id}: confirmado, adiado para depois da 0.1.1` });
 const ab = (s: string) => new TextEncoder().encode(s).buffer as ArrayBuffer;
 const P = ".obsidian/community-plugins.json";
 const UPPER = ".obsidian/COMMUNITY-PLUGINS.JSON";
@@ -250,7 +250,7 @@ test("EXT-03: history from before the upgrade still opens, and restoring it stor
 
 // ---------- EXT-04 (A9 do relatório 002): marcador de criptografia sem validação ----------
 
-test("EXT-04 attack: an absurd iteration count in the marker is refused before deriving the key", todo("EXT-04"), async () => {
+test("EXT-04 attack: an absurd iteration count in the marker is refused before deriving the key", async () => {
 	const { meta } = await createEncryption("a long test passphrase");
 	const real = crypto.subtle.deriveBits;
 	const asked: number[] = [];
@@ -265,6 +265,36 @@ test("EXT-04 attack: an absurd iteration count in the marker is refused before d
 		crypto.subtle.deriveBits = real;
 	}
 	assert.deepEqual(asked.filter((n) => n > 10_000_000), []);
+});
+
+test("EXT-04 attack: every field of the marker is checked before it is used", async () => {
+	const { meta } = await createEncryption("a long test passphrase");
+	const code = (v: unknown) => {
+		try {
+			parseMarker(ab(typeof v === "string" ? v : JSON.stringify(v)));
+			return "ok";
+		} catch (e) {
+			return (e as { code?: string }).code;
+		}
+	};
+	assert.equal(code(meta), "ok");
+	assert.equal(code({ ...meta, v: 1 }), "ok");
+	for (const iterations of [600_000, 5_000_000]) assert.equal(code({ ...meta, iterations }), "ok", String(iterations));
+	for (const iterations of [0, -1, 1.5, 1, 599_999, 5_000_001, 4_294_967_295, "600000", null, undefined, [600_000]]) assert.equal(code({ ...meta, iterations }), "badMarker", String(iterations));
+	for (const salt of ["", "c2FsdA==", "not base64!", 5, null, "A".repeat(200)]) assert.equal(code({ ...meta, salt }), "badMarker", `salt ${String(salt)}`);
+	for (const check of ["", "AAAA", "%%%", 5, null, "A".repeat(400)]) assert.equal(code({ ...meta, check }), "badMarker", `check ${String(check)}`);
+	for (const v of ["", "{", "null", "[]", '"x"', "7"]) assert.equal(code(v), "badMarker", v);
+	assert.equal(code({ ...meta, v: 3 }), "newerFormat", "a newer format asks for an update");
+	assert.equal(code({ ...meta, extra: "x".repeat(MAX_MARKER_BYTES) }), "badMarker", "oversized");
+});
+
+test("EXT-04 attack: a huge marker is refused from the listing, before downloading it", () => {
+	const big = { path: MARKER_PATH, sha: "a".repeat(40), size: 50 * 1024 * 1024 };
+	const bad = (e: unknown) => (e as { code?: string }).code === "badMarker";
+	assert.throws(() => pickMarker([big], "", true), bad);
+	assert.throws(() => pickMarker([big], "Vaults/x", true), bad, "the root copy used for migration too");
+	assert.equal(pickMarker([big], "Vaults/x", false).sha, null, "another vault's marker doesn't stop this one");
+	assert.equal(pickMarker([{ ...big, size: 250 }], "", true).sha, big.sha);
 });
 
 // ---------- EXT-05: sha sem conferência antes da URL ----------

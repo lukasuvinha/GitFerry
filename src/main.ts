@@ -27,7 +27,7 @@ import { SharedFolderHost, sharedFolderPattern } from "./shared.ts";
 import type { HostKind } from "./hosts.ts";
 import { Codec, normalizeSubdir, RepoSubdirLayer, vaultCommitsPath } from "./codec.ts";
 import type { Layer } from "./codec.ts";
-import { b64, EncryptionLayer, unb64 } from "./crypto.ts";
+import { b64, EncryptionLayer, parseMarker, unb64 } from "./crypto.ts";
 import type { EncryptionMeta } from "./crypto.ts";
 import { EncryptionUpgraded, encryptionGuard } from "./encryption.ts";
 import { LfsGuardLayer } from "./lfs-guard.ts";
@@ -1190,7 +1190,7 @@ export default class VaultSyncPlugin extends Plugin implements SyncHost {
 					this.fullScanNeeded = true;
 				}
 			},
-			async (sha) => JSON.parse(new TextDecoder().decode(await this.gh.getBlob(sha))) as EncryptionMeta,
+			async (sha) => parseMarker(await this.gh.getBlob(sha)),
 		)(markerSha);
 
 	progress(text: string) {

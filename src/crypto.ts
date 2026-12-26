@@ -35,19 +35,26 @@ export function markerPathFor(repoSubdir: string): string {
  * vault is encrypted (this device holds its key, or its folder holds encrypted names): a root marker
  * left by another vault in the same repository never locks this one. `legacy` = the root copy was used.
  */
-export function pickMarker(entries: Iterable<{ path: string; sha: string }>, repoSubdir: string, keyHere: boolean): { sha: string | null; legacy: boolean } {
+export function pickMarker(entries: Iterable<{ path: string; sha: string; size?: number }>, repoSubdir: string, keyHere: boolean): { sha: string | null; legacy: boolean } {
 	const own = markerPathFor(repoSubdir);
 	const sub = repoSubdir.replace(/^\/+|\/+$/g, "");
 	let mine: string | null = null;
 	let root: string | null = null;
 	let encryptedNames = false;
+	const sizes = new Map<string, number>();
 	for (const e of entries) {
+		if (e.path === own || e.path === MARKER_PATH) sizes.set(e.sha, e.size ?? 0);
 		if (e.path === own) mine = e.sha;
 		else if (sub && e.path === MARKER_PATH) root = e.sha;
 		else if (sub && e.path.startsWith(`${sub}/e/`)) encryptedNames = true;
 	}
-	if (mine || !sub) return { sha: mine, legacy: false };
-	if (root && (keyHere || encryptedNames)) return { sha: root, legacy: true };
+	// A9: um marcador gigante é recusado pela listagem, antes de baixar (num celular, só baixar já derruba o app).
+	const small = (sha: string) => {
+		if ((sizes.get(sha) ?? 0) > MAX_MARKER_BYTES) throw new SyncError("badMarker");
+		return sha;
+	};
+	if (mine || !sub) return { sha: mine && small(mine), legacy: false };
+	if (root && (keyHere || encryptedNames)) return { sha: small(root), legacy: true };
 	return { sha: null, legacy: false };
 }
 const MAGIC = new Uint8Array([0x56, 0x53, 0x47, 0x31]); // "VSG1"
@@ -216,6 +223,54 @@ export class EncryptionLayer implements Layer {
 	}
 }
 
+/** Tamanho máximo do marcador no repositório; um de verdade tem por volta de 250 bytes. */
+export const MAX_MARKER_BYTES = 4096;
+/**
+ * Faixa de rodadas aceita (A9). O plugin sempre criou com 600 mil: menos que isso só enfraquece a senha.
+ * Acima de 5 milhões o desbloqueio leva vários segundos no computador e muito mais num celular.
+ */
+const MIN_ITERATIONS = ITERATIONS;
+const MAX_ITERATIONS = 5_000_000;
+
+/** base64 bem formado com um número de bytes dentro da faixa. */
+function b64Between(v: unknown, min: number, max: number): boolean {
+	if (typeof v !== "string" || v.length > max * 2) return false;
+	try {
+		const n = unb64(v).length;
+		return n >= min && n <= max;
+	} catch {
+		return false;
+	}
+}
+
+/**
+ * A9/EXT-04: confere o marcador antes de usar qualquer valor dele. Ele vem do repositório sem
+ * criptografia, então quem tem escrita lá escolhe cada campo. Um formato desconhecido é "versão mais
+ * nova" (atualize o plugin); o resto é marcador inválido.
+ */
+export function checkMeta(v: unknown): EncryptionMeta {
+	if (!v || typeof v !== "object" || Array.isArray(v)) throw new SyncError("badMarker");
+	const m = v as Partial<EncryptionMeta>;
+	if ((m.v !== 1 && m.v !== 2) || m.kdf !== "PBKDF2-SHA256") throw new SyncError("newerFormat");
+	const n = m.iterations;
+	if (typeof n !== "number" || !Number.isInteger(n) || n < MIN_ITERATIONS || n > MAX_ITERATIONS) throw new SyncError("badMarker");
+	// O plugin cria um sal de 16 bytes, e o valor de conferência cifrado tem 48.
+	if (!b64Between(m.salt, 16, 64) || !b64Between(m.check, 32, 128)) throw new SyncError("badMarker");
+	return { v: m.v, kdf: m.kdf, iterations: n, salt: m.salt as string, check: m.check as string };
+}
+
+/** O marcador baixado do repositório, lido e conferido. */
+export function parseMarker(data: ArrayBuffer): EncryptionMeta {
+	if (data.byteLength > MAX_MARKER_BYTES) throw new SyncError("badMarker");
+	let v: unknown;
+	try {
+		v = JSON.parse(td.decode(data));
+	} catch {
+		throw new SyncError("badMarker");
+	}
+	return checkMeta(v);
+}
+
 /** New encryption for a repository: random salt, derived key, and the marker to publish. */
 export async function createEncryption(passphrase: string): Promise<{ meta: EncryptionMeta; master: Uint8Array; layer: EncryptionLayer }> {
 	const salt = crypto.getRandomValues(new Uint8Array(16));
@@ -227,7 +282,7 @@ export async function createEncryption(passphrase: string): Promise<{ meta: Encr
 
 /** Unlock an existing encrypted repository. Throws on a wrong passphrase. */
 export async function unlockEncryption(passphrase: string, meta: EncryptionMeta): Promise<{ master: Uint8Array; layer: EncryptionLayer }> {
-	if ((meta.v !== 1 && meta.v !== 2) || meta.kdf !== "PBKDF2-SHA256") throw new SyncError("newerFormat");
+	checkMeta(meta);
 	const master = await deriveMaster(passphrase, unb64(meta.salt), meta.iterations);
 	const layer = await EncryptionLayer.fromMaster(master, meta.v);
 	if (!(await layer.verify(meta))) throw new SyncError("wrongPass");
