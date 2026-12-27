@@ -299,23 +299,22 @@
 	min-width: 0;
 	overflow-wrap: anywhere;
 }
-.vsg-health button {
+.vsg-health button:not(.clickable-icon) {
+	/* Botão do Obsidian (docs/DESIGN.md, D2): cor, espaço interno e canto vêm dele. No computador o canto é
+	   pequeno; no celular é o próprio Obsidian que arredonda bastante, e o tema pode mudar os dois. Aqui só
+	   muda o que a grade precisa: o texto longo quebra de linha, centralizado, e a altura acompanha. */
 	white-space: normal;
 	height: auto;
-	/* Material 3: botões de 40 px de altura e cantos em pílula; texto centralizado que quebra por igual. */
 	min-height: 40px;
-	padding: 6px 16px;
-	border-radius: 20px;
-	line-height: 1.25;
+	border-radius: var(--button-radius);
+	line-height: var(--line-height-tight);
 	text-align: center;
 	justify-content: center;
 }
 .vsg-health button.clickable-icon {
-	/* Botões só de ícone (atualizar, opções): alvo de toque de 40 px, sem moldura. */
+	/* Botões só de ícone (atualizar, opções): o desenho é o do Obsidian; aqui só o alvo de toque. */
 	min-height: 40px;
 	min-width: 40px;
-	padding: 8px;
-	border-radius: 50%;
 	flex: none;
 }
 .vsg-h-status {
@@ -359,7 +358,7 @@
 	width: 100%;
 	margin: 0;
 }
-/* "Sincronizar agora" ocupa a linha inteira: é a ação principal (botão preenchido do Material 3). */
+/* "Sincronizar agora" ocupa a linha inteira: é a ação principal (botão com a cor de destaque, mod-cta). */
 .vsg-h-main > button:first-child {
 	grid-column: 1 / -1;
 }
@@ -397,14 +396,14 @@
 	grid-template-columns: repeat(4, 1fr);
 	margin: var(--size-4-2) 0;
 	border: 1px solid var(--background-modifier-border);
-	border-radius: 20px;
+	border-radius: var(--button-radius);
 	overflow: hidden;
 }
 .vsg-health .vsg-h-filters button {
 	border-radius: 0;
 	box-shadow: none;
 	margin: 0;
-	padding: 6px 4px;
+	padding: var(--size-4-1);
 	min-width: 0;
 	overflow-wrap: anywhere;
 	border-left: 1px solid var(--background-modifier-border);

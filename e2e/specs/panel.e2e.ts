@@ -5,6 +5,7 @@ import { browser } from "@wdio/globals";
 import { describe, it, before } from "mocha";
 import assert from "node:assert/strict";
 import * as path from "node:path";
+import { buttonCorners } from "../support/central.ts";
 import { connectFakeGitHub, remoteWrite, syncNow } from "../support/gitferry.ts";
 
 const LONG_NAME = "Linux Mint - XCSSETCODEGHOST";
@@ -115,6 +116,12 @@ describe("Painel de status: revisão visual", function () {
 			assert.deepEqual(problems, []);
 		});
 	}
+
+	it("D2: botões e filtros têm o mesmo canto de um botão do próprio Obsidian", async function () {
+		const r = await buttonCorners();
+		assert.deepEqual(r.wrong, [], `canto do Obsidian: ${r.native}`);
+		assert.notEqual(r.native, "20px");
+	});
 
 	for (const size of [WIDTHS[0], WIDTHS[2]]) {
 		it(`aviso de versões (${size.name}): cartão à esquerda, um aparelho por linha, versão em chip alinhado à direita`, async function () {

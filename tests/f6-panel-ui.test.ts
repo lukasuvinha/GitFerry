@@ -79,6 +79,6 @@ test("button groups are an even grid (equal columns, same height) that wraps cle
 	const block = (sel: string) => css.slice(css.indexOf(`${sel} {`), css.indexOf("}", css.indexOf(`${sel} {`)));
 	assert.match(block(".vsg-h-actions"), /display: grid/);
 	assert.match(block(".vsg-h-actions"), /repeat\(auto-fill, minmax\(min\(100%, /);
-	assert.match(block(".vsg-health button"), /min-height: 40px/, "Material 3 button height");
+	assert.match(block(".vsg-health button:not(.clickable-icon)"), /min-height: 40px/, "button height");
 	assert.match(css, /\.vsg-h-filters \{[^}]*grid-template-columns: repeat\(4, 1fr\)/, "history filters: one segmented row");
 });
