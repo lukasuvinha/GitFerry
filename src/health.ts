@@ -182,9 +182,9 @@ export class HealthBody {
 	}
 
 	/**
-	 * Aviso de versões diferentes, no padrão de cartão do Material 3: título com ícone, uma frase do que fazer e
-	 * um aparelho por linha (nome à esquerda; versão num chip à direita; "mais antiga"/"mais nova" em texto,
-	 * não só na cor). Este aparelho vem primeiro como referência; depois do mais antigo para o mais novo.
+	 * Aviso de versões diferentes, num cartão com as cores do Obsidian: título com ícone, uma frase do que fazer e
+	 * um aparelho por linha (nome à esquerda; versão em texto à direita; "mais antiga"/"mais nova" em palavras,
+	 * embaixo do nome). Este aparelho vem primeiro como referência; depois do mais antigo para o mais novo.
 	 */
 	private renderVersions(parent: HTMLElement, rows: VersionRow[]) {
 		if (!rows.length) return;
@@ -200,7 +200,7 @@ export class HealthBody {
 			info.createDiv({ cls: "vsg-h-device-name", text: r.name });
 			const state = r.state === "this" ? t("dev.thisDevice") : r.state === "older" ? t("h.versionOlder") : r.state === "newer" ? t("h.versionNewer") : "";
 			if (state) info.createDiv({ cls: "vsg-muted vsg-h-device-meta", text: state });
-			li.createSpan({ cls: "vsg-h-version-chip", text: r.version });
+			li.createSpan({ cls: "vsg-h-version-num", text: r.version });
 		}
 	}
 

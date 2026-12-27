@@ -100,12 +100,12 @@ test("warning rows: no other device with a different version → no rows (no war
 });
 
 // ---- a tela ----
-test("warning card: a list (one device per row), version chip and state label; names only as text", () => {
+test("warning card: a list (one device per row), version number and state label; names only as text", () => {
 	const health = src("src/health.ts");
 	assert.match(health, /versionRows\(sum\.mismatch/);
 	assert.match(health, /vsg-h-versions/);
 	assert.match(health, /createEl\("ul"/);
-	assert.match(health, /vsg-h-version-chip/);
+	assert.match(health, /vsg-h-version-num/);
 	assert.doesNotMatch(health, /h\.versionMismatch"/, "the old one-paragraph warning is gone");
 	assert.doesNotMatch(health, /innerHTML|outerHTML|insertAdjacentHTML/);
 });
@@ -116,9 +116,9 @@ test("warning card: labels exist in every language", () => {
 		assert.doesNotMatch(l, /"h\.versionMismatch"/, `${lang}: old key removed`);
 	}
 });
-test("warning card CSS: left-aligned card, rows aligned, chip does not shrink", () => {
+test("warning card CSS: left-aligned card, rows aligned, version does not shrink", () => {
 	const css = src("styles.css");
 	assert.match(css, /\.vsg-h-versions \{[^}]*text-align: left/);
 	assert.match(css, /\.vsg-h-version-row \{[^}]*display: flex/);
-	assert.match(css, /\.vsg-h-version-chip \{[^}]*flex: none/);
+	assert.match(css, /\.vsg-h-version-num \{[^}]*flex: none/);
 });

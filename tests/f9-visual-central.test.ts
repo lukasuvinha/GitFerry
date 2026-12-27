@@ -29,3 +29,22 @@ test("D2: Central buttons and history filters take their corner from Obsidian, n
 test("D2: icon-only buttons keep Obsidian's own shape", () => {
 	assert.doesNotMatch(rule(".vsg-health button.clickable-icon"), /border-radius|padding/);
 });
+
+// ---- D3: cartão de versões sem chip colorido nem canto fixo ----
+test("D3: the version is plain text (no chip: no border, fill, own font or color)", () => {
+	const health = src("src/health.ts");
+	assert.match(health, /cls: "vsg-h-version-num"/);
+	assert.doesNotMatch(health + css, /vsg-h-version-chip/);
+	for (const m of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+		if (!m[1].includes("vsg-h-version-num")) continue;
+		assert.doesNotMatch(m[2], /border|background|font-family|--text-(accent|warning)|--color-/, m[1].trim());
+	}
+});
+test("D3: the card corner comes from Obsidian's variables", () => {
+	assert.match(rule(".vsg-h-versions"), /border-radius: var\(--radius-l\)/);
+});
+test("D3: older and newer are still told in words, not only by weight", () => {
+	const health = src("src/health.ts");
+	assert.match(health, /t\("h\.versionOlder"\)/);
+	assert.match(health, /t\("h\.versionNewer"\)/);
+});
