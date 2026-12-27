@@ -413,11 +413,48 @@
 /* Linha de aparelho: nome e detalhes à esquerda, o botão de opções à direita, sempre na mesma linha. */
 /* Linha de aparelho (lista do Material 3). O seletor duplo pesa mais que ".vsg-h-row", que vem depois
    com flex-wrap: wrap e, na beta.6, vencia: um nome longo empurrava o ⋮ para baixo. */
+.vsg-h-row.vsg-h-skel,
 .vsg-h-row.vsg-h-device {
 	flex-wrap: nowrap;
 	align-items: center;
 	gap: var(--size-4-2);
 	min-height: 56px;
+}
+/* D6: o espaço da lista enquanto ela carrega (ou se não carregou). O valor vem da última medida neste
+   aparelho (list-reserve.ts); com a lista pronta a variável não existe e a altura é a do conteúdo. */
+.vsg-h-devices {
+	/* No celular a Central é uma coluna flexível, que espreme as seções para caber: "auto" e "flex: none" impedem. */
+	flex: none;
+	min-height: var(--vsg-h-reserve, auto);
+}
+/* Esqueleto: barras paradas no lugar do ícone, do nome e dos detalhes. Sem brilho nem animação. */
+.vsg-h-skel-icon,
+.vsg-h-skel-bar {
+	display: inline-block;
+	background: var(--background-modifier-border);
+	border-radius: var(--radius-s);
+}
+.vsg-h-skel-icon {
+	flex: none;
+	width: var(--icon-size);
+	height: var(--icon-size);
+}
+.vsg-h-skel-bar {
+	width: 45%;
+	line-height: 1;
+}
+.vsg-h-skel-bar.is-short {
+	width: 30%;
+}
+.vsg-h-skel-text {
+	color: transparent;
+	background: var(--background-modifier-border);
+	border-radius: var(--radius-s);
+	user-select: none;
+}
+.vsg-h-skel-foot {
+	align-items: center;
+	min-height: calc(var(--input-height) + 2 * var(--size-4-1));
 }
 .vsg-h-device-icon {
 	display: inline-flex;

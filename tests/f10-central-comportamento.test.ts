@@ -1,0 +1,44 @@
+// Comportamento da Central conforme docs/DESIGN.md (relatório 086): D6 nada pula ao carregar, D8 nomes inteiros,
+// D9 movimento reduzido. As posições reais na tela estão em e2e/specs/central-behavior*.e2e.ts.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { DEFAULT_ROWS, formatReserve, MAX_ROWS, parseReserve, reserveFor } from "../src/list-reserve.ts";
+
+const src = (p: string) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
+/** O CSS sem comentários: um valor citado num comentário não conta como regra. */
+const css = src("styles.css").replace(/\/\*[\s\S]*?\*\//g, "");
+
+// ---- D6: a lista de dispositivos não empurra a tela ----
+test("D6: the space of the last list is kept for the next opening at the same width", () => {
+	const saved = parseReserve(formatReserve({ rows: 3, height: 248, width: 520 }));
+	assert.deepEqual(saved, { rows: 3, height: 248, width: 520 });
+	assert.deepEqual(reserveFor(saved, 520), { rows: 3, height: 248 });
+});
+test("D6: at another width the old height is not used (names wrap differently), only the row count", () => {
+	const saved = { rows: 3, height: 248, width: 520 };
+	assert.deepEqual(reserveFor(saved, 380), { rows: 3, height: 0 });
+	assert.deepEqual(reserveFor(saved, 521), { rows: 3, height: 248 }, "arredondamento de 1px");
+	assert.deepEqual(reserveFor(saved, 0), { rows: 3, height: 248 }, "largura ainda desconhecida");
+});
+test("D6: the first time there is nothing saved: a default number of rows", () => {
+	assert.deepEqual(reserveFor(null, 520), { rows: DEFAULT_ROWS, height: 0 });
+});
+test("D6 bad input: damaged or absurd saved values are ignored, never drawn", () => {
+	for (const raw of [null, "", "x", "null", "[]", "{}", "3", '"a"', '{"rows":"3","height":1,"width":1}', '{"rows":-1,"height":10,"width":10}', '{"rows":2,"height":1e9,"width":10}', '{"rows":1.5,"height":10,"width":10}', '{"rows":2,"height":null,"width":10}'])
+		assert.equal(parseReserve(raw), null, String(raw));
+	assert.equal(parseReserve(JSON.stringify({ rows: 1e6, height: 100, width: 100 }))?.rows, MAX_ROWS, "não desenha um milhão de linhas");
+});
+test("D6: loading is marked busy, the placeholder is hidden from screen readers and never moves", () => {
+	const h = src("src/health.ts");
+	const body = h.slice(h.indexOf("private renderDevicesLoading("), h.indexOf("private renderDevices("));
+	assert.match(body, /"aria-busy", "true"/);
+	assert.match(body, /"aria-hidden": "true"/);
+	for (const m of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) if (m[1].includes("vsg-h-skel")) assert.doesNotMatch(m[2], /animation|gradient|transition/, m[1].trim());
+});
+test("D6: a failed list is said to have failed, never shown as an empty one", () => {
+	const h = src("src/health.ts");
+	assert.match(h, /listCommits\([^)]*\)\.catch\(\(\) => null\)/);
+	assert.match(h, /t\("dev\.notLoaded"\)/);
+	assert.match(h, /t\("dev\.none"\)/);
+});

@@ -1,6 +1,7 @@
 import { apiVersion, debounce, Debouncer, getIcon, normalizePath, Notice, Platform, Plugin, setIcon, TAbstractFile, TFile, TFolder, type WorkspaceLeaf } from "obsidian";
 import { parseDeviceScope } from "./device-scope.ts";
 import { pendingPaths } from "./pending.ts";
+import { formatReserve, parseReserve, type Reserve } from "./list-reserve.ts";
 import { pauseUntilText, readPausedUntil } from "./pause.ts";
 import { GITHUB_API, HOSTS, makeRemote } from "./hosts.ts";
 import type { Remote } from "./remote.ts";
@@ -861,6 +862,15 @@ export default class VaultSyncPlugin extends Plugin implements SyncHost {
 	}
 	setDeviceName(name: string) {
 		this.localSet("device", name);
+	}
+	/** O espaço que a lista de dispositivos ocupou da última vez neste aparelho (list-reserve.ts). */
+	devicesReserve(): Reserve | null {
+		return parseReserve(this.localGet("devicesReserve"));
+	}
+	setDevicesReserve(r: Reserve) {
+		const value = formatReserve(r);
+		// A Central redesenha muitas vezes: só grava quando a medida muda.
+		if (value !== this.localGet("devicesReserve")) this.localSet("devicesReserve", value);
 	}
 	/** Device-local scope: never synced, so each device can choose its own folders and limits. */
 	deviceScope(): DeviceScope {

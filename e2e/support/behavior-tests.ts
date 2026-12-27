@@ -1,0 +1,85 @@
+// Os mesmos testes de D6, D8 e D9 no computador e no celular emulado (central-behavior*.e2e.ts).
+import { browser } from "@wdio/globals";
+import { after, before, it } from "mocha";
+import assert from "node:assert/strict";
+import * as path from "node:path";
+import { commitsFromNow, cutTexts, holdGitHub, moved, overlaps, reduceMotion, releaseGitHub, tops } from "./behavior.ts";
+import { closeCentral, openCentral } from "./central.ts";
+import { connectFakeGitHub, remoteWrite, syncNow } from "./gitferry.ts";
+
+const RESULTS = process.env.E2E_RESULTS ?? path.resolve("e2e/results");
+// O maior nome que a lista aceita (40), sem espaço para quebrar, e um com espaços.
+export const LONG = ["W".repeat(40), "Notebook do trabalho da sala de reuniões"];
+
+export function behaviorTests(where: string): void {
+	const shot = (name: string) => browser.saveScreenshot(path.join(RESULTS, `${name}-${where}.png`));
+	const showDevices = async () => (await browser.$(".vsg-health .vsg-h-devices")).scrollIntoView({ block: "center" });
+
+	before(async function () {
+		await browser.reloadObsidian({ vault: "e2e/vault" });
+		await connectFakeGitHub();
+		await commitsFromNow();
+		await syncNow();
+		await remoteWrite("a.md", "oi\n", LONG[0]);
+		await remoteWrite("b.md", "oi\n", LONG[1], "0.1.1-beta.4");
+		await remoteWrite("c.md", "oi\n", "Tablet");
+		await syncNow();
+	});
+	after(async function () {
+		await reduceMotion(false);
+	});
+
+	it("D6: na primeira vez, um esqueleto ocupa a lista até o GitHub responder", async function () {
+		await holdGitHub();
+		await openCentral();
+		const a = await tops();
+		assert.deepEqual(await overlaps(), [], "carregando");
+		await showDevices();
+		await shot("d6-esqueleto-primeira");
+		await releaseGitHub();
+		const b = await tops();
+		assert.deepEqual(await overlaps(), [], "depois da resposta");
+		assert.equal(a.loading, true, "sem esqueleto ao carregar");
+		assert.equal(b.loading, false);
+		assert.equal(b.devices, 4);
+		await closeCentral();
+	});
+
+	it("D6: nas vezes seguintes nada sai do lugar quando a lista chega", async function () {
+		await holdGitHub();
+		await openCentral();
+		const a = await tops();
+		assert.deepEqual(await overlaps(), [], "carregando");
+		await showDevices();
+		await shot("d6-esqueleto");
+		await releaseGitHub();
+		await shot("d6-lista");
+		const b = await tops();
+		assert.deepEqual(await overlaps(), [], "depois da resposta");
+		assert.equal(a.loading, true);
+		assert.equal(b.devices, 4);
+		assert.deepEqual(moved(a, b), []);
+		await closeCentral();
+	});
+
+	it("D6 (ruim): se o GitHub não responde, a Central diz isso no lugar da lista e os botões não se mexem", async function () {
+		await holdGitHub();
+		await openCentral();
+		const a = await tops();
+		assert.deepEqual(await overlaps(), [], "carregando");
+		await releaseGitHub(true);
+		const b = await tops();
+		assert.deepEqual(await overlaps(), [], "depois da resposta");
+		await showDevices();
+		await shot("d6-erro");
+		assert.equal(a.loading, true);
+		assert.equal(b.loading, false);
+		assert.equal(b.devices, 0);
+		assert.match(await browser.executeObsidian(() => document.querySelector(".vsg-h-devices")?.textContent ?? ""), /couldn't be loaded/);
+		// O aviso de erro do bloco do GitHub é uma linha a mais: só o que vem antes dela é comparado.
+		const until = (t: typeof a) => ({ ...t, items: t.items.slice(0, t.items.findIndex(([n]) => n === "GitHub") + 1) });
+		assert.ok(until(a).items.length > 3);
+		assert.deepEqual(moved(until(a), until(b)), []);
+		await closeCentral();
+	});
+}
