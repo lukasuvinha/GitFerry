@@ -54,6 +54,13 @@ async function layoutProblems(): Promise<string[]> {
 				if (nameEl.getBoundingClientRect().height > lh * 2 + 2) out.push(`${name}: nome com mais de 2 linhas`);
 				if (metaEl.getBoundingClientRect().top < nameEl.getBoundingClientRect().bottom - 1) out.push(`${name}: linha 2 não está embaixo do nome`);
 			}
+			// D4: ícone desenhado no começo da linha, à esquerda do nome.
+			const svg = rowEl.querySelector<SVGElement>(".vsg-h-device-icon svg");
+			if (!svg || !nameEl) out.push(`${name}: sem ícone`);
+			else {
+				const i = svg.getBoundingClientRect();
+				if (i.width < 12 || i.right > nameEl.getBoundingClientRect().left) out.push(`${name}: ícone fora do lugar`);
+			}
 			// O ⋮ é medido mesmo sem a estrutura nova, para o teste também acusar o defeito no painel antigo.
 			const more = rowEl.querySelector<HTMLElement>(".vsg-h-more");
 			if (!more) continue;

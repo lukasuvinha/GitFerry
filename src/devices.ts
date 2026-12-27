@@ -412,6 +412,24 @@ export function deviceLines(row: DeviceRow, staleDays: number, tr: (key: Key, pa
 	return { name: row.name, meta: meta.join(" · ") };
 }
 
+/** Palavras que dizem o tipo do aparelho, na ordem em que valem: "Galaxy Tab" e "Android tablet" são tablets. */
+const DEVICE_KINDS: readonly (readonly [RegExp, string])[] = [
+	[/(?:^|[^a-z])iphone(?![a-z])/i, "smartphone"],
+	[/(?:^|[^a-z])(?:ipad|tablet|tab)(?![a-z])/i, "tablet"],
+	[/(?:^|[^a-z])(?:smartphone|phone|celular|android|pixel|galaxy)(?![a-z])/i, "smartphone"],
+	[/(?:^|[^a-z])(?:macbook|notebook|laptop|chromebook)(?![a-z])/i, "laptop"],
+	[/(?:^|[^a-z])(?:linux|windows|mac|imac|pc|desktop)(?![a-z])/i, "monitor"],
+];
+
+/**
+ * O ícone de uma linha da lista de dispositivos (docs/DESIGN.md, D4). Os commits só trazem o nome e a versão,
+ * então o tipo sai do nome: os nomes padrão do plugin ("Android", "Linux", "Windows"…) e as palavras comuns.
+ * Um nome que não diz nada ganha o ícone neutro: é melhor não dizer do que dizer errado.
+ */
+export function deviceIcon(name: string): string {
+	return DEVICE_KINDS.find(([re]) => re.test(name))?.[1] ?? "monitor-smartphone";
+}
+
 // ---------- aviso de versões diferentes ----------
 
 const NUM = "(0|[1-9][0-9]*)";

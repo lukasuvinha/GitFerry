@@ -3,6 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { deviceIcon } from "../src/devices.ts";
 
 const src = (p: string) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
 /** O CSS sem comentários: um valor citado num comentário não conta como regra. */
@@ -47,4 +48,27 @@ test("D3: older and newer are still told in words, not only by weight", () => {
 	const health = src("src/health.ts");
 	assert.match(health, /t\("h\.versionOlder"\)/);
 	assert.match(health, /t\("h\.versionNewer"\)/);
+});
+
+// ---- D4: ícone no começo de cada aparelho ----
+test("D4: the icon follows the kind of device named", () => {
+	const cases: [string, string][] = [
+		["Android", "smartphone"], ["Galaxy S25", "smartphone"], ["iPhone/iPad", "smartphone"], ["Meu celular", "smartphone"], ["Pixel 9", "smartphone"], ["Phone", "smartphone"],
+		["iPad", "tablet"], ["Android tablet", "tablet"], ["Galaxy Tab S9", "tablet"], ["Tablet antigo", "tablet"],
+		["MacBook Air", "laptop"], ["Notebook-do-trabalho-X-999", "laptop"], ["Dell Laptop", "laptop"],
+		["Linux", "monitor"], ["Linux Mint - XCSSETCODEGHOST", "monitor"], ["Windows", "monitor"], ["Mac", "monitor"], ["PC da sala", "monitor"],
+	];
+	for (const [name, icon] of cases) assert.equal(deviceIcon(name), icon, name);
+});
+test("D4 bad input: a name that says nothing gets the neutral icon, never a guess", () => {
+	for (const name of ["", "   ", "Lukas", "E2E", "Device", "Macarena", "Tabela", "epc", "phonetics", "\u0000<img>", "constructor", "書斎"]) assert.equal(deviceIcon(name), "monitor-smartphone", JSON.stringify(name));
+	assert.equal(deviceIcon("x".repeat(100_000)), "monitor-smartphone");
+});
+test("D4: every device row starts with an icon that screen readers skip", () => {
+	const h = src("src/health.ts");
+	const body = h.slice(h.indexOf("private deviceRow("), h.indexOf("private renderPendingFiles("));
+	assert.match(body, /setIcon\(el\.createSpan\(\{ cls: "vsg-h-device-icon", attr: \{ "aria-hidden": "true" \} \}\), deviceIcon\(row\.name\)\)/);
+	assert.ok(body.indexOf("vsg-h-device-icon") < body.indexOf("vsg-h-device-info"), "o ícone vem antes do nome");
+	assert.match(rule(".vsg-h-device-icon"), /flex: none/);
+	assert.match(rule(".vsg-h-device-icon"), /color: var\(--icon-color\)/);
 });

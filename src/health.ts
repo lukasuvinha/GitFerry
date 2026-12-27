@@ -12,7 +12,7 @@ import { causeKey, filterRuns, fixButtonKey, issueNotice, lastRunView, nowState,
 import { errorCodeOf, helpFor, helpKind } from "./message-help.ts";
 import type { Key } from "./i18n.ts";
 import type { SyncRun } from "./sync-runs.ts";
-import { DEFAULT_DEVICE_LIST, deviceLines, deviceMenu, versionRows, type VersionRow, hideDevice, joinLooksWrong, mergeDevice, nameOrder, readDeviceList, seenFromCommits, setStaleDays, showDevice, STALE_CHOICES, summarizeDevices, unmergeDevice, type DeviceList, type DeviceRow, type DeviceSummary, type SeenDevice } from "./devices.ts";
+import { DEFAULT_DEVICE_LIST, deviceIcon, deviceLines, deviceMenu, versionRows, type VersionRow, hideDevice, joinLooksWrong, mergeDevice, nameOrder, readDeviceList, seenFromCommits, setStaleDays, showDevice, STALE_CHOICES, summarizeDevices, unmergeDevice, type DeviceList, type DeviceRow, type DeviceSummary, type SeenDevice } from "./devices.ts";
 
 export const HEALTH_VIEW = "gitferry-health";
 
@@ -243,6 +243,8 @@ export class HealthBody {
 		// Lista do Material 3: linha 1 só o nome (até 2 linhas), linha 2 versão + último sync; o ⋮ fica fixo
 		// à direita, centralizado, qualquer que seja o tamanho do nome (ver .vsg-h-row.vsg-h-device no CSS).
 		const lines = deviceLines(row, list.staleDays, t, ago(row.ts));
+		// Só enfeite para quem vê a tela: o nome ao lado já diz o que é, então o leitor de tela pula o ícone.
+		setIcon(el.createSpan({ cls: "vsg-h-device-icon", attr: { "aria-hidden": "true" } }), deviceIcon(row.name));
 		const info = el.createDiv({ cls: "vsg-h-device-info" });
 		info.createDiv({ cls: "vsg-h-device-name", text: lines.name });
 		info.createDiv({ cls: "vsg-muted vsg-h-device-meta", text: lines.meta });
