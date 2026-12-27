@@ -18,6 +18,11 @@
 - *Make this device match the repository* moves a local file to the trash only after the repository's version was downloaded and opened.
 - **A device no longer shows up under another device's name.** One tap on *Join with…* on the phone could join two different devices, and the computer then called itself by the phone's name. The device you are using now always shows its own name, *Join with…* asks first and warns when both devices are in use, and a wrong join already saved is not followed: the status panel shows the devices apart, with a *Separate* button.
 
+**Status panel**
+- **It looks like the rest of Obsidian.** Buttons and history filters use Obsidian's own shape and size, so they follow your theme. In the different-versions warning, the version is plain text instead of a colored tag.
+- **Each device has an icon:** phone, tablet, laptop or computer, read from its name. A name that doesn't say gets a neutral icon.
+- **Easier to tap on phones and tablets.** Every button in the status panel, the device list and the custom pause window is at least 48 px tall (it was 40).
+
 ## 0.1.1-beta.13 (2026-12-25)
 
 > **Beta (pre-release).** Keep a backup of your vault and try it on a test vault first.

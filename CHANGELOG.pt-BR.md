@@ -18,6 +18,11 @@
 - *Igualar este dispositivo ao repositório* só manda um arquivo local para a lixeira depois de baixar e abrir a versão do repositório.
 - **Um aparelho não aparece mais com o nome de outro.** Um toque em *Juntar com…* no celular podia juntar dois aparelhos diferentes, e o computador passava a se chamar pelo nome do celular. O aparelho que você está usando agora aparece sempre com o próprio nome, *Juntar com…* pergunta antes e avisa quando os dois estão em uso, e uma junção errada já gravada não é seguida: o painel de status mostra os aparelhos separados, com o botão *Separar*.
 
+**Painel de status**
+- **Com a cara do resto do Obsidian.** Os botões e os filtros do histórico usam a forma e o tamanho do próprio Obsidian, então acompanham o seu tema. No aviso de versões diferentes, a versão é texto simples, em vez de uma etiqueta colorida.
+- **Cada aparelho tem um ícone:** celular, tablet, notebook ou computador, tirado do nome. Um nome que não diz ganha um ícone neutro.
+- **Mais fácil de tocar no celular e no tablet.** Todo botão do painel de status, da lista de dispositivos e da janela de pausa personalizada tem pelo menos 48 px de altura (eram 40).
+
 ## 0.1.1-beta.13 (2026-12-25)
 
 > **Beta (pre-release).** Faça backup do seu cofre e teste antes num cofre de teste.
