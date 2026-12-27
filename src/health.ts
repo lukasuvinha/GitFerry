@@ -305,7 +305,7 @@ export class HealthBody {
 		const names = [...sum.active, ...sum.hidden].map((r) => r.name);
 		const ignored = sum.ignored.map((j) => j.name);
 		const el = parent.createDiv({ cls: "vsg-h-row vsg-h-device" });
-		// Lista do Material 3: linha 1 só o nome (até 2 linhas), linha 2 versão + último sync; o ⋮ fica fixo
+		// Lista do Material 3: linha 1 só o nome, inteiro, linha 2 versão + último sync; o ⋮ fica fixo
 		// à direita, centralizado, qualquer que seja o tamanho do nome (ver .vsg-h-row.vsg-h-device no CSS).
 		const lines = deviceLines(row, list.staleDays, t, ago(row.ts));
 		// Só enfeite para quem vê a tela: o nome ao lado já diz o que é, então o leitor de tela pula o ícone.

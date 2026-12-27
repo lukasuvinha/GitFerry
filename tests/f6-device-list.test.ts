@@ -1,6 +1,6 @@
 // Lista de dispositivos no padrão de lista do Material 3 (pedido do Lukas, captura da beta.6: o nome
 // "Linux Mint - XCSSETCODEGHOST" empurrava o botão ⋮ para baixo):
-// linha 1 só o nome (até 2 linhas), linha 2 versão + último sync ("0.1.1-beta.4 · há 20 h"), ⋮ fixo à direita.
+// linha 1 só o nome (inteiro desde o D8 do relatório 086; antes, até 2 linhas), linha 2 versão + último sync ("0.1.1-beta.4 · há 20 h"), ⋮ fixo à direita.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -26,7 +26,7 @@ test("device lines: joined names and hidden reasons stay on line 2, after the sy
 test("device lines bad input: no version (old plugin) shows only the sync time", () => {
 	assert.equal(deviceLines(row({ version: null }), 30, tr, "há 1 h").meta, "há 1 h");
 });
-test("device lines bad input: a very long name is kept whole (CSS cuts it to 2 lines, the full name stays for screen readers)", () => {
+test("device lines bad input: a very long name is kept whole (the row wraps it, never cuts it)", () => {
 	const long = "Linux Mint - XCSSETCODEGHOST-" + "X".repeat(80);
 	assert.equal(deviceLines(row({ name: long }), 30, tr, "há 1 h").name, long);
 });
@@ -42,7 +42,7 @@ test("device row: name and details are separate elements; the ⋮ never wraps be
 	assert.match(css, /\.vsg-h-row\.vsg-h-device \{[^}]*flex-wrap: nowrap/);
 	assert.match(css, /\.vsg-h-row\.vsg-h-device \{[^}]*align-items: center/);
 	assert.match(css, /\.vsg-h-device-info \{[^}]*flex: 1 1 0/);
-	assert.match(css, /\.vsg-h-device-name \{[^}]*-webkit-line-clamp: 2/);
+	assert.match(css, /\.vsg-h-device-name \{[^}]*overflow-wrap: anywhere/);
 	assert.match(css, /\.vsg-h-more \{[^}]*flex: none/);
 });
 

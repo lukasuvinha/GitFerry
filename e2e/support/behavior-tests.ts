@@ -8,8 +8,8 @@ import { closeCentral, openCentral } from "./central.ts";
 import { connectFakeGitHub, remoteWrite, syncNow } from "./gitferry.ts";
 
 const RESULTS = process.env.E2E_RESULTS ?? path.resolve("e2e/results");
-// O maior nome que a lista aceita (40), sem espaço para quebrar, e um com espaços.
-export const LONG = ["W".repeat(40), "Notebook do trabalho da sala de reuniões"];
+// O maior nome que a lista guarda (LIMITS.name = 64), sem espaço para quebrar, e um com espaços.
+const LONG = ["W".repeat(64), "Notebook do trabalho da sala de reuniões"];
 
 export function behaviorTests(where: string): void {
 	const shot = (name: string) => browser.saveScreenshot(path.join(RESULTS, `${name}-${where}.png`));
@@ -80,6 +80,26 @@ export function behaviorTests(where: string): void {
 		const until = (t: typeof a) => ({ ...t, items: t.items.slice(0, t.items.findIndex(([n]) => n === "GitHub") + 1) });
 		assert.ok(until(a).items.length > 3);
 		assert.deepEqual(moved(until(a), until(b)), []);
+		await closeCentral();
+	});
+
+	it("D8: nomes de até 64 caracteres aparecem inteiros na lista e no aviso de versões, com o ⋮ no lugar", async function () {
+		await openCentral();
+		await browser.waitUntil(async () => (await tops()).devices === 4, { timeout: 10_000 });
+		await showDevices();
+		await shot("d8-nomes");
+		assert.deepEqual(await cutTexts(), []);
+		assert.deepEqual(await overlaps(), []);
+		const shown = await browser.executeObsidian(() => ({
+			names: [...document.querySelectorAll(".vsg-health .vsg-h-device-name")].map((e) => e.textContent),
+			more: [...document.querySelectorAll<HTMLElement>(".vsg-h-device")].flatMap((row) => {
+				const b = row.querySelector<HTMLElement>(".vsg-h-more")?.getBoundingClientRect();
+				const r = row.getBoundingClientRect();
+				return b && (Math.abs(b.right - r.right) > 2 || Math.abs(b.top + b.height / 2 - r.top - r.height / 2) > 3) ? [row.textContent] : [];
+			}),
+		}));
+		for (const n of LONG) assert.equal(shown.names.filter((x) => x === n).length, 2, `${n}: na lista e no aviso`);
+		assert.deepEqual(shown.more, [], "⋮ fora do lugar");
 		await closeCentral();
 	});
 }

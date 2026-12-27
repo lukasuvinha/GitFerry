@@ -3,6 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { cleanName, LIMITS } from "../src/devices.ts";
 import { DEFAULT_ROWS, formatReserve, MAX_ROWS, parseReserve, reserveFor } from "../src/list-reserve.ts";
 
 const src = (p: string) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
@@ -41,4 +42,19 @@ test("D6: a failed list is said to have failed, never shown as an empty one", ()
 	assert.match(h, /listCommits\([^)]*\)\.catch\(\(\) => null\)/);
 	assert.match(h, /t\("dev\.notLoaded"\)/);
 	assert.match(h, /t\("dev\.none"\)/);
+});
+
+// ---- D8: nomes inteiros, sem corte mudo ----
+test("D8: nothing in the stylesheet cuts a name with an ellipsis or a line limit", () => {
+	assert.doesNotMatch(css, /line-clamp|text-overflow/);
+	assert.match(css, /\.vsg-h-device-name \{[^}]*overflow-wrap: anywhere/);
+});
+test("D8: the device name field stops at the length the list keeps, instead of cutting it later without saying", () => {
+	for (const f of ["src/settings-tab.ts", "src/wizard.ts"]) {
+		const s = src(f);
+		const at = s.indexOf(".setValue(p.deviceName())");
+		assert.ok(at > 0, f);
+		assert.match(s.slice(at - 250, at + 250), /inputEl\.maxLength = LIMITS\.name/, f);
+	}
+	assert.equal(cleanName("x".repeat(LIMITS.name)).length, LIMITS.name);
 });

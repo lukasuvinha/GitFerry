@@ -397,7 +397,7 @@ export function deviceMenu(row: DeviceRow, names: readonly string[]): DeviceMenu
 
 /**
  * O texto de uma linha da lista de dispositivos, no padrão de lista do Material 3: a linha 1 é só o nome
- * (a tela corta em 2 linhas) e a linha 2 junta o resto, começando por versão e último sync
+ * (inteiro, quebrando linha se precisar) e a linha 2 junta o resto, começando por versão e último sync
  * ("0.1.1-beta.4 · há 20 h"). "Este dispositivo" vai na linha 2 para o nome nunca ficar mais comprido.
  * `tr` é o tradutor e `agoText` o "há quanto tempo" já formatado: assim a função fica pura e testável.
  */

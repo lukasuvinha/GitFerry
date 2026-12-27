@@ -465,14 +465,9 @@
 	flex: 1 1 0;
 	min-width: 0;
 }
-/* Linha 1: só o nome, no máximo 2 linhas; o resto é cortado com reticências (o texto inteiro continua
-   no elemento, então o leitor de tela lê o nome todo). */
+/* Linha 1: só o nome, sempre inteiro (D8): quebra em quantas linhas precisar. No celular não há mouse para
+   mostrar uma dica, então cortar com reticências esconderia o fim do nome. O máximo é 64 letras (devices.ts). */
 .vsg-h-device-name {
-	display: -webkit-box;
-	-webkit-box-orient: vertical;
-	-webkit-line-clamp: 2;
-	line-clamp: 2;
-	overflow: hidden;
 	overflow-wrap: anywhere;
 }
 .vsg-h-device-meta {

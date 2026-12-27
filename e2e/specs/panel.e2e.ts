@@ -43,15 +43,14 @@ async function layoutProblems(): Promise<string[]> {
 			for (const [top, hs] of byRow) if (new Set(hs).size > 1) out.push(`${g.className}: alturas diferentes na linha ${top}`);
 			if (g.classList.contains("vsg-h-filters") && byRow.size !== 1) out.push("filtros do histórico em mais de uma linha");
 		}
-		// Lista de dispositivos: ⋮ fixo à direita e centralizado na linha, nome em no máximo 2 linhas.
+		// Lista de dispositivos: ⋮ fixo à direita e centralizado na linha, nome inteiro (D8).
 		for (const rowEl of view.querySelectorAll<HTMLElement>(".vsg-h-device")) {
 			const nameEl = rowEl.querySelector<HTMLElement>(".vsg-h-device-name");
 			const metaEl = rowEl.querySelector<HTMLElement>(".vsg-h-device-meta");
 			const name = nameEl?.textContent ?? (rowEl.textContent ?? "?").slice(0, 40);
 			if (!nameEl || !metaEl) out.push(`${name}: sem linha 1/linha 2`);
 			else {
-				const lh = parseFloat(getComputedStyle(nameEl).lineHeight) || 24;
-				if (nameEl.getBoundingClientRect().height > lh * 2 + 2) out.push(`${name}: nome com mais de 2 linhas`);
+				if (nameEl.scrollHeight > nameEl.clientHeight + 1 || nameEl.scrollWidth > nameEl.clientWidth + 1) out.push(`${name}: nome cortado`);
 				if (metaEl.getBoundingClientRect().top < nameEl.getBoundingClientRect().bottom - 1) out.push(`${name}: linha 2 não está embaixo do nome`);
 			}
 			// D4: ícone desenhado no começo da linha, à esquerda do nome.
@@ -152,7 +151,6 @@ describe("Painel de status: revisão visual", function () {
 					const info = li.querySelector<HTMLElement>(".vsg-h-device-info")!.getBoundingClientRect();
 					const name = li.querySelector<HTMLElement>(".vsg-h-device-name")!;
 					const row = li.getBoundingClientRect();
-					const lh = parseFloat(getComputedStyle(name).lineHeight) || 24;
 					return {
 						name: name.textContent ?? "",
 						meta: li.querySelector(".vsg-h-device-meta")?.textContent ?? "",
@@ -161,7 +159,7 @@ describe("Painel de status: revisão visual", function () {
 						numCenter: Math.round(num.top + num.height / 2 - (row.top + row.height / 2)),
 						overlap: info.right > num.left + 1,
 						top: Math.round(row.top),
-						nameLines: Math.round(name.getBoundingClientRect().height / lh),
+						nameCut: name.scrollHeight > name.clientHeight + 1 || name.scrollWidth > name.clientWidth + 1,
 						left: Math.round(info.left - box.left),
 					};
 				});
@@ -196,7 +194,7 @@ describe("Painel de status: revisão visual", function () {
 			for (const x of r.rows) {
 				assert.ok(Math.abs(x.numCenter) <= 2, `${x.name}: versão centralizada na linha (${x.numCenter})`);
 				assert.equal(x.overlap, false, `${x.name}: nome não passa por baixo da versão`);
-				assert.ok(x.nameLines <= 2, `${x.name}: nome em no máximo 2 linhas`);
+				assert.equal(x.nameCut, false, `${x.name}: nome inteiro`);
 			}
 			// D3: a versão é texto, sem moldura nem fundo de chip.
 			const boxed = await browser.executeObsidian(() =>
