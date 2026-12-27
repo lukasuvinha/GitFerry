@@ -16,6 +16,7 @@
 
 **Correções**
 - *Igualar este dispositivo ao repositório* só manda um arquivo local para a lixeira depois de baixar e abrir a versão do repositório.
+- **Um aparelho não aparece mais com o nome de outro.** Um toque em *Juntar com…* no celular podia juntar dois aparelhos diferentes, e o computador passava a se chamar pelo nome do celular. O aparelho que você está usando agora aparece sempre com o próprio nome, *Juntar com…* pergunta antes e avisa quando os dois estão em uso, e uma junção errada já gravada não é seguida: o painel de status mostra os aparelhos separados, com o botão *Separar*.
 
 ## 0.1.1-beta.13 (2026-12-25)
 

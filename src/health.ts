@@ -12,7 +12,7 @@ import { causeKey, filterRuns, fixButtonKey, issueNotice, lastRunView, nowState,
 import { errorCodeOf, helpFor, helpKind } from "./message-help.ts";
 import type { Key } from "./i18n.ts";
 import type { SyncRun } from "./sync-runs.ts";
-import { DEFAULT_DEVICE_LIST, deviceLines, deviceMenu, versionRows, type VersionRow, hideDevice, mergeDevice, readDeviceList, seenFromCommits, setStaleDays, showDevice, STALE_CHOICES, summarizeDevices, unmergeDevice, type DeviceList, type DeviceRow, type SeenDevice } from "./devices.ts";
+import { DEFAULT_DEVICE_LIST, deviceLines, deviceMenu, versionRows, type VersionRow, hideDevice, joinLooksWrong, mergeDevice, nameOrder, readDeviceList, seenFromCommits, setStaleDays, showDevice, STALE_CHOICES, summarizeDevices, unmergeDevice, type DeviceList, type DeviceRow, type DeviceSummary, type SeenDevice } from "./devices.ts";
 
 export const HEALTH_VIEW = "gitferry-health";
 
@@ -58,7 +58,7 @@ export class HealthBody {
 	private plugin: VaultSyncPlugin;
 	readonly app: App;
 	readonly contentEl: HTMLElement;
-	private remoteInfo: { ahead: boolean | null; budget: string; devices: SeenDevice[]; deviceList: DeviceList; error?: string } | null = null;
+	private remoteInfo: { ahead: boolean | null; budget: string; devices: SeenDevice[]; deviceOrder: string[]; deviceList: DeviceList; error?: string } | null = null;
 	/** "Mostrar escondidos" da lista de dispositivos; vale enquanto o painel estiver aberto. */
 	private hiddenDevicesOpen = false;
 	private loadingRemote = false;
@@ -104,10 +104,11 @@ export class HealthBody {
 				ahead: head ? head !== p.state.head : null,
 				budget: rl ? t("h.budgetValue", { left: rl.remaining, limit: rl.limit, time: new Date(rl.reset * 1000).toLocaleTimeString() }) : t("h.unknown"),
 				devices: seenFromCommits(commits),
+				deviceOrder: nameOrder(commits),
 				deviceList,
 			};
 		} catch (e) {
-			this.remoteInfo = { ahead: null, budget: t("h.unknown"), devices: [], deviceList: DEFAULT_DEVICE_LIST, error: localizeError(e, p.hostLabel()) };
+			this.remoteInfo = { ahead: null, budget: t("h.unknown"), devices: [], deviceOrder: [], deviceList: DEFAULT_DEVICE_LIST, error: localizeError(e, p.hostLabel()) };
 		} finally {
 			this.loadingRemote = false;
 			this.render();
@@ -152,21 +153,21 @@ export class HealthBody {
 	 * fechada, com a contagem sempre visível, para ninguém esconder um aparelho sem que isso apareça.
 	 * As escolhas vão para .vault-sync/devices.json e valem em todos os aparelhos (src/devices.ts).
 	 */
-	private renderDevices(seen: SeenDevice[], list: DeviceList) {
+	private renderDevices(seen: SeenDevice[], list: DeviceList, order: string[]) {
 		const p = this.plugin;
 		const mine = p.pluginVersion;
-		const sum = summarizeDevices(seen, list, { now: Date.now(), thisDevice: p.deviceName(), myVersion: mine });
+		const sum = summarizeDevices(seen, list, { now: Date.now(), thisDevice: p.deviceName(), myVersion: mine, order });
 		const s = this.section(t("health.devices"), "monitor-smartphone");
 		this.renderVersions(s, versionRows(sum.mismatch, sum.active.find((r) => r.thisDevice)?.name ?? p.deviceName(), mine));
-		const names = [...sum.active, ...sum.hidden].map((r) => r.name);
-		for (const row of sum.active) this.deviceRow(s, row, list, names);
+		this.renderWrongJoins(s, sum);
+		for (const row of sum.active) this.deviceRow(s, row, list, sum, order);
 
 		if (sum.hidden.length) {
 			const box = s.createEl("details", { cls: "vsg-h-pending" });
 			if (this.hiddenDevicesOpen) box.open = true;
 			box.addEventListener("toggle", () => (this.hiddenDevicesOpen = box.open));
 			box.createEl("summary", { text: t("dev.hiddenN", { n: sum.hidden.length }) });
-			for (const row of sum.hidden) this.deviceRow(box, row, list, names);
+			for (const row of sum.hidden) this.deviceRow(box, row, list, sum, order);
 		}
 
 		// Quantos dias sem sync escondem um aparelho (mesma escolha em todos os aparelhos).
@@ -203,8 +204,41 @@ export class HealthBody {
 		}
 	}
 
-	private deviceRow(parent: HTMLElement, row: DeviceRow, list: DeviceList, names: string[]) {
+	/**
+	 * Junção gravada entre dois aparelhos em uso (083): a lista já os mostra separados, e o cartão diz por quê e
+	 * oferece Separar. Nada é apagado do arquivo sem esse toque.
+	 */
+	private renderWrongJoins(parent: HTMLElement, sum: DeviceSummary) {
+		if (!sum.ignored.length) return;
 		const p = this.plugin;
+		const card = parent.createDiv({ cls: "vsg-h-versions vsg-h-wrongjoin", attr: { role: "status" } });
+		const head = card.createDiv({ cls: "vsg-h-versions-head" });
+		setIcon(head.createSpan({ cls: "vsg-h-versions-icon", attr: { "aria-hidden": "true" } }), "alert-triangle");
+		head.createDiv({ cls: "vsg-h-versions-title", text: t("dev.wrongJoinTitle") });
+		card.createDiv({ cls: "vsg-muted vsg-h-versions-hint", text: t("dev.wrongJoinHint") });
+		const ul = card.createEl("ul", { cls: "vsg-h-versions-list" });
+		for (const j of sum.ignored) {
+			const li = ul.createEl("li", { cls: "vsg-h-version-row" });
+			li.createDiv({ cls: "vsg-h-device-info", text: `${j.name} → ${j.target}` });
+			this.button(li, t("dev.unmerge", { name: j.name }), () => p.updateDevices((l) => unmergeDevice(l, j.name)));
+		}
+	}
+
+	/** Juntar vale em todos os aparelhos e já foi tocado sem querer (083): pergunta antes, e avisa se parecem dois. */
+	private async joinDevice(row: DeviceRow, target: string, sum: DeviceSummary, order: string[]) {
+		const other = [...sum.active, ...sum.hidden].find((r) => r.name === target);
+		const wrong = joinLooksWrong(order, [row.name, ...row.aka], [target, ...(other?.aka ?? [])]);
+		const names = { from: row.name, to: target };
+		const body = wrong ? `${t("dev.joinBoth", names)} ${t("dev.joinBody", names)}` : t("dev.joinBody", names);
+		if (!(await confirmPlan(this.app, t("dev.joinTitle", names), body, [], wrong ? t("dev.joinAnyway") : t("dev.join"), wrong))) return;
+		const ignored = sum.ignored.map((j) => j.name);
+		await this.plugin.updateDevices((l) => mergeDevice(l, row.name, target, { ignored, confirmed: wrong }));
+	}
+
+	private deviceRow(parent: HTMLElement, row: DeviceRow, list: DeviceList, sum: DeviceSummary, order: string[]) {
+		const p = this.plugin;
+		const names = [...sum.active, ...sum.hidden].map((r) => r.name);
+		const ignored = sum.ignored.map((j) => j.name);
 		const el = parent.createDiv({ cls: "vsg-h-row vsg-h-device" });
 		// Lista do Material 3: linha 1 só o nome (até 2 linhas), linha 2 versão + último sync; o ⋮ fica fixo
 		// à direita, centralizado, qualquer que seja o tamanho do nome (ver .vsg-h-row.vsg-h-device no CSS).
@@ -224,10 +258,10 @@ export class HealthBody {
 			const menu = new Menu();
 			for (const it of items) {
 				menu.addItem((mi) => {
-					if (it.kind === "hide") mi.setTitle(t("dev.hide")).setIcon("eye-off").onClick(() => void p.updateDevices((l) => hideDevice(l, row.name)));
-					else if (it.kind === "show") mi.setTitle(t("dev.show")).setIcon("eye").onClick(() => void p.updateDevices((l) => showDevice(l, row.name)));
-					else if (it.kind === "merge") mi.setTitle(t("dev.mergeWith", { name: it.target })).setIcon("merge").onClick(() => void p.updateDevices((l) => mergeDevice(l, row.name, it.target)));
-					else mi.setTitle(t("dev.unmerge", { name: it.target })).setIcon("split").onClick(() => void p.updateDevices((l) => unmergeDevice(l, it.target)));
+					if (it.kind === "hide") mi.setTitle(t("dev.hide")).setIcon("eye-off").onClick(() => void p.updateDevices((l) => hideDevice(l, row.name, ignored)));
+					else if (it.kind === "show") mi.setTitle(t("dev.show")).setIcon("eye").onClick(() => void p.updateDevices((l) => showDevice(l, row.name, ignored)));
+					else if (it.kind === "merge") mi.setTitle(t("dev.mergeWith", { name: it.target })).setIcon("merge").onClick(() => void this.joinDevice(row, it.target, sum, order));
+					else mi.setTitle(t("dev.unmerge", { name: it.target })).setIcon("split").onClick(() => void p.updateDevices((l) => unmergeDevice(l, it.target, p.deviceName())));
 				});
 			}
 			// Pelo teclado (Enter/Espaço) não há posição do mouse: abre logo abaixo do botão.
@@ -477,7 +511,7 @@ export class HealthBody {
 		this.renderSkipped();
 
 		// ---- devices ----
-		if (this.remoteInfo?.devices.length) this.renderDevices(this.remoteInfo.devices, this.remoteInfo.deviceList);
+		if (this.remoteInfo?.devices.length) this.renderDevices(this.remoteInfo.devices, this.remoteInfo.deviceList, this.remoteInfo.deviceOrder);
 
 		// ---- GitHub ----
 		const gh = this.section(p.hostLabel(), "server");

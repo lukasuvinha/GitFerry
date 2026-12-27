@@ -231,4 +231,78 @@ describe("Painel de status: revisão visual", function () {
 		assert.ok(items.includes("Join with E2E"), JSON.stringify(items));
 		assert.ok(items.includes(`Join with ${LONG_NAME}`), JSON.stringify(items));
 	});
+
+	// Relatório 083: um "Juntar com…" sem confirmação, no celular, fez o PC se chamar "Galaxy S25".
+	const deviceNames = () => browser.executeObsidian(() => [...document.querySelectorAll(".vsg-h-device .vsg-h-device-name")].map((e) => e.textContent ?? ""));
+	const aliases = () =>
+		browser.executeObsidian(async () => {
+			// eslint-disable-next-line @typescript-eslint/no-explicit-any
+			const gh = (globalThis as any).__gh;
+			const data = await gh.getFileAt(".vault-sync/devices.json", gh.refs.get("main")).catch(() => null);
+			return data ? (JSON.parse(new TextDecoder().decode(data)).aliases as Record<string, string>) : {};
+		});
+	/** ⋮ da linha do aparelho → "Join with <target>"; devolve o texto da janela que pergunta. */
+	async function openJoin(name: string, target: string): Promise<string> {
+		const idx = (await deviceNames()).indexOf(name);
+		await (await browser.$$(".vsg-h-device"))[idx].$(".vsg-h-more").click();
+		await browser.$(".menu").waitForDisplayed({ timeout: 5000 });
+		await browser.$(`//div[contains(@class,"menu-item-title")][text()="Join with ${target}"]`).click();
+		await browser.$(".modal").waitForDisplayed({ timeout: 5000 });
+		return browser.executeObsidian(() => document.querySelector(".modal")?.textContent ?? "");
+	}
+	const press = (text: string) => browser.$(`//div[contains(@class,"modal")]//button[text()="${text}"]`).click();
+
+	it("juntar pergunta antes, e Cancelar não muda nada", async function () {
+		const text = await openJoin(OLD_DEVICE, "Phone");
+		assert.match(text, /Join Tablet antigo with Phone\?/);
+		assert.doesNotMatch(text, /taking turns/);
+		await press("Cancel");
+		await browser.pause(500);
+		assert.deepEqual(await aliases(), {});
+	});
+
+	it("dois aparelhos em uso: juntar avisa; a junção já gravada é ignorada, com aviso e Separar", async function () {
+		for (const i of [1, 2]) {
+			await remoteWrite(`s25-${i}.md`, "a\n", "Galaxy S25");
+			await remoteWrite(`mint-${i}.md`, "b\n", "Linux");
+		}
+		await syncNow();
+		await browser.$(".vsg-h-refresh").click();
+		await browser.waitUntil(async () => (await deviceNames()).includes("Galaxy S25"), { timeout: 15_000 });
+		const text = await openJoin("Linux", "Galaxy S25");
+		assert.match(text, /taking turns/);
+		assert.match(text, /Join anyway/);
+		await browser.saveScreenshot(path.join(RESULTS, "juntar-aviso.png"));
+		await press("Cancel");
+
+		// A junção como a beta.13 gravava, sem confirmação.
+		await browser.executeObsidian(async () => {
+			// eslint-disable-next-line @typescript-eslint/no-explicit-any
+			const gh = (globalThis as any).__gh;
+			const parent = gh.refs.get("main");
+			const body = JSON.stringify({ v: 1, staleDays: 30, hidden: [], aliases: { Linux: "Galaxy S25" } });
+			const bytes = new TextEncoder().encode(body);
+			await gh.commit({ branch: "main", parent, parentTree: gh.commits.get(parent).tree, message: "Device list updated\n\nDevice: Galaxy S25\nPlugin: 0.1.1", upserts: [{ path: ".vault-sync/devices.json", mode: "100644", load: async () => bytes.buffer, text: () => body }], deletes: [] });
+		});
+		await browser.$(".vsg-h-refresh").click();
+		const card = await browser.$(".vsg-h-wrongjoin");
+		await card.waitForDisplayed({ timeout: 15_000 });
+		const names = await deviceNames();
+		assert.ok(names.includes("Linux") && names.includes("Galaxy S25"), JSON.stringify(names));
+		assert.deepEqual(await aliases(), { Linux: "Galaxy S25" }, "mostrar não apaga a escolha");
+		// Na largura do celular nada sai do cartão.
+		const out = await browser.executeObsidian(() => {
+			const v = document.querySelector(".vsg-health") as HTMLElement;
+			v.style.width = v.style.maxWidth = "412px";
+			const c = document.querySelector(".vsg-h-wrongjoin") as HTMLElement;
+			const right = c.getBoundingClientRect().right;
+			return [...c.querySelectorAll<HTMLElement>("*")].filter((e) => e.getBoundingClientRect().right > right + 1).map((e) => e.className);
+		});
+		await card.scrollIntoView({ block: "center" });
+		await browser.saveScreenshot(path.join(RESULTS, "juncao-errada.png"));
+		assert.deepEqual(out, []);
+		await card.$("button").click();
+		await browser.waitUntil(async () => !Object.keys(await aliases()).length, { timeout: 15_000, timeoutMsg: "Separar não gravou" });
+		await card.waitForExist({ reverse: true, timeout: 15_000 });
+	});
 });

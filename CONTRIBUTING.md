@@ -73,6 +73,7 @@ The project is mounted read-only in the container; only `e2e/.obsidian-cache/` (
 - **Pass lint and tests.** `npm run lint` must report 0 errors and `npm test` must pass. New features come with tests on three levels: the happy path, bad input, and an attack or abuse case.
 - **Lockfile.** Commit `package-lock.json` whenever dependencies change, and check that `npm ci` succeeds.
 - **Strings.** Text the user sees goes through `t()` with a key in `src/locales/en.ts`. See [docs/TRANSLATING.md](docs/TRANSLATING.md).
+- **Design.** Changes to the interface follow [docs/DESIGN.md](docs/DESIGN.md): Obsidian's look, Material 3's structure. Existing screens don't follow all of it yet.
 - Keep the docs up to date for anything users will notice: `CHANGELOG.md`, and the guide it belongs in ([setup](docs/SETUP.md), [features and commands](docs/FEATURES.md), [security](docs/SECURITY.md), [limits](docs/LIMITS.md)). The README stays a short overview: pitch, install, quick start and the network disclosure.
 
 ## Translations

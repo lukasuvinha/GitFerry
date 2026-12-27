@@ -16,6 +16,7 @@
 
 **Fixes**
 - *Make this device match the repository* moves a local file to the trash only after the repository's version was downloaded and opened.
+- **A device no longer shows up under another device's name.** One tap on *Join with…* on the phone could join two different devices, and the computer then called itself by the phone's name. The device you are using now always shows its own name, *Join with…* asks first and warns when both devices are in use, and a wrong join already saved is not followed: the status panel shows the devices apart, with a *Separate* button.
 
 ## 0.1.1-beta.13 (2026-12-25)
 

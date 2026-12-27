@@ -1305,6 +1305,20 @@
 	padding: var(--size-4-1) 0;
 	border-top: 1px solid var(--background-modifier-border);
 }
+/* Junção errada: nomes longos e o botão Separar podem não caber lado a lado no celular; aí o botão desce. */
+.vsg-h-wrongjoin .vsg-h-version-row {
+	flex-wrap: wrap;
+}
+.vsg-h-wrongjoin .vsg-h-device-info {
+	flex: 1 1 12em;
+	overflow-wrap: anywhere;
+}
+.vsg-h-wrongjoin button {
+	max-width: 100%;
+	height: auto;
+	min-height: var(--input-height);
+	white-space: normal;
+}
 .vsg-h-version-chip {
 	flex: none;
 	padding: 2px var(--size-4-2);

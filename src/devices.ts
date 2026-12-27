@@ -33,6 +33,11 @@ export interface DeviceList {
 	hidden: string[];
 	/** Nome antigo → nome novo do mesmo aparelho. Objeto sem protótipo: "__proto__" é só um nome. */
 	aliases: Record<string, string>;
+	/**
+	 * Nomes antigos juntados com "Juntar mesmo assim", depois do aviso de dois aparelhos em uso. Sem isto a
+	 * tela ignoraria a junção logo depois de a pessoa confirmar. Ausente quando não há nenhum.
+	 */
+	confirmed?: string[];
 }
 
 /** Bytes do texto num ArrayBuffer próprio (o Upsert pede ArrayBuffer, não Uint8Array). */
@@ -99,14 +104,23 @@ export function parseDeviceList(text: string | null): DeviceList {
 		}
 	}
 	out.hidden.sort();
+	// Só vale para uma junção que existe na lista: o resto é lixo (ou adulteração) e some na próxima gravação.
+	if (Array.isArray(o.confirmed)) setConfirmed(out, o.confirmed.filter((c): c is string => typeof c === "string"));
 	return out;
+}
+
+/** Guarda as confirmações limpas, sem repetição e só de nomes juntados; sem nenhuma, o campo não existe. */
+function setConfirmed(list: DeviceList, names: readonly string[]) {
+	const ok = [...new Set(names)].filter((n) => own(list.aliases, n)).sort();
+	if (ok.length) list.confirmed = ok;
+	else delete list.confirmed;
 }
 
 /** Texto estável (chaves e nomes em ordem): a mesma lista sempre gera o mesmo arquivo. */
 export function serializeDeviceList(list: DeviceList): string {
 	const aliases: Record<string, string> = {};
 	for (const k of Object.keys(list.aliases).sort()) Object.defineProperty(aliases, k, { value: list.aliases[k], enumerable: true });
-	return JSON.stringify({ v: 1, staleDays: list.staleDays, hidden: [...list.hidden].sort(), aliases }, null, 2) + "\n";
+	return JSON.stringify({ v: 1, staleDays: list.staleDays, hidden: [...list.hidden].sort(), aliases, ...(list.confirmed?.length ? { confirmed: [...list.confirmed].sort() } : {}) }, null, 2) + "\n";
 }
 
 export interface SeenDevice {
@@ -116,12 +130,42 @@ export interface SeenDevice {
 	version: string | null;
 }
 
+/** O aparelho que fez o commit: trailer "Device:", ou o título "Nome:" das versões antigas ("" se nenhum). */
+function nameIn(message: string): string {
+	const raw = /^Device: (.+)$/m.exec(message)?.[1] ?? /^([^:\n]{1,40}):/.exec(message)?.[1];
+	return raw ? cleanName(raw) : "";
+}
+
+/** O nome do aparelho de cada commit, na ordem recebida (mais novo primeiro), com repetições. */
+export function nameOrder(commits: readonly { message: string }[]): string[] {
+	return commits.map((c) => nameIn(c.message)).filter((n) => n !== "");
+}
+
+/**
+ * Dois nomes se alternam nos commits (A B A B)? Um aparelho renomeado para de usar o nome antigo; dois
+ * aparelhos em uso se revezam. Pede 4 trechos, e não 3, porque trocar o nome e desfazer (A B A) é comum.
+ */
+function takeTurns(order: readonly string[], a: string, b: string): boolean {
+	let runs = 0;
+	let last = "";
+	for (const n of order) {
+		if ((n !== a && n !== b) || n === last) continue;
+		last = n;
+		runs++;
+	}
+	return runs >= 4;
+}
+
+/** Juntar `from` com `to` parece juntar dois aparelhos diferentes? Cada lado traz também os nomes já juntados a ele. */
+export function joinLooksWrong(order: readonly string[], from: readonly string[], to: readonly string[]): boolean {
+	return from.some((a) => to.some((b) => a !== b && takeTurns(order, a, b)));
+}
+
 /** Aparelhos vistos nos commits (mais novo primeiro): trailer "Device:", ou o título "Nome:" das versões antigas. */
 export function seenFromCommits(commits: readonly { message: string; date: string }[]): SeenDevice[] {
 	const out = new Map<string, SeenDevice>();
 	for (const c of commits) {
-		const raw = /^Device: (.+)$/m.exec(c.message)?.[1] ?? /^([^:\n]{1,40}):/.exec(c.message)?.[1];
-		const name = raw ? cleanName(raw) : "";
+		const name = nameIn(c.message);
 		if (!name || out.has(name)) continue;
 		const ts = Date.parse(c.date);
 		const v = /^Plugin: (.+)$/m.exec(c.message)?.[1];
@@ -132,11 +176,11 @@ export function seenFromCommits(commits: readonly { message: string; date: strin
 
 const own = (o: Record<string, string>, k: string): boolean => Object.prototype.hasOwnProperty.call(o, k);
 
-/** Nome principal: segue os nomes juntados (A → B → C) e para num laço em vez de travar. */
-export function canonical(list: DeviceList, name: string): string {
+/** Nome principal: segue os nomes juntados (A → B → C) e para num laço em vez de travar. Não segue as junções `ignored`. */
+export function canonical(list: DeviceList, name: string, ignored: readonly string[] = []): string {
 	let cur = name;
 	const seen = new Set<string>([cur]);
-	while (own(list.aliases, cur)) {
+	while (own(list.aliases, cur) && !ignored.includes(cur)) {
 		const next = list.aliases[cur];
 		if (seen.has(next) || seen.size > LIMITS.entries) break;
 		seen.add(next);
@@ -162,20 +206,31 @@ export interface DeviceSummary {
 	hidden: DeviceRow[];
 	/** Aparelhos ativos (não este) com outra versão do plugin: [nome, versão]. */
 	mismatch: [string, string][];
+	/** Junções da lista que não valem na tela: os dois nomes são de aparelhos em uso. */
+	ignored: { name: string; target: string }[];
 }
 
 /**
  * Junta o que os commits mostram com as escolhas da lista. Este aparelho nunca fica escondido (é quem
- * está olhando). O aviso de versões só conta aparelhos ativos e não escondidos.
+ * está olhando) e sempre aparece com o próprio nome: a lista vem do repositório e pode estar errada (083).
+ * O aviso de versões só conta aparelhos ativos e não escondidos. `order` é o nameOrder dos mesmos commits.
  */
-export function summarizeDevices(seen: readonly SeenDevice[], list: DeviceList, opts: { now: number; thisDevice: string; myVersion: string }): DeviceSummary {
-	const me = canonical(list, cleanName(opts.thisDevice));
+export function summarizeDevices(seen: readonly SeenDevice[], list: DeviceList, opts: { now: number; thisDevice: string; myVersion: string; order?: readonly string[] }): DeviceSummary {
+	const order = opts.order ?? [];
+	const ignored = Object.keys(list.aliases)
+		.filter((k) => !list.confirmed?.includes(k) && takeTurns(order, k, list.aliases[k]))
+		.sort()
+		.map((name) => ({ name, target: list.aliases[name] }));
+	const skip = ignored.map((j) => j.name);
+	const myName = cleanName(opts.thisDevice);
+	const me = canonical(list, myName, skip);
 	const rows = new Map<string, DeviceRow>();
 	for (const d of seen) {
-		const name = canonical(list, d.name);
+		const main = canonical(list, d.name, skip);
+		const name = main === me ? myName : main;
 		let row = rows.get(name);
 		if (!row) {
-			row = { name, ts: d.ts, version: d.version, aka: [], thisDevice: name === me, hidden: null };
+			row = { name, ts: d.ts, version: d.version, aka: [], thisDevice: main === me, hidden: null };
 			rows.set(name, row);
 		} else if (d.ts > row.ts) {
 			row.ts = d.ts;
@@ -192,49 +247,68 @@ export function summarizeDevices(seen: readonly SeenDevice[], list: DeviceList, 
 		(row.hidden ? hidden : active).push(row);
 	}
 	const mismatch = active.filter((r) => !r.thisDevice && r.version && r.version !== opts.myVersion).map((r): [string, string] => [r.name, r.version!]);
-	return { active, hidden, mismatch };
+	return { active, hidden, mismatch, ignored };
 }
 
 const copy = (list: DeviceList): DeviceList => {
 	const aliases = emptyAliases();
 	for (const k of Object.keys(list.aliases)) aliases[k] = list.aliases[k];
-	return { staleDays: list.staleDays, hidden: [...list.hidden], aliases };
+	return { staleDays: list.staleDays, hidden: [...list.hidden], aliases, ...(list.confirmed ? { confirmed: [...list.confirmed] } : {}) };
 };
 
-export function hideDevice(list: DeviceList, name: string): DeviceList {
-	const n = canonical(list, cleanName(name));
+export function hideDevice(list: DeviceList, name: string, ignored: readonly string[] = []): DeviceList {
+	const n = canonical(list, cleanName(name), ignored);
 	if (!n || list.hidden.includes(n) || list.hidden.length >= LIMITS.entries) return list;
 	const next = copy(list);
 	next.hidden = [...next.hidden, n].sort();
 	return next;
 }
 
-export function showDevice(list: DeviceList, name: string): DeviceList {
-	const n = canonical(list, cleanName(name));
+export function showDevice(list: DeviceList, name: string, ignored: readonly string[] = []): DeviceList {
+	const n = canonical(list, cleanName(name), ignored);
 	if (!list.hidden.includes(n)) return list;
 	const next = copy(list);
 	next.hidden = next.hidden.filter((h) => h !== n);
 	return next;
 }
 
+export interface MergeOptions {
+	/** Junções que a tela está ignorando (DeviceSummary.ignored): não contam para achar o nome principal. */
+	ignored?: readonly string[];
+	/** A pessoa viu o aviso de dois aparelhos em uso e juntou mesmo assim. */
+	confirmed?: boolean;
+}
+
 /** Junta o nome antigo ao novo (o aparelho foi renomeado). Recusa laço, nome vazio e o mesmo nome. */
-export function mergeDevice(list: DeviceList, oldName: string, newName: string): DeviceList {
+export function mergeDevice(list: DeviceList, oldName: string, newName: string, opts: MergeOptions = {}): DeviceList {
+	const ignored = opts.ignored ?? [];
 	const from = cleanName(oldName);
-	const to = canonical(list, cleanName(newName));
-	if (!from || !to || canonical(list, from) === to || Object.keys(list.aliases).length >= LIMITS.entries) return list;
+	const to = canonical(list, cleanName(newName), ignored);
+	if (!from || !to || canonical(list, from, ignored) === to || Object.keys(list.aliases).length >= LIMITS.entries) return list;
 	const next = copy(list);
+	// O destino passa a ser um nome principal: uma junção ignorada dele levaria este nome para o aparelho errado.
+	delete next.aliases[to];
 	// Quem apontava para o nome antigo passa a apontar direto para o novo (sem cadeias longas).
-	for (const k of Object.keys(next.aliases)) if (next.aliases[k] === from) next.aliases[k] = to;
-	next.aliases[from] = to;
+	const moved = [from, ...Object.keys(next.aliases).filter((k) => next.aliases[k] === from && !ignored.includes(k))];
+	for (const k of moved) next.aliases[k] = to;
 	next.hidden = next.hidden.filter((h) => h !== from);
+	const before = (next.confirmed ?? []).filter((c) => c !== from);
+	setConfirmed(next, opts.confirmed ? [...before, ...moved] : before);
 	return next;
 }
 
-export function unmergeDevice(list: DeviceList, oldName: string): DeviceList {
-	const from = cleanName(oldName);
+/**
+ * Separa um nome juntado. Na linha deste aparelho (`thisDevice`) o nome mostrado pode ser o principal da
+ * lista, e não um nome antigo: aí quem está juntado é este aparelho, e é a junção dele que sai.
+ */
+export function unmergeDevice(list: DeviceList, oldName: string, thisDevice = ""): DeviceList {
+	let from = cleanName(oldName);
+	const mine = cleanName(thisDevice);
+	if (!own(list.aliases, from) && own(list.aliases, mine) && canonical(list, mine) === from) from = mine;
 	if (!own(list.aliases, from)) return list;
 	const next = copy(list);
 	delete next.aliases[from];
+	setConfirmed(next, next.confirmed ?? []);
 	return next;
 }
 
