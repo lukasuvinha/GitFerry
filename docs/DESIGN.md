@@ -114,6 +114,7 @@ Rules:
 - **Central:** opens as a window by default, with the option to use a side panel and choose the side. [Decision PR #32, #34]
 - **Pause menu:** options as a native `Menu`; custom time uses a date picker and wheels with 1-minute steps. [Decision 23/12]
 - **Confirmations:** only for actions that lose data and cannot be undone (for example a "Resolve divergence" choice that discards one side). Reversible actions run at once and offer "Undo" in the notice. [Apple: feedback and alerts; Common]
+  - **Exception, "Join with…":** joining two devices keeps its confirmation even though "Separate" reverses it, because the join applies on every device that uses the vault. [Decision 26/12]
 - **Notices that carry an action** (like Undo) must also be reachable another way after they disappear, for example from the Central history. [Apple: "Minimize use of time-boxed interface elements"]
 
 ## Avoiding the AI look
@@ -126,6 +127,7 @@ Rules where Google and Apple agree, applied to the plugin. None of them changes 
 - **Wrap before truncating:** device names and file paths wrap by default. Truncate only where a row must keep a fixed height, and then show the full text on hover (`title`), in the accessible name and in a copy action. Nothing disappears at 200% text size.
 - **No gradients.** [Common; Obsidian]
 - **One modal at a time:** a modal never opens another modal. If the Central opens as a window, "History" and "Resolve divergence" replace the window content or open a separate leaf, never a second modal on top. (To check in the current code.)
+  - **Exception, serious confirmations:** a confirmation for an action that loses data or applies on every device may open on top of the Central. Everything else follows the rule. [Decision 26/12]
 - **Whole row tappable:** if a device row opens details, the whole row is the target, at least 48px tall on mobile.
 - **Nothing jumps:** the Central reserves space for the status line and the last-sync time before the data arrives, so buttons don't move.
 - **Loading:** a sync with known progress shows Obsidian's progress bar; unknown duration shows the spinner. Lists with a known layout (history, devices) may use one skeleton shaped like the final rows, only for a few seconds, with shimmer only when reduced motion is off and `aria-busy` on the container. "No history yet" shows only after the data has loaded. [Chrome skeleton guide; IBM Carbon]
@@ -151,7 +153,7 @@ Rules where Google and Apple agree, applied to the plugin. None of them changes 
 - Don't use glass, blur or gradients.
 - Don't animate for decoration.
 - Don't truncate names or paths without a way to read them in full.
-- Don't stack modals.
+- Don't stack modals, except a serious confirmation on top of the Central (see "One modal at a time").
 
 ## Sources
 

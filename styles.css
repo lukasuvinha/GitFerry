@@ -299,23 +299,21 @@
 	min-width: 0;
 	overflow-wrap: anywhere;
 }
-.vsg-health button {
+.vsg-health button:not(.clickable-icon) {
+	/* Botão do Obsidian (docs/DESIGN.md, D2): cor, espaço interno e canto vêm dele. No computador o canto é
+	   pequeno; no celular é o próprio Obsidian que arredonda bastante, e o tema pode mudar os dois. Aqui só
+	   muda o que a grade precisa: o texto longo quebra de linha, centralizado, e a altura acompanha. */
 	white-space: normal;
 	height: auto;
-	/* Material 3: botões de 40 px de altura e cantos em pílula; texto centralizado que quebra por igual. */
-	min-height: 40px;
-	padding: 6px 16px;
-	border-radius: 20px;
-	line-height: 1.25;
+	min-height: var(--input-height);
+	border-radius: var(--button-radius);
+	line-height: var(--line-height-tight);
 	text-align: center;
 	justify-content: center;
 }
 .vsg-health button.clickable-icon {
-	/* Botões só de ícone (atualizar, opções): alvo de toque de 40 px, sem moldura. */
-	min-height: 40px;
-	min-width: 40px;
-	padding: 8px;
-	border-radius: 50%;
+	/* Botões só de ícone (atualizar, opções): desenho e tamanho do Obsidian. O alvo de 48px do celular está no
+	   fim do arquivo (D5). */
 	flex: none;
 }
 .vsg-h-status {
@@ -359,7 +357,7 @@
 	width: 100%;
 	margin: 0;
 }
-/* "Sincronizar agora" ocupa a linha inteira: é a ação principal (botão preenchido do Material 3). */
+/* "Sincronizar agora" ocupa a linha inteira: é a ação principal (botão com a cor de destaque, mod-cta). */
 .vsg-h-main > button:first-child {
 	grid-column: 1 / -1;
 }
@@ -397,14 +395,14 @@
 	grid-template-columns: repeat(4, 1fr);
 	margin: var(--size-4-2) 0;
 	border: 1px solid var(--background-modifier-border);
-	border-radius: 20px;
+	border-radius: var(--button-radius);
 	overflow: hidden;
 }
 .vsg-health .vsg-h-filters button {
 	border-radius: 0;
 	box-shadow: none;
 	margin: 0;
-	padding: 6px 4px;
+	padding: var(--size-4-1);
 	min-width: 0;
 	overflow-wrap: anywhere;
 	border-left: 1px solid var(--background-modifier-border);
@@ -420,6 +418,11 @@
 	align-items: center;
 	gap: var(--size-4-2);
 	min-height: 56px;
+}
+.vsg-h-device-icon {
+	display: inline-flex;
+	flex: none;
+	color: var(--icon-color);
 }
 .vsg-h-device-info {
 	flex: 1 1 0;
@@ -1097,6 +1100,9 @@
 }
 /* "Personalizado…" da pausa: calendário do mês dentro da janela (seletor de data do Material 3) e roletas de
    hora. Só cores do tema do Obsidian, para funcionar no claro, no escuro e nos temas da comunidade. */
+.vsg-pause-modal {
+	--vsg-wheel-item: 40px;
+}
 .vsg-cal {
 	margin: var(--size-4-2) 0 var(--size-4-3);
 }
@@ -1134,7 +1140,7 @@
 	justify-content: center;
 	padding: 2px 0;
 }
-/* Dia: círculo de 40px (alvo de toque confortável), só o número, sem borda. Hoje tem contorno; o escolhido,
+/* Dia: círculo de 40px (48px no celular, ver D5 no fim do arquivo), só o número, sem borda. Hoje tem contorno; o escolhido,
    fundo de destaque. Prefixo .vsg-pause-modal: o botão padrão do Obsidian (button:not(.clickable-icon)) é mais
    específico que uma classe só e desenharia borda e sombra em todos os dias. */
 .vsg-pause-modal .vsg-cal-day {
@@ -1183,7 +1189,7 @@
 	color: var(--text-muted);
 	font-size: var(--font-ui-small);
 }
-/* Roletas: 5 itens visíveis de 40px; a faixa do meio marca o escolhido. A rolagem encaixa sempre num item
+/* Roletas: 5 itens visíveis, cada um com a altura de --vsg-wheel-item (40px; 48px no celular, D5); a faixa do meio marca o escolhido. A rolagem encaixa sempre num item
    (scroll-snap), e as bordas somem num degradê para dar a sensação de cilindro. */
 .vsg-wheels {
 	position: relative;
@@ -1198,15 +1204,15 @@
 	position: absolute;
 	left: 0;
 	right: 0;
-	top: 80px;
-	height: 40px;
+	top: calc(2 * var(--vsg-wheel-item));
+	height: var(--vsg-wheel-item);
 	border-radius: 12px;
 	background: var(--background-modifier-hover);
 	pointer-events: none;
 }
 .vsg-wheel {
 	position: relative;
-	height: 200px;
+	height: calc(5 * var(--vsg-wheel-item));
 	width: 56px;
 	overflow-y: auto;
 	scroll-snap-type: y mandatory;
@@ -1233,11 +1239,11 @@
 	outline-offset: 2px;
 }
 .vsg-wheel-spacer {
-	height: 80px;
+	height: calc(2 * var(--vsg-wheel-item));
 }
 .vsg-wheel-item {
-	height: 40px;
-	line-height: 40px;
+	height: var(--vsg-wheel-item);
+	line-height: var(--vsg-wheel-item);
 	text-align: center;
 	scroll-snap-align: center;
 	color: var(--text-muted);
@@ -1266,13 +1272,13 @@
 	color: var(--text-error);
 }
 
-/* Aviso de versões diferentes: cartão do Material 3 (superfície tonal, cantos de 12px), alinhado à esquerda,
-   um aparelho por linha com a versão num chip à direita. O estado (mais antiga/mais nova) também vai em texto. */
+/* Aviso de versões diferentes: cartão com fundo, borda e canto do Obsidian, alinhado à esquerda, um aparelho
+   por linha com a versão em texto à direita. O estado (mais antiga/mais nova) vai em palavras, embaixo do nome. */
 .vsg-h-versions {
 	text-align: left;
 	margin: var(--size-4-2) 0 var(--size-4-3);
 	padding: var(--size-4-3) var(--size-4-4);
-	border-radius: 12px;
+	border-radius: var(--radius-l);
 	background: var(--background-secondary);
 	border: 1px solid var(--background-modifier-border);
 }
@@ -1319,21 +1325,17 @@
 	min-height: var(--input-height);
 	white-space: normal;
 }
-.vsg-h-version-chip {
+/* Só texto (docs/DESIGN.md, D3): antes era um chip com borda laranja ou da cor de destaque. A cor de destaque
+   quer dizer "dá para clicar", e aqui não dá. Quem está numa versão diferente da deste aparelho fica em negrito. */
+.vsg-h-version-num {
 	flex: none;
-	padding: 2px var(--size-4-2);
-	border-radius: 8px;
-	font-family: var(--font-monospace);
-	font-size: var(--font-ui-smaller);
-	border: 1px solid var(--background-modifier-border);
+	font-size: var(--font-ui-small);
+	font-variant-numeric: tabular-nums;
+	color: var(--text-muted);
+}
+.vsg-h-version-row.is-older .vsg-h-version-num,
+.vsg-h-version-row.is-newer .vsg-h-version-num {
 	color: var(--text-normal);
-}
-.vsg-h-version-row.is-older .vsg-h-version-chip {
-	border-color: var(--text-warning);
-	font-weight: var(--font-semibold);
-}
-.vsg-h-version-row.is-newer .vsg-h-version-chip {
-	border-color: var(--text-accent);
 	font-weight: var(--font-semibold);
 }
 
@@ -1429,4 +1431,36 @@ body:not(.is-phone) .modal.vsg-health-modal .modal-content.vsg-health {
 	border-radius: 2px;
 	background: var(--background-modifier-border-hover);
 	pointer-events: none;
+}
+
+/* D5 (docs/DESIGN.md): no celular e no tablet, tudo o que se toca na Central, na lista de dispositivos e na
+   janela da pausa tem pelo menos 48px (--size-4-12), o maior dos mínimos do Google (48) e da Apple (44).
+   No computador vale o tamanho do Obsidian. Fica no fim do arquivo para vencer as regras de mesmo peso. */
+.is-mobile .vsg-health button,
+.is-mobile .vsg-health select {
+	min-height: var(--size-4-12);
+}
+.is-mobile .vsg-health button.clickable-icon {
+	min-width: var(--size-4-12);
+}
+.is-mobile .vsg-health summary {
+	min-height: var(--size-4-12);
+	padding-block: var(--size-4-3);
+}
+.is-mobile .vsg-pause-modal {
+	--vsg-wheel-item: var(--size-4-12);
+}
+.is-mobile .vsg-pause-modal button {
+	min-height: var(--size-4-12);
+}
+.is-mobile .vsg-pause-modal button.clickable-icon {
+	min-width: var(--size-4-12);
+}
+/* 7 dias de 48px pedem 336px. Num celular mais estreito a largura cede um pouco; a altura não. */
+.is-mobile .vsg-pause-modal .vsg-cal-day {
+	width: min(var(--size-4-12), 100%);
+	height: var(--size-4-12);
+}
+.is-mobile .vsg-pause-modal .vsg-cal-cell {
+	padding: 0;
 }

@@ -257,3 +257,39 @@ export async function historyTitlePoint(): Promise<{ x: number; y: number }> {
 		return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
 	});
 }
+
+/**
+ * O canto dos botões da Central comparado com um botão do próprio Obsidian, criado na hora na mesma tela.
+ * Assim o teste vale para o PC, o celular e qualquer versão, sem escrever um número aqui.
+ */
+export async function buttonCorners(): Promise<{ native: string; wrong: string[] }> {
+	return browser.executeObsidian(() => {
+		const probe = document.body.createEl("button", { text: "x" });
+		const native = getComputedStyle(probe).borderTopLeftRadius;
+		probe.remove();
+		const wrong: string[] = [];
+		for (const el of document.querySelectorAll<HTMLElement>(".vsg-health .vsg-h-actions > button, .vsg-health .vsg-h-filters")) {
+			const r = getComputedStyle(el).borderTopLeftRadius;
+			if (r !== native) wrong.push(`${el.className || el.textContent}: ${r}`);
+		}
+		return { native, wrong };
+	});
+}
+
+/** Tudo o que se toca dentro de `root` e está visível, menor que `min` px de altura (ou de largura). */
+export async function smallTargets(root: string, min: number): Promise<string[]> {
+	return browser.executeObsidian(
+		(_o, sel: string, px: number) => {
+			const out: string[] = [];
+			const all = [...document.querySelectorAll<HTMLElement>(`${sel} button, ${sel} select, ${sel} summary, ${sel} .vsg-wheel-item`)].filter((e) => e.offsetParent);
+			if (!all.length) out.push("nada para medir");
+			for (const el of all) {
+				const r = el.getBoundingClientRect();
+				if (r.height < px - 0.5 || r.width < px - 0.5) out.push(`${el.className || el.tagName} "${(el.textContent ?? "").slice(0, 20)}": ${Math.round(r.width)}x${Math.round(r.height)}`);
+			}
+			return out;
+		},
+		root,
+		min,
+	);
+}

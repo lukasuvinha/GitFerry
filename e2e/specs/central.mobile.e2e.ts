@@ -5,10 +5,15 @@ import { browser } from "@wdio/globals";
 import { describe, it, before, after } from "mocha";
 import assert from "node:assert/strict";
 import * as path from "node:path";
-import { centralView, collapseSides, fakeStatusBar, mainRow, openCentral, setPlace, sheet, sheetPoints, stacked, touchDrag } from "../support/central.ts";
-import { connectFakeGitHub } from "../support/gitferry.ts";
+import { buttonCorners, centralView, collapseSides, fakeStatusBar, mainRow, openCentral, setPlace, sheet, sheetPoints, smallTargets, stacked, touchDrag } from "../support/central.ts";
+import { connectFakeGitHub, remoteWrite } from "../support/gitferry.ts";
 
 const RESULTS = process.env.E2E_RESULTS ?? path.resolve("e2e/results");
+
+/** Toca em "Atualizar" da Central, para ela buscar os aparelhos de novo. */
+async function tapRefresh(): Promise<void> {
+	await browser.executeObsidian(() => document.querySelector<HTMLElement>(".vsg-health .vsg-h-refresh")!.click());
+}
 
 describe("Central no celular emulado: janela por padrão; painel lateral revelado", function () {
 	before(async function () {
@@ -75,6 +80,22 @@ describe("Central no celular emulado: janela por padrão; painel lateral revelad
 		assert.ok(m);
 		await browser.saveScreenshot(path.join(RESULTS, "central-botoes-celular.png"));
 		assert.equal(stacked(m), null, JSON.stringify(m));
+		// D2: no celular o botão do próprio Obsidian já é bem arredondado; o da Central tem de ser igual a ele.
+		const corners = await buttonCorners();
+		assert.deepEqual(corners.wrong, [], `canto do Obsidian: ${corners.native}`);
+		// D5: tudo o que se toca tem 48px, com um segundo aparelho na lista (o ⋮ só existe nos outros aparelhos).
+		await remoteWrite("Do tablet.md", "oi\n", "Tablet antigo", "0.1.1-beta.4");
+		await browser.executeObsidian(() => {
+			// eslint-disable-next-line @typescript-eslint/no-explicit-any
+			const gh = (globalThis as any).__gh;
+			const orig = gh.listCommits.bind(gh);
+			gh.listCommits = async (...a: unknown[]) => (await orig(...a)).map((c: { date: string }) => ({ ...c, date: new Date().toISOString() }));
+		});
+		await tapRefresh();
+		await browser.waitUntil(() => browser.executeObsidian(() => !!document.querySelector(".vsg-health .vsg-h-more")), { timeout: 10_000, timeoutMsg: "o ⋮ do outro aparelho não apareceu" });
+		assert.deepEqual(await smallTargets(".vsg-health", 48), []);
+		await (await browser.$(".vsg-health .vsg-h-device")).scrollIntoView({ block: "center" });
+		await browser.saveScreenshot(path.join(RESULTS, "central-dispositivos-celular.png"));
 		await browser.keys("Escape");
 		await browser.waitUntil(async () => !(await centralView()).healthModal, { timeout: 5000 });
 	});

@@ -4,6 +4,7 @@ import { browser } from "@wdio/globals";
 import { describe, it, before } from "mocha";
 import assert from "node:assert/strict";
 import * as path from "node:path";
+import { smallTargets } from "../support/central.ts";
 import { connectFakeGitHub, syncNow } from "../support/gitferry.ts";
 import { minuteOf, pickerState, settle, wheel, wheelHour24 } from "../support/picker.ts";
 import { modalStill } from "../support/modal-fit.ts";
@@ -69,7 +70,8 @@ describe("Pausa no celular emulado", function () {
 			return { w: window.innerWidth, grid: right(".vsg-cal-grid"), wheels: right(".vsg-wheels"), day: Math.round(day.width) };
 		});
 		assert.ok(fit.grid <= fit.w && fit.wheels <= fit.w, JSON.stringify(fit));
-		assert.ok(fit.day >= 40, `alvo de toque de pelo menos 40 px (veio ${fit.day})`);
+		assert.ok(fit.day >= 48, `alvo de toque de pelo menos 48 px (veio ${fit.day})`);
+		assert.deepEqual(await smallTargets(".vsg-pause-modal", 48), []);
 		await browser.saveScreenshot(path.join(RESULTS, "pausa-calendario-celular-emulado.png"));
 
 		// Dedo no calendário: o segundo dia permitido.

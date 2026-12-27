@@ -5,6 +5,7 @@ import { browser } from "@wdio/globals";
 import { describe, it, before } from "mocha";
 import assert from "node:assert/strict";
 import * as path from "node:path";
+import { buttonCorners } from "../support/central.ts";
 import { connectFakeGitHub, remoteWrite, syncNow } from "../support/gitferry.ts";
 
 const LONG_NAME = "Linux Mint - XCSSETCODEGHOST";
@@ -52,6 +53,13 @@ async function layoutProblems(): Promise<string[]> {
 				const lh = parseFloat(getComputedStyle(nameEl).lineHeight) || 24;
 				if (nameEl.getBoundingClientRect().height > lh * 2 + 2) out.push(`${name}: nome com mais de 2 linhas`);
 				if (metaEl.getBoundingClientRect().top < nameEl.getBoundingClientRect().bottom - 1) out.push(`${name}: linha 2 não está embaixo do nome`);
+			}
+			// D4: ícone desenhado no começo da linha, à esquerda do nome.
+			const svg = rowEl.querySelector<SVGElement>(".vsg-h-device-icon svg");
+			if (!svg || !nameEl) out.push(`${name}: sem ícone`);
+			else {
+				const i = svg.getBoundingClientRect();
+				if (i.width < 12 || i.right > nameEl.getBoundingClientRect().left) out.push(`${name}: ícone fora do lugar`);
 			}
 			// O ⋮ é medido mesmo sem a estrutura nova, para o teste também acusar o defeito no painel antigo.
 			const more = rowEl.querySelector<HTMLElement>(".vsg-h-more");
@@ -116,8 +124,22 @@ describe("Painel de status: revisão visual", function () {
 		});
 	}
 
+	it("D2: botões e filtros têm o mesmo canto de um botão do próprio Obsidian", async function () {
+		const r = await buttonCorners();
+		assert.deepEqual(r.wrong, [], `canto do Obsidian: ${r.native}`);
+		assert.notEqual(r.native, "20px");
+		// D5: no PC o botão de uma linha tem a altura do botão do Obsidian (o alvo de 48px é só do celular).
+		const h = await browser.executeObsidian(() => {
+			const probe = document.body.createEl("button", { text: "x" });
+			const native = Math.round(probe.getBoundingClientRect().height);
+			probe.remove();
+			return { native, sync: Math.round(document.querySelector(".vsg-health .vsg-h-main > button")!.getBoundingClientRect().height) };
+		});
+		assert.equal(h.sync, h.native, JSON.stringify(h));
+	});
+
 	for (const size of [WIDTHS[0], WIDTHS[2]]) {
-		it(`aviso de versões (${size.name}): cartão à esquerda, um aparelho por linha, versão em chip alinhado à direita`, async function () {
+		it(`aviso de versões (${size.name}): cartão à esquerda, um aparelho por linha, versão em texto alinhada à direita`, async function () {
 			const r = await browser.executeObsidian((_o, w: number) => {
 				const v = document.querySelector(".vsg-health") as HTMLElement;
 				v.style.width = `${w}px`;
@@ -126,7 +148,7 @@ describe("Painel de status: revisão visual", function () {
 				if (!card) return null;
 				const box = card.getBoundingClientRect();
 				const rows = [...card.querySelectorAll<HTMLElement>(".vsg-h-version-row")].map((li) => {
-					const chip = li.querySelector<HTMLElement>(".vsg-h-version-chip")!.getBoundingClientRect();
+					const num = li.querySelector<HTMLElement>(".vsg-h-version-num")!.getBoundingClientRect();
 					const info = li.querySelector<HTMLElement>(".vsg-h-device-info")!.getBoundingClientRect();
 					const name = li.querySelector<HTMLElement>(".vsg-h-device-name")!;
 					const row = li.getBoundingClientRect();
@@ -134,10 +156,10 @@ describe("Painel de status: revisão visual", function () {
 					return {
 						name: name.textContent ?? "",
 						meta: li.querySelector(".vsg-h-device-meta")?.textContent ?? "",
-						version: li.querySelector(".vsg-h-version-chip")?.textContent ?? "",
-						chipRight: Math.round(chip.right),
-						chipCenter: Math.round(chip.top + chip.height / 2 - (row.top + row.height / 2)),
-						overlap: info.right > chip.left + 1,
+						version: li.querySelector(".vsg-h-version-num")?.textContent ?? "",
+						numRight: Math.round(num.right),
+						numCenter: Math.round(num.top + num.height / 2 - (row.top + row.height / 2)),
+						overlap: info.right > num.left + 1,
 						top: Math.round(row.top),
 						nameLines: Math.round(name.getBoundingClientRect().height / lh),
 						left: Math.round(info.left - box.left),
@@ -168,14 +190,22 @@ describe("Painel de status: revisão visual", function () {
 				],
 			);
 			assert.deepEqual(r.rows.slice(1).map((x) => x.name), [OLD_DEVICE, LONG_NAME, LONGEST_NAME, "Phone"]);
-			const rights = new Set(r.rows.map((x) => x.chipRight));
-			assert.equal(rights.size, 1, `chips alinhados à direita: ${[...rights].join("/")}`);
-			assert.ok([...rights][0] <= r.cardRight, "o chip fica dentro do cartão");
+			const rights = new Set(r.rows.map((x) => x.numRight));
+			assert.equal(rights.size, 1, `versões alinhadas à direita: ${[...rights].join("/")}`);
+			assert.ok([...rights][0] <= r.cardRight, "a versão fica dentro do cartão");
 			for (const x of r.rows) {
-				assert.ok(Math.abs(x.chipCenter) <= 2, `${x.name}: chip centralizado na linha (${x.chipCenter})`);
-				assert.equal(x.overlap, false, `${x.name}: nome não passa por baixo do chip`);
+				assert.ok(Math.abs(x.numCenter) <= 2, `${x.name}: versão centralizada na linha (${x.numCenter})`);
+				assert.equal(x.overlap, false, `${x.name}: nome não passa por baixo da versão`);
 				assert.ok(x.nameLines <= 2, `${x.name}: nome em no máximo 2 linhas`);
 			}
+			// D3: a versão é texto, sem moldura nem fundo de chip.
+			const boxed = await browser.executeObsidian(() =>
+				[...document.querySelectorAll<HTMLElement>(".vsg-h-version-num")].filter((el) => {
+					const c = getComputedStyle(el);
+					return c.borderTopWidth !== "0px" || c.backgroundColor !== "rgba(0, 0, 0, 0)";
+				}).length,
+			);
+			assert.equal(boxed, 0, "versão com moldura ou fundo");
 			assert.equal(new Set(r.rows.map((x) => x.left)).size, 1, "nomes alinhados à esquerda");
 			for (let i = 1; i < r.rows.length; i++) assert.ok(r.rows[i].top > r.rows[i - 1].top, "um aparelho embaixo do outro");
 		});
