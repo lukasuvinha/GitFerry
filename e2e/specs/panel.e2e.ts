@@ -128,6 +128,14 @@ describe("Painel de status: revisão visual", function () {
 		const r = await buttonCorners();
 		assert.deepEqual(r.wrong, [], `canto do Obsidian: ${r.native}`);
 		assert.notEqual(r.native, "20px");
+		// D5: no PC o botão de uma linha tem a altura do botão do Obsidian (o alvo de 48px é só do celular).
+		const h = await browser.executeObsidian(() => {
+			const probe = document.body.createEl("button", { text: "x" });
+			const native = Math.round(probe.getBoundingClientRect().height);
+			probe.remove();
+			return { native, sync: Math.round(document.querySelector(".vsg-health .vsg-h-main > button")!.getBoundingClientRect().height) };
+		});
+		assert.equal(h.sync, h.native, JSON.stringify(h));
 	});
 
 	for (const size of [WIDTHS[0], WIDTHS[2]]) {

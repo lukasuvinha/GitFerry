@@ -72,3 +72,21 @@ test("D4: every device row starts with an icon that screen readers skip", () => 
 	assert.match(rule(".vsg-h-device-icon"), /flex: none/);
 	assert.match(rule(".vsg-h-device-icon"), /color: var\(--icon-color\)/);
 });
+
+// ---- D5: 48px para o dedo no celular; tamanho do Obsidian no computador ----
+test("D5: on mobile every Central control is at least 48px (--size-4-12)", () => {
+	assert.match(rule(".is-mobile .vsg-health button"), /min-height: var\(--size-4-12\)/);
+	assert.match(rule(".is-mobile .vsg-health button.clickable-icon"), /min-width: var\(--size-4-12\)/);
+	assert.match(rule(".is-mobile .vsg-health select"), /min-height: var\(--size-4-12\)/);
+	assert.match(rule(".is-mobile .vsg-health summary"), /min-height: var\(--size-4-12\)/);
+});
+test("D5: on desktop the buttons keep Obsidian's own size", () => {
+	assert.match(rule(".vsg-health button:not(.clickable-icon)"), /min-height: var\(--input-height\)/);
+	assert.doesNotMatch(rule(".vsg-health button.clickable-icon"), /min-(height|width)/);
+});
+test("D5: the pause window has 48px days, arrows, wheel items and buttons on mobile", () => {
+	assert.match(rule(".is-mobile .vsg-pause-modal"), /--vsg-wheel-item: var\(--size-4-12\)/);
+	assert.match(rule(".vsg-wheel-item"), /height: var\(--vsg-wheel-item\)/);
+	assert.match(rule(".is-mobile .vsg-pause-modal .vsg-cal-day"), /height: var\(--size-4-12\)/);
+	assert.match(rule(".is-mobile .vsg-pause-modal button"), /min-height: var\(--size-4-12\)/);
+});
