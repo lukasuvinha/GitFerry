@@ -102,4 +102,23 @@ export function behaviorTests(where: string): void {
 		assert.deepEqual(shown.more, [], "⋮ fora do lugar");
 		await closeCentral();
 	});
+
+	it("D9: com o movimento reduzido ligado no sistema o ícone de sync não gira; desligado, gira", async function () {
+		const spin = () =>
+			browser.executeObsidian(() => {
+				const probe = document.body.createDiv();
+				const out = ["vsg-syncing", "vsg-spinning", "vsg-h-busy"].map((cls) => {
+					const el = probe.createDiv({ cls });
+					const svg = (cls === "vsg-h-busy" ? el.createSpan({ cls: "vsg-h-big" }) : el).createSvg("svg");
+					return getComputedStyle(svg).animationName;
+				});
+				probe.remove();
+				return out;
+			});
+		await reduceMotion(false);
+		assert.deepEqual(await spin(), ["vsg-spin", "vsg-spin", "vsg-spin"]);
+		await reduceMotion(true);
+		assert.deepEqual(await spin(), ["none", "none", "none"]);
+		await reduceMotion(false);
+	});
 }

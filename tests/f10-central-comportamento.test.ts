@@ -4,6 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { cleanName, LIMITS } from "../src/devices.ts";
+import { reducedMotion } from "../src/motion.ts";
 import { DEFAULT_ROWS, formatReserve, MAX_ROWS, parseReserve, reserveFor } from "../src/list-reserve.ts";
 
 const src = (p: string) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
@@ -57,4 +58,32 @@ test("D8: the device name field stops at the length the list keeps, instead of c
 		assert.match(s.slice(at - 250, at + 250), /inputEl\.maxLength = LIMITS\.name/, f);
 	}
 	assert.equal(cleanName("x".repeat(LIMITS.name)).length, LIMITS.name);
+});
+
+// ---- D9: movimento reduzido do sistema ----
+test("D9: every animation in the stylesheet stops when the system asks for reduced motion", () => {
+	const at = css.indexOf("@media (prefers-reduced-motion: reduce)");
+	assert.ok(at > 0, "sem regra de movimento reduzido");
+	const list = (text: string, value: RegExp) =>
+		[...text.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter((m) => value.test(m[2])).flatMap((m) => m[1].split(",").map((s) => s.trim()));
+	const moving = list(css.slice(0, at), /(?:animation|transition)(?:-name)?: *(?!none)/);
+	const stopped = list(css.slice(at), /animation: none/);
+	assert.ok(moving.length >= 3);
+	assert.deepEqual(moving.filter((s) => !stopped.includes(s)), [], "animação que continua");
+});
+test("D9: the setting is read each time, from the window the element is in", () => {
+	let on = false;
+	const win = { matchMedia: (q: string) => ({ matches: on && q === "(prefers-reduced-motion: reduce)" }) };
+	const el = { ownerDocument: { defaultView: win } } as unknown as Element;
+	assert.equal(reducedMotion(el), false);
+	on = true;
+	assert.equal(reducedMotion(el), true);
+});
+test("D9 bad input: without a window or matchMedia nothing breaks and the motion stays normal", () => {
+	assert.equal(reducedMotion({ ownerDocument: { defaultView: null } } as unknown as Element), false);
+	assert.equal(reducedMotion({ ownerDocument: { defaultView: {} } } as unknown as Element), false);
+});
+test("D9: the sheet and the pause wheels ask before moving", () => {
+	assert.match(src("src/sheet.ts"), /reducedMotion\(modalEl\)/);
+	assert.match(src("src/pause-ui.ts"), /smooth && !reducedMotion\(this\.el\)/);
 });

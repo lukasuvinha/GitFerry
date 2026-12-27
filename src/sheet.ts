@@ -3,6 +3,7 @@
 // gesto nativo do Obsidian só vale no cabeçalho e pede metade da altura, e o cabeçalho ficava embaixo da
 // barra de status, então o dedo abria a cortina do Android. As regras do gesto ficam em sheet-gesture.ts.
 import { Platform, type Modal } from "obsidian";
+import { reducedMotion } from "./motion.ts";
 import { dragDecision, dragOffset, shouldClose, type Decision } from "./sheet-gesture.ts";
 
 /** Dá à janela o jeito de folha no celular e o arrastar para fechar. No computador só põe a classe. */
@@ -24,7 +25,8 @@ export function asSheet(modal: Modal): void {
 	let velocity = 0;
 
 	const place = (px: number, animate: boolean) => {
-		modalEl.style.transition = animate ? "transform 180ms ease-out" : "none";
+		// D9: com o movimento reduzido a folha ainda segue o dedo (é ele que a move), mas solta sem deslizar.
+		modalEl.style.transition = animate && !reducedMotion(modalEl) ? "transform 180ms ease-out" : "none";
 		modalEl.style.transform = px > 0 ? `translateY(${px}px)` : "";
 	};
 
@@ -75,6 +77,7 @@ export function asSheet(modal: Modal): void {
 		decision = null;
 		const height = modalEl.getBoundingClientRect().height;
 		if (shouldClose(offset, height, velocity)) {
+			if (reducedMotion(modalEl)) return modal.close();
 			place(height, true);
 			window.setTimeout(() => modal.close(), 180);
 		} else place(0, true);

@@ -1496,3 +1496,13 @@ body:not(.is-phone) .modal.vsg-health-modal .modal-content.vsg-health {
 .is-mobile .vsg-pause-modal .vsg-cal-cell {
 	padding: 0;
 }
+
+/* D9 (docs/DESIGN.md): com "reduzir movimento" ligado no sistema, nada gira. O estado continua escrito
+   ("Sincronizando…" na Central e na dica do ícone). O que o código move (folha e roletas) está em motion.ts. */
+@media (prefers-reduced-motion: reduce) {
+	.vsg-syncing svg,
+	.vsg-spinning svg,
+	.vsg-h-busy .vsg-h-big svg {
+		animation: none;
+	}
+}
