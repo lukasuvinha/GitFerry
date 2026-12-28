@@ -4,6 +4,7 @@ import { App, Menu, Modal, Setting, setIcon } from "obsidian";
 import { actionRow } from "./action-row.ts";
 import { t } from "./i18n.ts";
 import type VaultSyncPlugin from "./main.ts";
+import { reducedMotion } from "./motion.ts";
 import { latestPauseEnd, morningIsToday, pauseEnd, PAUSE_CHOICES, type PauseChoice } from "./pause.ts";
 import { canShowMonth, clampIndex, dayAllowed, defaultPick, from24, hourCycleOf, indexFromScroll, monthGrid, moveDay, pickToEnd, to24, weekStartOf, wheelValues, type Day, type Pick } from "./pause-picker.ts";
 
@@ -92,7 +93,7 @@ class Wheel {
 	/** Vai para o item i (com animação quando é um toque ou tecla) e avisa quem usa a roleta. */
 	set(i: number, smooth = false, notify = true): void {
 		const next = clampIndex(i, this.values.length);
-		this.el.scrollTo({ top: next * this.itemH, behavior: smooth ? "smooth" : "auto" });
+		this.el.scrollTo({ top: next * this.itemH, behavior: smooth && !reducedMotion(this.el) ? "smooth" : "auto" });
 		this.mark(next);
 		if (notify && next !== this.index) {
 			this.index = next;

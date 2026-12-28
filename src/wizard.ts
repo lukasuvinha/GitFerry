@@ -3,6 +3,7 @@
 
 import { checkAccess } from "./access-check.ts";
 import { App, Modal, Notice, Platform, Setting } from "obsidian";
+import { LIMITS } from "./devices.ts";
 import { HOSTS } from "./hosts.ts";
 import { confirmPlan } from "./ui.ts";
 import { actionRow } from "./action-row.ts";
@@ -84,6 +85,7 @@ export class SetupWizard extends Modal {
 			.setName(tr("w.deviceName"))
 			.setDesc(tr("w.deviceNameDesc"))
 			.addText((t) => {
+				t.inputEl.maxLength = LIMITS.name;
 				t.setValue(p.deviceName());
 				t.inputEl.addEventListener("change", () => p.setDeviceName(t.getValue().trim()));
 			});

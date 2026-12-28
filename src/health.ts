@@ -11,6 +11,7 @@ import { friendlyError, localizeError, type SkipNote } from "./errors.ts";
 import { causeKey, filterRuns, fixButtonKey, issueNotice, lastRunView, nowState, safeDetail, skippedItems, STATE_LOOK, syncButton, type HistoryFilter } from "./central-model.ts";
 import { errorCodeOf, helpFor, helpKind } from "./message-help.ts";
 import type { Key } from "./i18n.ts";
+import { formatReserve, parseReserve, reserveFor } from "./list-reserve.ts";
 import type { SyncRun } from "./sync-runs.ts";
 import { DEFAULT_DEVICE_LIST, deviceIcon, deviceLines, deviceMenu, versionRows, type VersionRow, hideDevice, joinLooksWrong, mergeDevice, nameOrder, readDeviceList, seenFromCommits, setStaleDays, showDevice, STALE_CHOICES, summarizeDevices, unmergeDevice, type DeviceList, type DeviceRow, type DeviceSummary, type SeenDevice } from "./devices.ts";
 
@@ -32,6 +33,11 @@ function ago(ts: number): string {
 function when(ts: number): string {
 	const d = new Date(ts);
 	return d.toDateString() === new Date().toDateString() ? d.toLocaleTimeString() : d.toLocaleString();
+}
+
+/** A cota da API do GitHub: "4999/5000 requisições restantes, renova 15:30:00". */
+function budgetText(left: number, limit: number, reset: number): string {
+	return t("h.budgetValue", { left, limit, time: new Date(reset).toLocaleTimeString() });
 }
 
 const TRIGGER_KEY: Record<string, Key> = {
@@ -58,10 +64,12 @@ export class HealthBody {
 	private plugin: VaultSyncPlugin;
 	readonly app: App;
 	readonly contentEl: HTMLElement;
-	private remoteInfo: { ahead: boolean | null; budget: string; devices: SeenDevice[]; deviceOrder: string[]; deviceList: DeviceList; error?: string } | null = null;
+	private remoteInfo: { ahead: boolean | null; budget: string; /** null = a lista não pôde ser lida. */ devices: SeenDevice[] | null; deviceOrder: string[]; deviceList: DeviceList; error?: string } | null = null;
 	/** "Mostrar escondidos" da lista de dispositivos; vale enquanto o painel estiver aberto. */
 	private hiddenDevicesOpen = false;
 	private loadingRemote = false;
+	/** Altura (px) que o esqueleto da lista de dispositivos ocupou; a mensagem de erro fica nesse mesmo espaço. */
+	private devicesHeight = 0;
 	private remoteAgain = false;
 	private pendingOpen = false;
 	/** Filtro do histórico (Central, etapa 6); vale enquanto o painel estiver aberto. */
@@ -73,15 +81,16 @@ export class HealthBody {
 		this.contentEl = contentEl;
 	}
 	open() {
-		this.render();
+		// A busca começa antes do desenho: o primeiro quadro já mostra "verificando" e o espaço da lista (D6).
 		void this.loadRemote();
+		this.render();
 		void this.plugin.checkOtherSync().then(() => this.render());
 	}
 
 	/** Re-render local info immediately; optionally re-query GitHub. */
 	refresh(withRemote = false) {
-		this.render();
 		if (withRemote) void this.loadRemote();
+		this.render();
 	}
 
 	private async loadRemote() {
@@ -96,19 +105,19 @@ export class HealthBody {
 			const [head, rl, commits] = await Promise.all([
 				p.gh.getRef(p.settings.branch),
 				p.gh.rateLimit().catch(() => null),
-				p.gh.listCommits(p.settings.branch, undefined, 50).catch(() => []),
+				p.gh.listCommits(p.settings.branch, undefined, 50).catch(() => null),
 			]);
 			// Lista de dispositivos: o que os commits mostram + as escolhas guardadas no repositório.
 			const deviceList = head ? await readDeviceList(p.gh, p.devicesPath(), head) : DEFAULT_DEVICE_LIST;
 			this.remoteInfo = {
 				ahead: head ? head !== p.state.head : null,
-				budget: rl ? t("h.budgetValue", { left: rl.remaining, limit: rl.limit, time: new Date(rl.reset * 1000).toLocaleTimeString() }) : t("h.unknown"),
-				devices: seenFromCommits(commits),
-				deviceOrder: nameOrder(commits),
+				budget: rl ? budgetText(rl.remaining, rl.limit, rl.reset * 1000) : t("h.unknown"),
+				devices: commits && seenFromCommits(commits),
+				deviceOrder: nameOrder(commits ?? []),
 				deviceList,
 			};
 		} catch (e) {
-			this.remoteInfo = { ahead: null, budget: t("h.unknown"), devices: [], deviceOrder: [], deviceList: DEFAULT_DEVICE_LIST, error: localizeError(e, p.hostLabel()) };
+			this.remoteInfo = { ahead: null, budget: t("h.unknown"), devices: null, deviceOrder: [], deviceList: DEFAULT_DEVICE_LIST, error: localizeError(e, p.hostLabel()) };
 		} finally {
 			this.loadingRemote = false;
 			this.render();
@@ -149,6 +158,61 @@ export class HealthBody {
 	}
 
 	/**
+	 * A seção de dispositivos em qualquer momento (D6): esqueleto enquanto o GitHub não responde, a lista quando
+	 * chega, ou uma frase no mesmo espaço quando não deu para ler. Assim o que vem embaixo não muda de lugar.
+	 */
+	private renderDevicesArea() {
+		const info = this.remoteInfo;
+		if (!info) {
+			if (this.loadingRemote) this.renderDevicesLoading();
+			return;
+		}
+		if (info.devices?.length) return this.renderDevices(info.devices, info.deviceList, info.deviceOrder);
+		const s = this.section(t("health.devices"), "monitor-smartphone");
+		s.addClass("vsg-h-devices");
+		this.reserve(s, this.devicesHeight || reserveFor(this.plugin.devicesReserve(), this.contentEl.offsetWidth).height);
+		s.createDiv({ cls: "vsg-muted", text: info.devices ? t("dev.none") : t("dev.notLoaded") });
+	}
+
+	private reserve(el: HTMLElement, height: number) {
+		if (height) el.setCssProps({ "--vsg-h-reserve": `${height}px` });
+	}
+
+	/** Esqueleto parado, com a forma das linhas de verdade e a altura da última lista neste aparelho. */
+	private renderDevicesLoading() {
+		const s = this.section(t("health.devices"), "monitor-smartphone");
+		s.addClass("vsg-h-devices");
+		s.setAttr("aria-busy", "true");
+		const { rows, height } = reserveFor(this.plugin.devicesReserve(), this.contentEl.offsetWidth);
+		this.reserve(s, height);
+		const box = s.createDiv({ attr: { "aria-hidden": "true" } });
+		for (let i = 0; i < rows; i++) {
+			const row = box.createDiv({ cls: "vsg-h-row vsg-h-skel" });
+			row.createSpan({ cls: "vsg-h-skel-icon" });
+			const info = row.createDiv({ cls: "vsg-h-device-info" });
+			// Espaço que não quebra: a barra tem a altura de uma linha de texto de verdade, em qualquer fonte.
+			info.createDiv().createSpan({ cls: "vsg-h-skel-bar", text: "\u00a0" });
+			info.createDiv({ cls: "vsg-muted vsg-h-device-meta" }).createSpan({ cls: "vsg-h-skel-bar is-short", text: "\u00a0" });
+		}
+		box.createDiv({ cls: "vsg-h-row vsg-h-skel-foot" }).createSpan({ cls: "vsg-h-skel-bar", text: "\u00a0" });
+	}
+
+	/**
+	 * Mede a seção com a Central inteira já desenhada. No meio do desenho a barra de rolagem ainda não existe, a
+	 * largura é outra e os textos quebram em outro ponto. Pelo mesmo motivo a largura guardada é a do painel, que
+	 * não muda com a barra. Com os escondidos abertos a lista está maior que o normal e não serve de medida.
+	 */
+	private measureDevices() {
+		const s = this.contentEl.querySelector<HTMLElement>(".vsg-h-devices");
+		if (!s?.offsetHeight) return;
+		if (!this.remoteInfo) this.devicesHeight = s.offsetHeight;
+		const rows = s.querySelectorAll(":scope > .vsg-h-device").length;
+		if (!rows || this.hiddenDevicesOpen) return;
+		const value = parseReserve(formatReserve({ rows, height: s.offsetHeight, width: this.contentEl.offsetWidth }));
+		if (value) this.plugin.setDevicesReserve(value);
+	}
+
+	/**
 	 * Dispositivos: ativos primeiro; os escondidos (na mão ou sem sync há mais de N dias) ficam numa caixa
 	 * fechada, com a contagem sempre visível, para ninguém esconder um aparelho sem que isso apareça.
 	 * As escolhas vão para .vault-sync/devices.json e valem em todos os aparelhos (src/devices.ts).
@@ -158,6 +222,7 @@ export class HealthBody {
 		const mine = p.pluginVersion;
 		const sum = summarizeDevices(seen, list, { now: Date.now(), thisDevice: p.deviceName(), myVersion: mine, order });
 		const s = this.section(t("health.devices"), "monitor-smartphone");
+		s.addClass("vsg-h-devices");
 		this.renderVersions(s, versionRows(sum.mismatch, sum.active.find((r) => r.thisDevice)?.name ?? p.deviceName(), mine));
 		this.renderWrongJoins(s, sum);
 		for (const row of sum.active) this.deviceRow(s, row, list, sum, order);
@@ -240,7 +305,7 @@ export class HealthBody {
 		const names = [...sum.active, ...sum.hidden].map((r) => r.name);
 		const ignored = sum.ignored.map((j) => j.name);
 		const el = parent.createDiv({ cls: "vsg-h-row vsg-h-device" });
-		// Lista do Material 3: linha 1 só o nome (até 2 linhas), linha 2 versão + último sync; o ⋮ fica fixo
+		// Lista do Material 3: linha 1 só o nome, inteiro, linha 2 versão + último sync; o ⋮ fica fixo
 		// à direita, centralizado, qualquer que seja o tamanho do nome (ver .vsg-h-row.vsg-h-device no CSS).
 		const lines = deviceLines(row, list.staleDays, t, ago(row.ts));
 		// Só enfeite para quem vê a tela: o nome ao lado já diz o que é, então o leitor de tela pula o ícone.
@@ -465,6 +530,8 @@ export class HealthBody {
 		if (this.remoteInfo?.ahead || p.remoteAhead) pend.createDiv({ text: t("health.remoteAhead"), cls: "vsg-h-accent" });
 		else if (this.remoteInfo?.ahead === false) pend.createDiv({ text: t("health.remoteSame"), cls: "vsg-muted" });
 		else if (this.loadingRemote) pend.createDiv({ text: t("health.checking"), cls: "vsg-muted" });
+		// Sem resposta: a linha fica, para nada embaixo subir (D6). O motivo está no bloco do GitHub.
+		else if (this.remoteInfo?.error) pend.createDiv({ text: t("h.remoteUnknown"), cls: "vsg-muted" });
 		const ds = p.deviceScope();
 		if (ds.include.length || ds.exclude.length || ds.maxDownloadMB) {
 			const bits = [ds.include.length && t("h.only", { list: ds.include.join(", ") }), ds.exclude.length && t("h.excluding", { list: ds.exclude.join(", ") }), ds.maxDownloadMB && t("h.noDownloadsOver", { mb: ds.maxDownloadMB })].filter(Boolean);
@@ -513,11 +580,15 @@ export class HealthBody {
 		this.renderSkipped();
 
 		// ---- devices ----
-		if (this.remoteInfo?.devices.length) this.renderDevices(this.remoteInfo.devices, this.remoteInfo.deviceList, this.remoteInfo.deviceOrder);
+		this.renderDevicesArea();
 
 		// ---- GitHub ----
 		const gh = this.section(p.hostLabel(), "server");
-		gh.createDiv({ cls: "vsg-muted", text: t("h.budget", { budget: this.remoteInfo?.budget ?? "…" }) });
+		if (!this.remoteInfo && this.loadingRemote) {
+			// Um texto do tamanho do verdadeiro, pintado como barra: numa Central estreita a cota quebra em duas
+			// linhas, e com só "…" as Ferramentas desciam uma linha quando ela chegava (D6).
+			gh.createDiv({ cls: "vsg-muted", attr: { "aria-hidden": "true" } }).createSpan({ cls: "vsg-h-skel-text", text: t("h.budget", { budget: budgetText(5000, 5000, Date.now()) }) });
+		} else gh.createDiv({ cls: "vsg-muted", text: t("h.budget", { budget: this.remoteInfo?.budget ?? "…" }) });
 		const expires = p.tokenExpiryDays();
 		if (expires !== null && expires <= 14) {
 			const button = t("h.newToken");
@@ -548,6 +619,7 @@ export class HealthBody {
 
 		this.renderHistory();
 		this.renderFooter();
+		this.measureDevices();
 	}
 
 	/** Central, etapa 9: as duas frases fixas do catálogo para o código do erro. */

@@ -22,6 +22,9 @@
 - **It looks like the rest of Obsidian.** Buttons and history filters use Obsidian's own shape and size, so they follow your theme. In the different-versions warning, the version is plain text instead of a colored tag.
 - **Each device has an icon:** phone, tablet, laptop or computer, read from its name. A name that doesn't say gets a neutral icon.
 - **Easier to tap on phones and tablets.** Every button in the status panel, the device list and the custom pause window is at least 48 px tall (it was 40).
+- **Buttons stay put while the panel loads.** Gray bars hold the place of the device list until GitHub answers, at the size it had last time on that device. The first time, or when a device was added, the list can still change size. If the list can't be loaded, the panel says so there; before, the list just disappeared.
+- **Device names are never cut.** They wrap onto as many lines as needed, in the list and in the different-versions warning. The device name field stops at 64 characters, the most the list keeps.
+- **Your system's *reduce motion* setting is respected:** the sync icon doesn't spin, and the phone sheet and the pause wheels move without sliding. The sheet still follows your finger.
 
 ## 0.1.1-beta.13 (2026-12-25)
 

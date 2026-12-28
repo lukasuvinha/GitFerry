@@ -22,6 +22,9 @@
 - **Com a cara do resto do Obsidian.** Os botões e os filtros do histórico usam a forma e o tamanho do próprio Obsidian, então acompanham o seu tema. No aviso de versões diferentes, a versão é texto simples, em vez de uma etiqueta colorida.
 - **Cada aparelho tem um ícone:** celular, tablet, notebook ou computador, tirado do nome. Um nome que não diz ganha um ícone neutro.
 - **Mais fácil de tocar no celular e no tablet.** Todo botão do painel de status, da lista de dispositivos e da janela de pausa personalizada tem pelo menos 48 px de altura (eram 40).
+- **Os botões não saem do lugar enquanto o painel carrega.** Barras cinza guardam o espaço da lista de dispositivos até o GitHub responder, do tamanho que ela teve da última vez naquele aparelho. Na primeira vez, ou quando entrou um aparelho novo, a lista ainda pode mudar de tamanho. Se a lista não carregar, o painel diz isso ali; antes, ela simplesmente sumia.
+- **O nome do aparelho nunca é cortado.** Ele quebra em quantas linhas precisar, na lista e no aviso de versões diferentes. O campo do nome para em 64 letras, o máximo que a lista guarda.
+- **A opção *reduzir movimento* do sistema é respeitada:** o ícone de sync não gira, e a folha do celular e as roletas da pausa mudam de posição sem deslizar. A folha continua seguindo o dedo.
 
 ## 0.1.1-beta.13 (2026-12-25)
 

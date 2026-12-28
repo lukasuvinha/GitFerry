@@ -1,4 +1,5 @@
 import { checkAccess } from "./access-check.ts";
+import { LIMITS } from "./devices.ts";
 import { MOBILE_FILE_LIMIT_MB } from "./device-scope.ts";
 import { App, Modal, Notice, Platform, PluginSettingTab, requireApiVersion, Setting, TextComponent } from "obsidian";
 import type { SettingDefinitionItem } from "obsidian";
@@ -385,12 +386,15 @@ export class VaultSyncSettingTab extends PluginSettingTab {
 						name: t("s.device"),
 						desc: t("s.deviceDesc"),
 						render: (st) =>
-							st.addText((c) =>
+							st.addText((c) => {
+								// D8: a lista de dispositivos guarda até LIMITS.name letras; o campo para ali, à vista,
+								// em vez de aceitar mais e cortar depois sem avisar.
+								c.inputEl.maxLength = LIMITS.name;
 								onCommit(c.setValue(p.deviceName()), async (v) => {
 									p.setDeviceName(v.trim());
 									c.setValue(p.deviceName());
-								}),
-							),
+								});
+							}),
 					},
 				],
 			},
