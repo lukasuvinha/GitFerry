@@ -24,6 +24,10 @@ export class FakeFS {
 	permanentDelete = false;
 	/** Paths whose listing fails (adapter.list throws). */
 	unlistable = new Set<string>();
+	/** Abas abertas (MarkdownView, TextFileView). */
+	views: unknown[] = [];
+	/** Caminhos gravados pelo vault.process (texto); binário e arquivo oculto nunca podem passar por ele. */
+	processed: string[] = [];
 	configDir = ".obsidian";
 	/** Like Obsidian on macOS/Windows/iOS: a rename whose target differs only by letter case "already exists". */
 	caseInsensitive = false;
@@ -121,6 +125,7 @@ export class FakeFS {
 			},
 		};
 		return {
+			workspace: { iterateAllLeaves: (f: (leaf: { view: unknown }) => void) => fs.views.forEach((view) => f({ view })) },
 			vault: {
 				configDir: fs.configDir,
 				adapter,
@@ -147,6 +152,18 @@ export class FakeFS {
 				},
 				readBinary: async (f: TFile) => toAB(fs.files.get(f.path)!.data),
 				modifyBinary: async (f: TFile, d: ArrayBuffer) => write(f.path, d),
+				modify: async (f: TFile, text: string) => adapter.write(f.path, text),
+				// Como no Obsidian 1.11.4 e 1.16.2: lê como texto, chama a função e só grava se o texto mudou, sem
+				// deixar outra gravação do próprio Obsidian entrar no meio. Bytes que não são UTF-8 se perdem.
+				process: async (f: TFile, fn: (text: string) => string) => {
+					const cur = fs.files.get(f.path);
+					if (!cur) throw new Error("ENOENT " + f.path);
+					const before = new TextDecoder("utf-8", { ignoreBOM: true }).decode(cur.data);
+					const after = fn(before);
+					fs.processed.push(f.path);
+					if (after !== before) fs.put(f.path, after);
+					return after;
+				},
 				createBinary: async (p: string, d: ArrayBuffer) => {
 					if (fs.files.has(p)) throw new Error("exists");
 					await write(p, d);

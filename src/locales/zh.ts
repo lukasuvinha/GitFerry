@@ -1019,6 +1019,7 @@ export const zh: Partial<Record<keyof typeof en, string>> = {
 	"repo.use": "使用仓库版本",
 	"repo.useBody": "要用 {host} 中的最新版本替换此设备上的 {path} 吗？此设备上的版本会先移到回收站，之后仍可找回。",
 	"repo.used": "{path} 现已与 {host} 一致。之前的版本已作为 {copy} 放入回收站。",
+	"repo.changed": "笔记已更改，请重试。",
 	"repo.restored": "已从 {host} 找回 {path}。",
 	"repo.same": "{path} 已与 {host} 一致。",
 	"repo.missing": "{host} 中没有 {path}：未做任何更改。",

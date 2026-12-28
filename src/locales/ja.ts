@@ -1013,6 +1013,7 @@ export const ja: Partial<Record<keyof typeof en, string>> = {
 	"repo.use": "リポジトリ版を使う",
 	"repo.useBody": "このデバイスの {path} を {host} の最新版で置き換えますか？このデバイスの版は先にゴミ箱に移動されるので、あとから戻せます。",
 	"repo.used": "{path} は {host} と一致しました。以前の版は {copy} としてゴミ箱にあります。",
+	"repo.changed": "ノートが変更されました。もう一度お試しください。",
 	"repo.restored": "{path} を {host} から戻しました。",
 	"repo.same": "{path} はすでに {host} と一致しています。",
 	"repo.missing": "{path} は {host} にありません：何も変更していません。",

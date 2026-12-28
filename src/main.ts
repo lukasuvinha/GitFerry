@@ -2261,12 +2261,13 @@ export default class VaultSyncPlugin extends Plugin implements SyncHost {
 			const head = shared ? await shared.gh.getRef(shared.def.branch || "main") : await this.gh.getRef(this.settings.branch);
 			const remote = head ? await engine.readRemoteFile(path, head) : null;
 			const r = await replaceWithRepositoryVersion(this.io, path, remote);
-			if (r.kind === "replaced") this.forgetTempCopy(r.trashedAs);
+			if ("trashedAs" in r && r.trashedAs) this.forgetTempCopy(r.trashedAs);
 			if (r.kind === "replaced") this.log(`Used the repository version of ${path}; the local version is in the trash as ${r.trashedAs}`);
 			new Notice(
 				r.kind === "replaced" ? t("repo.used", { path, host, copy: r.trashedAs.split("/").pop() ?? r.trashedAs })
 				: r.kind === "restored" ? t("repo.restored", { path, host })
 				: r.kind === "same" ? t("repo.same", { path, host })
+				: r.kind === "changed" ? t("repo.changed")
 				: t("repo.missing", { path, host }),
 				8000,
 			);
@@ -2871,7 +2872,8 @@ export default class VaultSyncPlugin extends Plugin implements SyncHost {
 					if (asCopy) await this.io.write(target, data);
 					else {
 						const r = await replaceWithRepositoryVersion(this.io, target, data);
-						if (r.kind === "replaced") this.forgetTempCopy(r.trashedAs);
+						if ("trashedAs" in r && r.trashedAs) this.forgetTempCopy(r.trashedAs);
+						if (r.kind === "changed") return void new Notice(t("repo.changed"), 8000);
 					}
 				} catch (e) {
 					return void new Notice(t("m.restoreFailed", { error: this.errorText(e) }));

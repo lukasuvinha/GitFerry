@@ -1024,6 +1024,7 @@ export const de: Partial<Record<keyof typeof en, string>> = {
 	"repo.use": "Repository-Version verwenden",
 	"repo.useBody": "{path} auf diesem Gerät durch die neueste Version in {host} ersetzen? Die Version auf diesem Gerät kommt vorher in den Papierkorb, du kannst sie also zurückholen.",
 	"repo.used": "{path} entspricht jetzt {host}. Die vorherige Version liegt als {copy} im Papierkorb.",
+	"repo.changed": "Die Notiz hat sich geändert, versuche es noch einmal.",
 	"repo.restored": "{path} wurde aus {host} zurückgeholt.",
 	"repo.same": "{path} entspricht bereits {host}.",
 	"repo.missing": "{path} ist nicht in {host}: nichts geändert.",

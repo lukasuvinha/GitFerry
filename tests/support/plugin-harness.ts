@@ -7,7 +7,7 @@
 // toda requisição cai em `requests` e recebe a resposta de `answer`.
 import { build } from "esbuild";
 import { createRequire } from "node:module";
-import { arrayBufferToBase64, normalizePath, TAbstractFile, TFile, TFolder } from "obsidian";
+import { arrayBufferToBase64, MarkdownView, normalizePath, TAbstractFile, TextFileView, TFile, TFolder } from "obsidian";
 import { VaultIO } from "../../src/io.ts";
 import { SyncEngine } from "../../src/sync.ts";
 import { DEFAULT_SETTINGS, emptyState } from "../../src/types.ts";
@@ -110,7 +110,7 @@ class Setting extends Base {
 }
 
 const obsidian: Record<string, unknown> = {
-	TAbstractFile, TFile, TFolder, normalizePath, arrayBufferToBase64, Modal, Plugin, Setting,
+	TAbstractFile, TFile, TFolder, MarkdownView, TextFileView, normalizePath, arrayBufferToBase64, Modal, Plugin, Setting,
 	Platform: { isMobile: false, isLinux: true, isDesktop: true },
 	apiVersion: "1.16.0",
 	requireApiVersion: () => true,
@@ -127,9 +127,21 @@ const obsidian: Record<string, unknown> = {
 		return { status: a.status, headers: {}, json: a.json, text: JSON.stringify(a.json), arrayBuffer: a.bytes ? new Uint8Array(a.bytes).buffer : new ArrayBuffer(0) };
 	},
 };
-for (const n of ["AbstractInputSuggest", "App", "ButtonComponent", "Component", "FuzzySuggestModal", "ItemView", "Menu", "Notice", "PluginSettingTab", "TextComponent", "WorkspaceLeaf"]) {
+for (const n of ["AbstractInputSuggest", "App", "ButtonComponent", "Component", "FuzzySuggestModal", "ItemView", "Menu", "PluginSettingTab", "TextComponent", "WorkspaceLeaf"]) {
 	obsidian[n] = class extends Base {};
 }
+
+/** Quem quer ver os avisos que o plugin mostra. */
+let noticed: (text: string) => void = () => {};
+obsidian.Notice = class {
+	constructor(text: unknown) {
+		if (typeof text === "string") noticed(text);
+	}
+	hide() {}
+	setMessage() {
+		return this;
+	}
+};
 
 let bundled: Promise<new (app: unknown, manifest: unknown) => any> | null = null;
 async function pluginClass() {
@@ -172,12 +184,14 @@ export async function makePlugin(over: Partial<VaultSyncSettings> = {}) {
 	plugin.setToken("ghp_" + "x".repeat(36));
 	requests.length = 0;
 	confirming.on = false;
+	noticed = () => {};
 	answer = () => ({ status: 404, json: { message: "Not Found" } });
 	return {
 		plugin,
 		fs,
 		requests,
 		setAnswer: (f: typeof answer) => void (answer = f),
+		onNotice: (f: (text: string) => void) => void (noticed = f),
 		confirmEverything: () => void (confirming.on = true),
 		/** Espera as promessas soltas das telas (elas carregam ao abrir, sem devolver a promessa). */
 		settle: async () => {

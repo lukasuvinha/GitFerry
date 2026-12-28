@@ -3,7 +3,7 @@
 // with the repository's version while keeping the old one recoverable. No Obsidian UI here (testable).
 
 import type { CommitInfo } from "./remote.ts";
-import { parentDir, stamp } from "./util.ts";
+import { parentDir, sameBytes, stamp } from "./util.ts";
 
 /** Commits fetched per "Load more" page in the history sidebar. */
 export const HISTORY_PAGE = 30;
@@ -175,6 +175,8 @@ export interface ReplaceIO {
 	read(path: string): Promise<ArrayBuffer>;
 	stat(path: string): Promise<{ mtime: number; size: number } | null>;
 	write(path: string, data: ArrayBuffer): Promise<void>;
+	/** Grava só se o arquivo ainda tiver exatamente `expected`; false = mudou (ou sumiu) e nada foi gravado. */
+	replaceIfUnchanged(path: string, expected: ArrayBuffer, data: ArrayBuffer): Promise<boolean>;
 	/** To the system trash, else the vault's .trash folder, whatever the "deleted files" preference. */
 	removeRecoverable(path: string): Promise<void>;
 }
@@ -190,17 +192,11 @@ export function replacedCopyPath(path: string, d = new Date(), n = 1): string {
 	return dir ? `${dir}/${out}` : out;
 }
 
-function sameBytes(a: ArrayBuffer, b: ArrayBuffer): boolean {
-	if (a.byteLength !== b.byteLength) return false;
-	const x = new Uint8Array(a);
-	const y = new Uint8Array(b);
-	for (let i = 0; i < x.length; i++) if (x[i] !== y[i]) return false;
-	return true;
-}
-
 export type ReplaceResult =
 	/** The local file now has the repository's content; the old content is in the trash as `trashedAs`. */
 	| { kind: "replaced"; trashedAs: string }
+	/** O arquivo mudou depois de lido: ficou como está. A cópia da versão lida, se já feita, está na lixeira. */
+	| { kind: "changed"; trashedAs: string | null }
 	/** There was no local file: the repository's version was written. */
 	| { kind: "restored" }
 	/** Already identical: nothing changed. */
@@ -220,14 +216,23 @@ export async function replaceWithRepositoryVersion(io: ReplaceIO, path: string, 
 		await io.write(path, remote);
 		return { kind: "restored" };
 	}
-	const local = await io.read(path);
-	if (sameBytes(local, remote)) return { kind: "same" };
+	return replaceRecoverable(io, path, await io.read(path), remote, now);
+}
+
+/**
+ * Troca o conteúdo `local`, lido antes, por `data`: primeiro manda uma cópia datada dele para a lixeira
+ * recuperável, depois grava. Entre a leitura e a gravação o editor, um sync ou outro programa pode salvar o
+ * arquivo; essa edição não está na cópia, então a troca é abandonada em vez de passar por cima dela.
+ */
+export async function replaceRecoverable(io: ReplaceIO, path: string, local: ArrayBuffer, data: ArrayBuffer, now = new Date()): Promise<ReplaceResult> {
+	// Antes de criar a cópia: quem leu há minutos (uma janela aberta) quase sempre descobre a mudança aqui.
+	if (!(await io.stat(path)) || !sameBytes(await io.read(path), local)) return { kind: "changed", trashedAs: null };
+	if (sameBytes(local, data)) return { kind: "same" };
 	let copy = replacedCopyPath(path, now);
 	for (let n = 2; (await io.stat(copy)) && n < 100; n++) copy = replacedCopyPath(path, now, n);
 	if (await io.stat(copy)) throw new Error(`${copy} already exists`);
 	await io.write(copy, local);
 	// Throws if the copy can't be trashed: the copy then simply stays in the vault, the file is untouched.
 	await io.removeRecoverable(copy);
-	await io.write(path, remote);
-	return { kind: "replaced", trashedAs: copy };
+	return { kind: (await io.replaceIfUnchanged(path, local, data)) ? "replaced" : "changed", trashedAs: copy };
 }

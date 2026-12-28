@@ -17,6 +17,7 @@
 **Fixes**
 - *Make this device match the repository* moves a local file to the trash only after the repository's version was downloaded and opened.
 - **A device no longer shows up under another device's name.** One tap on *Join with…* on the phone could join two different devices, and the computer then called itself by the phone's name. The device you are using now always shows its own name, *Join with…* asks first and warns when both devices are in use, and a wrong join already saved is not followed: the status panel shows the devices apart, with a *Separate* button.
+- **An edit made at the same moment is no longer overwritten.** *Use the repository version* and restoring a version from the history could write over a note that had just changed. They now check it right before writing, including text typed and not saved yet; if it changed, nothing is replaced and you see "The note changed, try again."
 
 **Status panel**
 - **It looks like the rest of Obsidian.** Buttons and history filters use Obsidian's own shape and size, so they follow your theme. In the different-versions warning, the version is plain text instead of a colored tag.

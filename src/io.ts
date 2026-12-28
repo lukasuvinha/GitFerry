@@ -2,9 +2,9 @@
 // Indexed files go through the Vault API (so the editor and caches stay in sync);
 // hidden files (config dir) go through the adapter, since the vault does not index them.
 
-import { TFile, TFolder } from "obsidian";
+import { MarkdownView, TextFileView, TFile, TFolder } from "obsidian";
 import type { App, TAbstractFile } from "obsidian";
-import { isHiddenPath, parentDir, pool } from "./util.ts";
+import { asText, isHiddenPath, parentDir, pool, sameBytes } from "./util.ts";
 import { pluginListPath, writeBlocked } from "./config-guard.ts";
 import { SyncError } from "./errors.ts";
 import { incomingPluginList, pluginListView } from "./plugin-list.ts";
@@ -296,6 +296,51 @@ export class VaultIO {
 				await this.adapter.writeBinary(path, data);
 			}
 		}
+	}
+
+	/**
+	 * Há texto digitado em alguma aba deste arquivo que ainda não foi salvo? O editor só grava 2 s depois da
+	 * última tecla; até lá o disco parece igual, e gravar nele apagaria o que está na tela.
+	 */
+	private unsavedInEditor(path: string, onDisk: string | null): boolean {
+		const lines = (s: string) => s.replace(/\r\n?/g, "\n");
+		let unsaved = false;
+		this.app.workspace.iterateAllLeaves((leaf) => {
+			const v = leaf.view;
+			if (!(v instanceof TextFileView) || v.file?.path !== path) return;
+			// `dirty` não está na API pública. Na nota dá para comparar o texto; um canvas pode estar escrito de
+			// outro jeito no disco sem ninguém ter editado, então para ele só resta o `dirty`.
+			if ((v as { dirty?: unknown }).dirty === true) unsaved = true;
+			else if (v instanceof MarkdownView && onDisk !== null && lines(v.getViewData()) !== lines(onDisk)) unsaved = true;
+		});
+		return unsaved;
+	}
+
+	/**
+	 * Grava `data` só se o arquivo ainda tiver exatamente `expected`. Devolve false, sem gravar nada, se ele
+	 * mudou, sumiu ou tem texto digitado e ainda não salvo.
+	 */
+	async replaceIfUnchanged(path: string, expected: ArrayBuffer, data: ArrayBuffer): Promise<boolean> {
+		this.refuseCode(path);
+		const f = this.tfile(path);
+		const before = asText(path, expected);
+		const after = asText(path, data);
+		// Um BOM no começo pode ser tirado por quem lê o arquivo como texto: a comparação nunca bateria.
+		if (f && before !== null && after !== null && !before.startsWith("\uFEFF")) {
+			// O vault.process lê e grava sem deixar outra gravação do Obsidian (o editor, por exemplo) entrar no
+			// meio. Devolver o próprio texto atual faz ele não gravar nada.
+			let same = false;
+			await this.app.vault.process(f, (now) => {
+				same = now === before && !this.unsavedInEditor(path, before);
+				return same ? after : now;
+			});
+			return same;
+		}
+		// O process só trabalha com texto e estragaria um binário, e o cofre não indexa arquivos ocultos. Reler
+		// logo antes de gravar deixa a janela mínima, mas não a fecha.
+		if (!(await this.stat(path)) || !sameBytes(await this.read(path), expected) || this.unsavedInEditor(path, before)) return false;
+		await this.write(path, data);
+		return true;
 	}
 
 	/**
