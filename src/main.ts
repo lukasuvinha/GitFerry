@@ -2884,6 +2884,8 @@ export default class VaultSyncPlugin extends Plugin implements SyncHost {
 					const same = !!a && a.length === b.length && a.every((x, i) => x === b[i]);
 					if (!same && !(await confirmPlan(this.app, t("u.restoreThis"), t("m.restoreOverBody", { path, date: new Date(commit.date).toLocaleString() }), [], t("u.restoreThis"), true))) return;
 				}
+				// A mesma trava de "Usar a versão do repositório". Uma cópia é um arquivo novo: não precisa dela.
+				if (!asCopy && !this.beginExclusive()) return;
 				try {
 					// VaultIO recreates missing folders and handles hidden (config) paths. Replacing the
 					// current file moves its old contents to the recoverable trash first.
@@ -2895,6 +2897,8 @@ export default class VaultSyncPlugin extends Plugin implements SyncHost {
 					}
 				} catch (e) {
 					return void new Notice(t("m.restoreFailed", { error: this.errorText(e) }));
+				} finally {
+					if (!asCopy) this.endExclusive();
 				}
 				new Notice(t("m.restoredFile", { path: target }));
 				const nf = this.app.vault.getAbstractFileByPath(target);

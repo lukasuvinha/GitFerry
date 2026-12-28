@@ -1,4 +1,4 @@
-// Relatório 089 (C e V2) no Obsidian de verdade: o vault.process, a lixeira e o editor são os reais.
+// Relatório 089 (C, V1 e V2) no Obsidian de verdade: o vault.process, a lixeira e o editor são os reais.
 import { browser } from "@wdio/globals";
 import { describe, it, before, beforeEach, after } from "mocha";
 import assert from "node:assert/strict";
@@ -156,5 +156,24 @@ describe("Edição simultânea: nada que mudou no meio é sobrescrito", function
 		await useRepository();
 		assert.equal(await read(NOTE), "linha\nrepositório\n");
 		assert.deepEqual(await trashed(), ["linha\nlocal\nDIGITADO ANTES\n"]);
+	});
+
+	it("V1: restaurar do histórico durante um sync é recusado", async function () {
+		await browser.executeObsidian(async ({ app }, n: string) => {
+			const p = (app as any).plugins.plugins.gitferry;
+			const sha = (globalThis as any).__gh.refs.get("main");
+			await p.openVersion(n, { sha, message: "m", date: "2026-01-01T00:00:00Z" });
+			p.syncing = true;
+		}, NOTE);
+		// "Restaurar esta versão" é o último botão da janela; depois vem a pergunta de confirmação.
+		const last = () => browser.executeObsidian(() => ([...document.querySelectorAll(".modal button")].pop() as HTMLElement).click());
+		await last();
+		await browser.pause(500);
+		await browser.executeObsidian(() => (document.querySelector(".modal button.mod-cta, .modal button.mod-warning, .modal button.mod-destructive") as HTMLElement).click());
+		await browser.pause(500);
+		const n = await notices();
+		await browser.executeObsidian(({ app }) => void ((app as any).plugins.plugins.gitferry.syncing = false));
+		assert.ok(n.some((x) => x.startsWith("Uma sincronização está em andamento")), JSON.stringify(n));
+		assert.equal(await read(NOTE), "linha\nlocal\n");
 	});
 });

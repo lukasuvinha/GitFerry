@@ -1,5 +1,5 @@
-// C e V2 do relatório 089: ler, esperar e gravar sem conferir se o arquivo mudou no meio.
-// C: "Usar a versão do repositório" e restaurar do histórico.
+// C, V1 e V2 do relatório 089: ler, esperar e gravar sem conferir se o arquivo mudou no meio.
+// C: "Usar a versão do repositório" e restaurar do histórico. V1: restaurar do histórico sem a trava.
 // V2: "Resolver" uma cópia de conflito, cuja janela pode ficar aberta por minutos.
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -156,6 +156,39 @@ test("C: 'Usar a versão do repositório' avisa, solta a trava e não deixa a c�
 	assert.deepEqual(h.notices, [en["repo.changed"]]);
 	assert.equal(h.plugin.syncing, false);
 	assert.equal(copy, h.trash[0].path);
+});
+
+test("V1: restaurar do histórico com um sync em andamento é recusado e não muda nada", async () => {
+	const h = await plugin();
+	h.plugin.syncing = true;
+	await h.plugin.openVersion(N, commit);
+	await h.settle();
+	assert.equal(h.fs.text(N), "antigo");
+	assert.deepEqual(h.trash, []);
+	assert.deepEqual(h.notices, [en["notice.busy"]]);
+	assert.equal(h.plugin.syncing, true, "a trava do sync em andamento não é solta");
+});
+
+test("V1: a trava fica ligada durante a restauração e é solta no fim", async () => {
+	let locked = false;
+	const h = await plugin(() => (locked = h.plugin.syncing));
+	await h.plugin.openVersion(N, commit);
+	await h.settle();
+	assert.equal(h.fs.text(N), "repositório");
+	assert.equal(locked, true);
+	assert.equal(h.plugin.syncing, false);
+});
+
+test("V1: a trava é solta também quando a gravação falha", async () => {
+	const h = await plugin();
+	h.plugin.app.vault.adapter.trashLocal = async () => {
+		throw new Error("sem lixeira");
+	};
+	await h.plugin.openVersion(N, commit);
+	await h.settle();
+	assert.equal(h.fs.text(N), "antigo");
+	assert.equal(h.plugin.syncing, false);
+	assert.match(h.notices.join(), /sem lixeira/);
 });
 
 test("C: restaurar do histórico com a nota mudando no meio avisa e não diz que restaurou", async () => {

@@ -19,6 +19,7 @@
 - **Um aparelho não aparece mais com o nome de outro.** Um toque em *Juntar com…* no celular podia juntar dois aparelhos diferentes, e o computador passava a se chamar pelo nome do celular. O aparelho que você está usando agora aparece sempre com o próprio nome, *Juntar com…* pergunta antes e avisa quando os dois estão em uso, e uma junção errada já gravada não é seguida: o painel de status mostra os aparelhos separados, com o botão *Separar*.
 - **Uma edição feita no mesmo instante não é mais sobrescrita.** *Resolver* uma cópia de conflito, *Usar a versão do repositório* e restaurar uma versão do histórico podiam gravar por cima de uma nota que tinha acabado de mudar. Agora conferem logo antes de gravar, inclusive o texto digitado e ainda não salvo; se mudou, nada é trocado e aparece "A nota mudou, tente de novo."
 - ***Resolver* uma cópia de conflito guarda na lixeira a versão que estava na nota.** Antes, ela só era substituída.
+- **Restaurar uma versão por cima do arquivo atual não roda durante um sync,** como *Usar a versão do repositório*. *Restaurar como cópia* continua funcionando durante um sync.
 
 **Painel de status**
 - **Com a cara do resto do Obsidian.** Os botões e os filtros do histórico usam a forma e o tamanho do próprio Obsidian, então acompanham o seu tema. No aviso de versões diferentes, a versão é texto simples, em vez de uma etiqueta colorida.
