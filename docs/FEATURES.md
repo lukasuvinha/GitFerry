@@ -37,7 +37,7 @@ When a file changed on both sides, choose what happens: **merge automatically** 
 - `.canvas` and JSON files merge card by card and setting by setting.
 - **Conflict markers in the editor:** when a note contains `<<<<<<<` / `=======` / `>>>>>>>` blocks (from *merge with markers*, or anywhere else), each block gets **Keep this device**, **Keep repository** and **Keep both** buttons right in the note. The two sides are tinted and the marker lines show as small labels. If a side itself contains a marker-like line, the plugin keeps both versions as files instead of writing markers.
 - With **Ask me each time**, a side-by-side dialog lets you keep this device's version, the repository's version, or both, for each changed block.
-- A conflict copy can be **resolved** later from the status panel: pick change by change (images and other binary files: pick a whole version), the result goes into the note, and the copy goes to the trash. Conflict copies are listed even before sync is set up.
+- A conflict copy can be **resolved** later from the status panel: pick change by change (images and other binary files: pick a whole version), the result goes into the note, and the copy goes to the trash. The version that was in the note goes to the trash too. If the note or the copy changed while the dialog was open, nothing is replaced and you are asked to try again. Conflict copies are listed even before sync is set up.
 - Two conflicts on the same note never overwrite each other's copies.
 
 ## Backups and history

@@ -1,5 +1,6 @@
-// C do relatório 089: ler, esperar e gravar sem conferir se o arquivo mudou no meio.
+// C e V2 do relatório 089: ler, esperar e gravar sem conferir se o arquivo mudou no meio.
 // C: "Usar a versão do repositório" e restaurar do histórico.
+// V2: "Resolver" uma cópia de conflito, cuja janela pode ficar aberta por minutos.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { MarkdownView, TextFileView } from "obsidian";
@@ -13,6 +14,7 @@ import { makePlugin } from "./support/plugin-harness.ts";
 const bytes = (...b: number[]) => new Uint8Array(b).buffer as ArrayBuffer;
 const ab = (s: string) => new TextEncoder().encode(s).buffer as ArrayBuffer;
 const N = "n.md";
+const COPY = "n (conflict PC 2026-10-13 1200).md";
 
 /** Guarda o conteúdo que foi para a lixeira. `during` roda logo depois dela: dentro da janela do C. */
 function spyTrash(fs: FakeFS, app: any, during?: () => void) {
@@ -162,6 +164,63 @@ test("C: restaurar do histórico com a nota mudando no meio avisa e não diz que
 	await h.settle();
 	assert.equal(h.fs.text(N), "antigo + EDIÇÃO");
 	assert.deepEqual(h.notices, [en["repo.changed"]]);
+});
+
+// ---------- V2 ----------
+
+/** Abre "Resolver" e, com a janela aberta, roda `meanwhile`; depois o botão principal é clicado. */
+async function resolve(meanwhile: (h: Awaited<ReturnType<typeof plugin>>) => void, during?: (fs: FakeFS) => void) {
+	const h = await plugin(during);
+	h.fs.put(N, "linha\nlocal\n");
+	h.fs.put(COPY, "linha\ncópia\n");
+	const file = (p: string) => h.plugin.app.vault.getAbstractFileByPath(p);
+	const p = h.plugin.resolveConflictCopy(file(N), file(COPY)) as Promise<boolean>;
+	for (let i = 0; i < 20; i++) await Promise.resolve();
+	meanwhile(h);
+	return { ...h, done: await p };
+}
+
+test("V2: nota mudada com a janela aberta fica como está, e a cópia de conflito também", async () => {
+	const h = await resolve(({ fs }) => fs.put(N, "linha\nlocal\nEDIÇÃO\n"));
+	assert.equal(h.done, false);
+	assert.equal(h.fs.text(N), "linha\nlocal\nEDIÇÃO\n");
+	assert.equal(h.fs.text(COPY), "linha\ncópia\n");
+	assert.deepEqual(h.trash, []);
+	assert.deepEqual(h.notices, [en["repo.changed"]]);
+	assert.equal(h.plugin.syncing, false);
+});
+
+test("V2: cópia de conflito mudada com a janela aberta não vai para a lixeira", async () => {
+	const h = await resolve(({ fs }) => fs.put(COPY, "linha\ncópia\nEDIÇÃO\n"));
+	assert.equal(h.done, false);
+	assert.equal(h.fs.text(N), "linha\nlocal\n");
+	assert.equal(h.fs.text(COPY), "linha\ncópia\nEDIÇÃO\n");
+	assert.deepEqual(h.notices, [en["repo.changed"]]);
+});
+
+test("V2: nota mudada no último instante (depois de ir para a lixeira) também não é sobrescrita", async () => {
+	const h = await resolve(() => {}, (fs) => fs.put(N, "linha\nlocal\nEDIÇÃO\n"));
+	assert.equal(h.done, false);
+	assert.equal(h.fs.text(N), "linha\nlocal\nEDIÇÃO\n");
+	assert.equal(h.fs.text(COPY), "linha\ncópia\n");
+});
+
+test("V2: ao resolver, a versão que estava na nota vai para a lixeira, mesmo com 'apagar de vez' ligado", async () => {
+	const h = await resolve(({ fs }) => void (fs.permanentDelete = true));
+	assert.equal(h.done, true);
+	assert.deepEqual(h.trash.map((t) => t.text), ["linha\nlocal\n"]);
+	assert.equal(h.fs.files.has(COPY), false);
+	assert.notEqual(h.fs.text(N), "linha\nlocal\n");
+	assert.deepEqual([...h.fs.files.keys()], [N]);
+	assert.equal(h.plugin.syncing, false);
+});
+
+test("V2: com um sync em andamento na hora de aplicar, avisa e não muda nada", async () => {
+	const h = await resolve(({ plugin }) => void (plugin.syncing = true));
+	assert.equal(h.done, false);
+	assert.equal(h.fs.text(N), "linha\nlocal\n");
+	assert.equal(h.fs.text(COPY), "linha\ncópia\n");
+	assert.deepEqual(h.notices, [en["notice.busy"]]);
 });
 
 test("o aviso é o texto combinado", () => {

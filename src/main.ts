@@ -11,7 +11,7 @@ import { HISTORY_VIEW, HistoryModal, HistoryView } from "./history-view.ts";
 import { actionFor, compareSides, sideOptions, type Divergence } from "./divergence.ts";
 import { chooseSide } from "./divergence-ui.ts";
 import type { HistoryHost } from "./history-view.ts";
-import { decodeCommitFiles, followRenames, HISTORY_PAGE, parentPathOf, replaceWithRepositoryVersion } from "./history.ts";
+import { decodeCommitFiles, followRenames, HISTORY_PAGE, parentPathOf, replaceRecoverable, replaceWithRepositoryVersion } from "./history.ts";
 import type { PathCommit } from "./history.ts";
 import { pluginListPath } from "./config-guard.ts";
 import { nestedHiddenIndex, VaultIO, keepSelfEnabled } from "./io.ts";
@@ -93,7 +93,7 @@ import { attemptAfter, lastErrorLine, onlineAt, planRetry, type RetryPlan } from
 import { errorCodeOf } from "./message-help.ts";
 import { planText } from "./sync-plan-text.ts";
 import type { SyncOutcome } from "./errors.ts";
-import { asText, conflictCopyOriginal, errMsg, portableNameProblem, redactSecrets, restoredCopyPath, sleep, stamp, tokenLooksLike } from "./util.ts";
+import { asText, conflictCopyOriginal, encodeText, errMsg, portableNameProblem, redactSecrets, restoredCopyPath, sameBytes, sleep, stamp, tokenLooksLike } from "./util.ts";
 
 // 062: "retry" é a nova tentativa automática depois de uma falha passageira (src/auto-retry.ts).
 type Trigger = "manual" | "startup" | "change" | "interval" | "resume" | "background" | "open" | "close" | "retry";
@@ -2396,6 +2396,8 @@ export default class VaultSyncPlugin extends Plugin implements SyncHost {
 	/**
 	 * Resolve a conflict copy in place: pick change by change (or a whole side), write the result to
 	 * the original note and move the copy to the trash. Closing the dialog changes nothing.
+	 * A janela pode ficar aberta por minutos: se a nota ou a cópia mudou nesse tempo (o editor, um sync),
+	 * as duas ficam como estão. A versão que estava na nota vai para a lixeira antes da troca.
 	 */
 	async resolveConflictCopy(original: TFile, copy: TFile): Promise<boolean> {
 		const [a, b] = await Promise.all([this.app.vault.readBinary(original), this.app.vault.readBinary(copy)]);
@@ -2419,10 +2421,26 @@ export default class VaultSyncPlugin extends Plugin implements SyncHost {
 			).open(),
 		);
 		if (choice === "keep-both" || choice === "markers") return false;
-		if (choice === "remote") await this.app.vault.modifyBinary(original, b);
-		else if (typeof choice === "object") await this.app.vault.modify(original, choice.custom);
-		await this.trashFile(copy);
-		return true;
+		// A mesma trava de "Usar a versão do repositório": um sync no meio enviaria a cópia temporária.
+		if (!this.beginExclusive()) return false;
+		try {
+			// A cópia vai para a lixeira no fim: uma edição nela que a pessoa não viu não pode ir junto.
+			let changed = !(await this.io.stat(copy.path)) || !sameBytes(await this.io.read(copy.path), b);
+			const data = choice === "remote" ? b : typeof choice === "object" ? encodeText(choice.custom) : null;
+			if (!changed && data) {
+				const r = await replaceRecoverable(this.io, original.path, a, data);
+				if ("trashedAs" in r && r.trashedAs) this.forgetTempCopy(r.trashedAs);
+				changed = r.kind === "changed";
+			}
+			if (changed) {
+				new Notice(t("repo.changed"), 8000);
+				return false;
+			}
+			await this.trashFile(copy);
+			return true;
+		} finally {
+			this.endExclusive();
+		}
 	}
 
 	// ---------------- timeline / restore / reset ----------------

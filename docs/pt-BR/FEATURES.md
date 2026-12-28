@@ -37,7 +37,7 @@ Quando um arquivo mudou dos dois lados, escolha o que acontece: **mesclar automa
 - Arquivos `.canvas` e JSON são mesclados cartão por cartão e configuração por configuração.
 - **Marcadores de conflito no editor:** quando uma nota contém blocos `<<<<<<<` / `=======` / `>>>>>>>` (de *mesclar com marcadores*, ou de qualquer outro lugar), cada bloco ganha os botões **Manter este aparelho**, **Manter o repositório** e **Manter os dois**, dentro da própria nota. Os dois lados ganham cores e as linhas dos marcadores viram etiquetas pequenas. Se um dos lados tiver uma linha parecida com um marcador, o plugin guarda as duas versões como arquivos em vez de escrever marcadores.
 - Com **Perguntar toda vez**, um diálogo lado a lado deixa você manter a versão deste aparelho, a do repositório ou as duas, para cada bloco alterado.
-- Uma cópia de conflito pode ser **resolvida** depois, pelo painel de status: escolha mudança por mudança (imagens e outros arquivos binários: escolha a versão inteira), o resultado vai para a nota e a cópia vai para a lixeira. As cópias de conflito aparecem na lista mesmo antes de o sync ser configurado.
+- Uma cópia de conflito pode ser **resolvida** depois, pelo painel de status: escolha mudança por mudança (imagens e outros arquivos binários: escolha a versão inteira), o resultado vai para a nota e a cópia vai para a lixeira. A versão que estava na nota também vai para a lixeira. Se a nota ou a cópia mudou com o diálogo aberto, nada é trocado e o plugin pede para tentar de novo. As cópias de conflito aparecem na lista mesmo antes de o sync ser configurado.
 - Dois conflitos na mesma nota nunca sobrescrevem as cópias um do outro.
 
 ## Backups e histórico

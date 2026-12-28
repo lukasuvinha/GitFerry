@@ -1,10 +1,11 @@
-// Relatório 089 (C) no Obsidian de verdade: o vault.process, a lixeira e o editor são os reais.
+// Relatório 089 (C e V2) no Obsidian de verdade: o vault.process, a lixeira e o editor são os reais.
 import { browser } from "@wdio/globals";
 import { describe, it, before, beforeEach, after } from "mocha";
 import assert from "node:assert/strict";
 import { connectFakeGitHub, syncNow } from "../support/gitferry.ts";
 
 const NOTE = "Simultanea.md";
+const COPY = "Simultanea (conflict PC 2026-10-13 1200).md";
 const CHANGED = "A nota mudou, tente de novo.";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -36,6 +37,21 @@ const watchTrash = (edit: string | null) =>
 	}, NOTE, edit);
 const trashed = () => browser.executeObsidian(() => (globalThis as any).__trashed as string[]);
 
+/** Abre "Resolver" sem esperar o fim; o resultado fica em __done. */
+async function openResolve() {
+	await browser.executeObsidian(({ app }, n: string, c: string) => {
+		const g = globalThis as any;
+		g.__done = undefined;
+		const file = (p: string) => app.vault.getAbstractFileByPath(p);
+		void (app as any).plugins.plugins.gitferry.resolveConflictCopy(file(n), file(c)).then((r: boolean) => (g.__done = r));
+	}, NOTE, COPY);
+	await browser.waitUntil(() => browser.executeObsidian(() => !!document.querySelector(".modal .mod-cta")), { timeout: 4000 });
+}
+async function apply(): Promise<boolean> {
+	await browser.executeObsidian(() => (document.querySelector(".modal .mod-cta") as HTMLElement).click());
+	await browser.waitUntil(() => browser.executeObsidian(() => (globalThis as any).__done !== undefined), { timeout: 8000 });
+	return browser.executeObsidian(() => (globalThis as any).__done as boolean);
+}
 /** "Usar a versão do repositório", confirmando a pergunta. */
 async function useRepository() {
 	await browser.executeObsidian(({ app }, n: string) => {
@@ -68,6 +84,7 @@ describe("Edição simultânea: nada que mudou no meio é sobrescrito", function
 			document.querySelectorAll(".notice").forEach((n) => n.remove());
 		});
 		await write(NOTE, "linha\nlocal\n");
+		await write(COPY, "linha\ncópia\n");
 		await watchTrash(null);
 	});
 	after(async function () {
@@ -76,6 +93,25 @@ describe("Edição simultânea: nada que mudou no meio é sobrescrito", function
 			const g = globalThis as any;
 			if (g.__trashSystem) (app.vault.adapter as any).trashSystem = g.__trashSystem;
 		});
+	});
+
+	it("V2: a nota muda com a janela aberta: fica como está, a cópia também, e aparece o aviso", async function () {
+		await openResolve();
+		await write(NOTE, "linha\nlocal\nEDIÇÃO NOVA\n");
+		assert.equal(await apply(), false);
+		assert.equal(await read(NOTE), "linha\nlocal\nEDIÇÃO NOVA\n");
+		assert.equal(await read(COPY), "linha\ncópia\n");
+		assert.ok((await notices()).includes(CHANGED), JSON.stringify(await notices()));
+		await browser.saveScreenshot(`${process.env.E2E_RESULTS ?? "e2e/results"}/edicao-aviso.png`);
+		assert.equal(await syncing(), false);
+	});
+
+	it("V2: sem mudança no meio, resolve, e a versão que estava na nota vai para a lixeira", async function () {
+		await openResolve();
+		assert.equal(await apply(), true);
+		assert.notEqual(await read(NOTE), "linha\nlocal\n");
+		assert.equal(await read(COPY), null);
+		assert.equal((await trashed())[0], "linha\nlocal\n");
 	});
 
 	it("C: nota salva entre a leitura e a gravação não é sobrescrita", async function () {
