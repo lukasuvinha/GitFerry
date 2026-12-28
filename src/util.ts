@@ -31,6 +31,14 @@ export function asText(path: string, data: ArrayBuffer): string | null {
 	}
 }
 
+export function sameBytes(a: ArrayBuffer, b: ArrayBuffer): boolean {
+	if (a.byteLength !== b.byteLength) return false;
+	const x = new Uint8Array(a);
+	const y = new Uint8Array(b);
+	for (let i = 0; i < x.length; i++) if (x[i] !== y[i]) return false;
+	return true;
+}
+
 export function encodeText(s: string): ArrayBuffer {
 	const u = encoder.encode(s);
 	return u.buffer.slice(u.byteOffset, u.byteOffset + u.byteLength);

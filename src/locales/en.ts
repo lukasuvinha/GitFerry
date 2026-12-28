@@ -1022,6 +1022,7 @@ export const en = {
 	"repo.use": "Use the repository version",
 	"repo.useBody": "Replace {path} on this device with the latest version in {host}? The version on this device goes to the trash first, so you can still get it back.",
 	"repo.used": "{path} now matches {host}. The previous version is in the trash as {copy}.",
+	"repo.changed": "The note changed, try again.",
 	"repo.restored": "{path} was brought back from {host}.",
 	"repo.same": "{path} already matches {host}.",
 	"repo.missing": "{path} isn't in {host}: nothing changed.",

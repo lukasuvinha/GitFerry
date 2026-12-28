@@ -1024,6 +1024,7 @@ export const es: Partial<Record<keyof typeof en, string>> = {
 	"repo.use": "Usar la versión del repositorio",
 	"repo.useBody": "¿Reemplazar {path} en este dispositivo por la última versión de {host}? La versión de este dispositivo va primero a la papelera, así que aún puedes recuperarla.",
 	"repo.used": "{path} ahora coincide con {host}. La versión anterior está en la papelera como {copy}.",
+	"repo.changed": "La nota cambió, inténtalo de nuevo.",
 	"repo.restored": "{path} se recuperó de {host}.",
 	"repo.same": "{path} ya coincide con {host}.",
 	"repo.missing": "{path} no está en {host}: no se cambió nada.",

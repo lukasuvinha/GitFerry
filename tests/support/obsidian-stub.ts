@@ -9,6 +9,20 @@ export class TFile extends TAbstractFile {
 	stat = { mtime: 0, size: 0, ctime: 0 };
 }
 export class TFolder extends TAbstractFile {}
+/** Uma aba com um arquivo de texto aberto: `text` é o que está na tela, salvo ou não. */
+export class TextFileView {
+	file: TFile | null;
+	text: string;
+	dirty = false;
+	constructor(path: string, text: string) {
+		this.file = new TFile(path);
+		this.text = text;
+	}
+	getViewData(): string {
+		return this.text;
+	}
+}
+export class MarkdownView extends TextFileView {}
 export function normalizePath(p: string): string {
 	return p.replace(/\/+/g, "/").replace(/^\/|\/$/g, "");
 }

@@ -1024,6 +1024,7 @@ export const ko: Partial<Record<keyof typeof en, string>> = {
 	"repo.use": "저장소 버전 사용",
 	"repo.useBody": "이 기기의 {path}을(를) {host}의 최신 버전으로 바꿀까요? 이 기기의 버전은 먼저 휴지통으로 이동하므로 나중에 되찾을 수 있습니다.",
 	"repo.used": "{path}이(가) 이제 {host}와(과) 일치합니다. 이전 버전은 휴지통에 {copy}(으)로 있습니다.",
+	"repo.changed": "노트가 변경되었습니다. 다시 시도하세요.",
 	"repo.restored": "{host}에서 {path}을(를) 되찾았습니다.",
 	"repo.same": "{path}은(는) 이미 {host}와(과) 일치합니다.",
 	"repo.missing": "{path}이(가) {host}에 없습니다: 변경된 것이 없습니다.",
