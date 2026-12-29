@@ -298,6 +298,16 @@ export class VaultIO {
 		}
 	}
 
+	/** O texto desta nota em cada aba aberta, salvo ou não (o Obsidian salva 2 s depois de digitar). */
+	openTexts(path: string): string[] {
+		const out: string[] = [];
+		this.app.workspace.iterateAllLeaves((leaf) => {
+			const v = leaf.view;
+			if (v instanceof MarkdownView && v.file?.path === path) out.push(v.getViewData());
+		});
+		return out;
+	}
+
 	/**
 	 * Há texto digitado em alguma aba deste arquivo que ainda não foi salvo? O editor só grava 2 s depois da
 	 * última tecla; até lá o disco parece igual, e gravar nele apagaria o que está na tela.

@@ -109,8 +109,8 @@ export class SharedFolderHost implements SyncHost {
 		return this.plugin.commitContext();
 	}
 	/** `sync: false` notes stay on this device inside shared folders too. */
-	frontmatterScope() {
-		return this.plugin.frontmatterScope();
+	frontmatterScope(fresh?: boolean) {
+		return this.plugin.frontmatterScope(fresh);
 	}
 	get pluginVersion(): string {
 		return this.plugin.pluginVersion;

@@ -1534,10 +1534,13 @@ export default class VaultSyncPlugin extends Plugin implements SyncHost {
 		return this.syncContext;
 	}
 	private fmCache: { at: number; value: { out: Set<string>; unknown: Set<string> } } | null = null;
-	/** Notes marked `sync: false` (see sync-extras.ts); recomputed at most every 2 seconds. */
-	frontmatterScope(): { out: Set<string>; unknown: Set<string> } | null {
+	/**
+	 * Notes marked `sync: false` (see sync-extras.ts); recomputed at most every 2 seconds. A resposta
+	 * guardada serve às telas; o sync pede `fresh` (F14), porque o que sobe não volta.
+	 */
+	frontmatterScope(fresh = false): { out: Set<string>; unknown: Set<string> } | null {
 		if (!this.settings.respectFrontmatter) return null;
-		if (!this.fmCache || Date.now() - this.fmCache.at > 2000) this.fmCache = { at: Date.now(), value: frontmatterScope(this.app) };
+		if (fresh || !this.fmCache || Date.now() - this.fmCache.at > 2000) this.fmCache = { at: Date.now(), value: frontmatterScope(this.app) };
 		return this.fmCache.value;
 	}
 	/** Whether a vault path syncs on this device (the main repository or a shared folder). */

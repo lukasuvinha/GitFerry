@@ -13,6 +13,7 @@
 - **O marcador da criptografia é conferido antes do uso:** de 600.000 a 5.000.000 iterações, sal e valor de conferência válidos, no máximo 4 KB.
 - **O limite de tamanho do celular para enviar também vale dentro das pastas compartilhadas.**
 - Todo id que vira parte de um endereço do GitHub é conferido antes.
+- **Uma nota com `sync: false` não é mais enviada quando você sincroniza logo depois de escrever o campo.** O plugin perguntava ao índice do Obsidian, que atrasa um instante, e guardava a resposta por 2 segundos. Uma nota que tinha acabado de ganhar `sync: false`, ou criada já com ele, podia ser enviada. Agora o plugin lê a própria nota, também logo antes do envio e nas abas abertas ainda não salvas. Se uma nota já foi enviada assim, ela continua no histórico do repositório: confira lá as suas notas particulares.
 
 **Correções**
 - *Igualar este dispositivo ao repositório* só manda um arquivo local para a lixeira depois de baixar e abrir a versão do repositório.
