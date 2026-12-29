@@ -57,6 +57,18 @@ export function pickMarker(entries: Iterable<{ path: string; sha: string; size?:
 	if (root && (keyHere || encryptedNames)) return { sha: small(root), legacy: true };
 	return { sha: null, legacy: false };
 }
+/**
+ * A1 (091): o caminho tem a forma de um nome cifrado por `encodePath`: "e/" e base64url em pedaços de SEG,
+ * com pelo menos nonce (12), etiqueta (16) e um byte de nome. É o sinal de um vault criptografado que
+ * continua no repositório quando o marcador some. Um nome comum teria de ser longo, sem ponto nem espaço.
+ */
+export function looksEncryptedName(path: string): boolean {
+	if (!path.startsWith("e/")) return false;
+	const segs = path.slice(2).split("/");
+	const len = segs.reduce((n, s) => n + s.length, 0);
+	return len >= 39 && len % 4 !== 1 && segs.every((s, i) => /^[A-Za-z0-9_-]+$/.test(s) && (i < segs.length - 1 ? s.length === SEG : s.length <= SEG));
+}
+
 const MAGIC = new Uint8Array([0x56, 0x53, 0x47, 0x31]); // "VSG1"
 const MAGIC2 = new Uint8Array([0x56, 0x53, 0x47, 0x32]); // "VSG2"
 /** Content format of new encryption (see the header). */

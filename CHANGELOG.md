@@ -14,6 +14,7 @@
 - **The phone's size limit for sending also applies inside shared folders.**
 - Every id that becomes part of a GitHub address is checked first.
 - **A note with `sync: false` is no longer uploaded when you sync right after writing it.** The plugin asked Obsidian's index, which lags a moment behind, and kept the answer for 2 seconds. A note that had just gained `sync: false`, or was created with it, could be sent. The plugin now reads the note itself, also right before the upload and in open tabs not saved yet. If a note was sent this way before, it stays in the repository's history: check your private notes there.
+- **A missing encryption marker no longer means "not encrypted".** The file that says a vault is encrypted is in the repository, and anyone who can write there can delete it. A device without the key (new, or with the key removed) then sent the notes unencrypted. It now stops when the repository still has encrypted names, or when this device remembers that it was encrypted, and explains how to recover. A device with another vault's key no longer writes its own marker over that repository. If you stopped using encryption on purpose, the encryption dialog lets you say so.
 
 **Fixes**
 - *Make this device match the repository* moves a local file to the trash only after the repository's version was downloaded and opened.
