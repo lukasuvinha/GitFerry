@@ -12,7 +12,7 @@
    - changed only on this device → upload; changed only in the repository → download
    - deleted on one side only → delete on the other (to the trash)
    - changed on both sides → merge, or resolve the conflict
-4. Uploads everything as **one commit**. If another device pushed in the meantime, it reads the new changes and tries again.
+4. Uploads everything as **one commit**. If another device pushed in the meantime, it reads the new changes and tries again. What was already downloaded is remembered, also when the upload fails, so the next try doesn't take it for an edit made on this device.
 
 ## Syncing
 

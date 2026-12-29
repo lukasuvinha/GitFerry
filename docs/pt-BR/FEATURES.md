@@ -12,7 +12,7 @@
    - mudou só neste aparelho → envia; mudou só no repositório → baixa
    - apagado só de um lado → apaga do outro (para a lixeira)
    - mudou dos dois lados → mescla, ou resolve o conflito
-4. Envia tudo como **um commit**. Se outro aparelho enviou nesse meio-tempo, lê as mudanças novas e tenta de novo.
+4. Envia tudo como **um commit**. Se outro aparelho enviou nesse meio-tempo, lê as mudanças novas e tenta de novo. O que já foi baixado fica anotado, também quando o envio falha, então a tentativa seguinte não toma isso por uma edição feita neste aparelho.
 
 ## Sincronização
 

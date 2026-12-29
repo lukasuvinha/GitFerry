@@ -381,6 +381,7 @@ export class SyncEngine {
 				if (st) cacheNext[moved] = { ...c, m: st.mtime, s: st.size };
 				delete cacheNext[from];
 				this.rekey(ctx, from, moved);
+				this.tookCaseRename(from, moved);
 				if (moved === to) report.renamed.push(`${from} → ${to}`);
 				else rest.push([moved, to]); // its file name changes by case too
 			}
@@ -477,6 +478,14 @@ export class SyncEngine {
 		let decisions = await this.similarRenames(detectRenames(plan.decisions, ctx.base, ctx.localShas, ctx.remoteShas), ctx.base, ctx.localShas, ctx.remoteShas, { cache: ctx.cacheNext, remote: ctx.remote });
 		decisions = await this.keepMovedOutOfScope(decisions, ctx.base, ctx, () => {});
 		return { decisions, skipped: ctx.skipped, skipNotes: ctx.skipNotes, localShas: ctx.localShas, remoteShas: ctx.remoteShas, base: ctx.base };
+	}
+
+	/** Renomeado só na caixa das letras em outro aparelho, e agora aqui: a base troca de nome junto. */
+	private tookCaseRename(from: string, to: string) {
+		const sha = this.host.state.base[from];
+		if (!sha) return;
+		this.tookRemote(from, null);
+		this.tookRemote(to, sha);
 	}
 
 	/** A local file now known under another name (case-only rename): move its baseline and local hash along. */
@@ -726,6 +735,7 @@ export class SyncEngine {
 				if (this.host.windows && portableNameProblem(f)) continue;
 				try {
 					await this.io.makeFolder(f);
+					this.tookFolders([...(state.baseFolders ?? []), f]);
 				} catch (e) {
 					this.host.log(`Couldn't create empty folder ${f}: ${errMsg(e)}`);
 				}
@@ -734,6 +744,7 @@ export class SyncEngine {
 				if (R.has(f) || !local.has(f)) continue;
 				try {
 					await this.io.removeEmptyFolder(f);
+					this.tookFolders((state.baseFolders ?? []).filter((x) => x !== f));
 				} catch (e) {
 					this.host.log(`Couldn't remove empty folder ${f}: ${errMsg(e)}`);
 				}
@@ -749,6 +760,13 @@ export class SyncEngine {
 		// Names this device skips (Windows) never exist here, so they stay out of its baseline too.
 		const here = (f: string) => scope(f) && !(this.host.windows && portableNameProblem(f));
 		return { upload: mode !== "pull" && changed ? JSON.stringify(nextList, null, 1) + "\n" : null, base: newBase.filter(here) };
+	}
+
+	/** O mesmo que tookRemote, para uma pasta vazia criada ou removida aqui por causa de outro aparelho. */
+	private tookFolders(folders: string[]) {
+		this.host.state.baseFolders = folders;
+		this.host.state.dirty = true;
+		this.unsavedBase = true;
 	}
 
 	/** Commit trailer: the device, and this plugin's version (the status panel warns about mixed versions). */
@@ -772,15 +790,18 @@ export class SyncEngine {
 	}
 
 	/**
-	 * Base versions for a retry after a refused push: where the failed attempt merged a repository
-	 * version into local files (rename + edit, merged conflicts, push copies), the retry compares
-	 * against that version, so the same edits aren't seen as a conflict again (no duplicate copies).
+	 * F2 (091): anota que o arquivo daqui já partiu da versão `sha` do repositório (null: já não existe lá),
+	 * assim que ela foi aplicada no disco. Se o envio não termina, a tentativa seguinte (deste sync ou de
+	 * outro) compara com essa versão. Com a base antiga, o que veio de outro aparelho pareceria uma edição
+	 * feita aqui e seria publicado de volta por cima do que ele fez depois. Definida em runOnce.
 	 */
-	private retryBase: Record<string, string> = {};
+	private tookRemote: (path: string, sha: string | null) => void = () => {};
+	/** Algo foi anotado e ainda não está no disco. */
+	private unsavedBase = false;
 
 	private async runWithRetries(mode: SyncMode, opts: SyncOptions): Promise<SyncReport> {
 		this.acceptRewind = false;
-		this.retryBase = {};
+		this.unsavedBase = false;
 		try {
 			for (let attempt = 0; ; attempt++) {
 				try {
@@ -808,8 +829,11 @@ export class SyncEngine {
 				}
 			}
 		} finally {
-			// Only ever for the retries of this one run.
-			this.retryBase = {};
+			// O sync não terminou: sem gravar, fechar o app agora traria a base antiga de volta. Depois de
+			// descarregado o plugin não grava, porque outra cópia dele já pode estar usando o arquivo.
+			if (this.unsavedBase && !this.host.isUnloaded?.()) {
+				await this.host.saveState().catch((e: unknown) => this.host.log(`Couldn't save the sync state: ${errMsg(e)}`));
+			}
 		}
 	}
 
@@ -826,13 +850,15 @@ export class SyncEngine {
 		if (state.repoKey !== this.repoKey) {
 			this.host.log(`Repository changed to ${this.repoKey}. Starting from a fresh baseline (no deletions).`);
 			Object.assign(state, emptyState(this.repoKey));
+			delete state.seenHead;
 		}
 		// AUD-1: o head salvo vai para a URL do compare. O readState já recusa um head fora do formato,
 		// mas o estado pode chegar à memória por outro caminho; aqui é a segunda camada. Recomeçar do
 		// zero é o mesmo caminho seguro da troca de repositório: nada é apagado.
-		if (state.head != null && !isShaLike(state.head)) {
+		if ((state.head != null && !isShaLike(state.head)) || (state.seenHead != null && !isShaLike(state.seenHead))) {
 			this.host.log("The saved sync state has an invalid commit id. Starting from a fresh baseline (no deletions).");
 			Object.assign(state, emptyState(this.repoKey));
+			delete state.seenHead;
 		}
 		// Antes de tudo (inclusive da leitura local, que usa a base): resolver um envio anterior cuja
 		// resposta se perdeu.
@@ -980,7 +1006,7 @@ export class SyncEngine {
 
 		// Safety: never act on a remote state older than the one we already synced, and never
 		// infer deletions across a rewritten history.
-		let base = Object.keys(this.retryBase).length ? { ...state.base, ...this.retryBase } : state.base;
+		let base = state.base;
 		// A file whose only change is CRLF <-> LF counts as unchanged.
 		const eolSame = new Set<string>();
 		if (this.s.ignoreLineEndingChanges) {
@@ -993,8 +1019,11 @@ export class SyncEngine {
 				}
 			}
 		}
-		if (head && state.head && head !== state.head) {
-			const rel = await this.gh.compare(state.head, head);
+		// F2: um sync que não terminou já aplicou coisas de um commit mais novo que o último sync; é a partir
+		// dele que se reconhece um branch que voltou atrás.
+		const lastSeen = state.seenHead ?? state.head;
+		if (head && lastSeen && head !== lastSeen) {
+			const rel = await this.gh.compare(lastSeen, head);
 			if (rel === "behind" && !this.acceptRewind) throw new StaleRemote();
 			if (rel === "behind" || rel === "diverged" || rel === "missing") {
 				this.host.log("Remote history was rewritten (force-push?). Comparing from scratch; nothing will be deleted.");
@@ -1189,6 +1218,7 @@ export class SyncEngine {
 		for (const rec of [...(current ? [current] : []), ...[...orphans].reverse()]) {
 			if (!(await this.contains(head, rec.commit, rec.parent))) continue;
 			state.head = rec.commit;
+			delete state.seenHead;
 			state.base = { ...rec.base };
 			if (rec.baseFolders) state.baseFolders = [...rec.baseFolders];
 			// Compara tudo uma vez (o atalho "nada mudou" não vale para uma base adotada).
@@ -1322,6 +1352,22 @@ export class SyncEngine {
 		}
 
 		const remote = ctx.remote ?? new Map<string, RemoteEntry>();
+		// ctx.base pode ser o próprio objeto do estado: esta comparação continua com a base do começo.
+		state.base = { ...state.base };
+		state.baseNorm = { ...state.baseNorm };
+		this.tookRemote = (path, sha) => {
+			const c = cacheNext[path];
+			// O hash sem quebras de linha tem de ser o da mesma versão, ou voltar ao texto antigo não
+			// contaria como edição.
+			if (sha && c?.h === sha && c.n) state.baseNorm[path] = c.n;
+			else delete state.baseNorm[path];
+			if (sha) state.base[path] = sha;
+			else delete state.base[path];
+			if (ctx.head && ctx.head !== state.head) state.seenHead = ctx.head;
+			// Só um sync completo confere o resto: o atalho "nada mudou" não vale até lá.
+			state.dirty = true;
+			this.unsavedBase = true;
+		};
 		// The next value of state.dirty; only stored with the rest of the state once this sync succeeded.
 		let dirtyNext = false;
 		// Some remote changes are deliberately left for later (push mode, "sync current file", deferred
@@ -1345,6 +1391,7 @@ export class SyncEngine {
 				if (moved) cacheNext[to] = { ...c, m: moved.mtime, s: moved.size };
 				delete cacheNext[from];
 				this.rekey(ctx, from, to);
+				this.tookCaseRename(from, to);
 				report.renamed.push(`${from} → ${to}`);
 			} catch (e) {
 				// Leave both names as they are and try again next time.
@@ -1478,6 +1525,8 @@ export class SyncEngine {
 						delete cacheNext[d.from];
 						delete next[d.from];
 						next[d.path] = d.sha;
+						this.tookRemote(d.from, null);
+						this.tookRemote(d.path, d.sha);
 						if (d.upload) await queueUpload(d.path, undefined, d.upload);
 						report.renamed.push(`${d.from} → ${d.path}`);
 						break;
@@ -1488,6 +1537,8 @@ export class SyncEngine {
 						await this.io.write(d.path, data);
 						await recordWrite(d.path, d.sha, data);
 						await queueUpload(d.path, data, d.sha);
+						// No repositório o arquivo ainda tem o nome antigo: é lá que a versão recebida fica anotada.
+						this.tookRemote(d.from, d.sha);
 						remoteDeletes.push(d.from);
 						renames.push(`${d.from} → ${d.path}`);
 						report.renamed.push(`${d.from} → ${d.path} (with edits from ${this.gh.label})`);
@@ -1517,6 +1568,7 @@ export class SyncEngine {
 						await this.io.write(d.path, data);
 						await recordWrite(d.path, d.sha, data);
 						next[d.path] = d.sha;
+						this.tookRemote(d.path, d.sha);
 						report.downloaded.push(d.path);
 						host.progress?.(t("p.downloading", { done: ++done, total: downloads }));
 						break;
@@ -1526,6 +1578,7 @@ export class SyncEngine {
 						await this.io.remove(d.path);
 						delete next[d.path];
 						delete cacheNext[d.path];
+						this.tookRemote(d.path, null);
 						report.deletedLocal.push(d.path);
 						break;
 					case "upload":
@@ -1625,6 +1678,7 @@ export class SyncEngine {
 		}
 
 		state.head = newHead;
+		delete state.seenHead;
 		state.base = next;
 		delete state.pending;
 		this.pruneOrphans();
@@ -1636,6 +1690,7 @@ export class SyncEngine {
 		state.cache = cacheNext;
 		state.lastSync = Date.now();
 		state.dirty = dirtyNext || behind || editedDuringSync || report.errors.length > 0;
+		this.unsavedBase = false;
 		await host.saveState();
 		host.markLocalChangesSynced?.(ctx.covered);
 		return report;
@@ -1676,7 +1731,7 @@ export class SyncEngine {
 		await queueUpload(copy, data, copySha);
 		report.conflictCopies.push(copy);
 		// The repository's version is saved in the copy: a retried push doesn't copy it again.
-		this.retryBase[path] = sha;
+		this.tookRemote(path, sha);
 		this.host.log(`Push only: ${path} changed here and in ${this.gh.label}; uploaded this device's version (${device}) and kept the ${this.gh.label} version as "${copy}".`);
 	}
 
@@ -1743,7 +1798,8 @@ export class SyncEngine {
 		delete next[d.from];
 		// If this attempt's push is refused (another device pushed), the retry compares against the
 		// repository version merged here, instead of making a copy of the same edits.
-		this.retryBase[d.side === "remote" ? d.path : d.from] = d.remote;
+		if (d.side === "remote") this.tookRemote(d.from, null);
+		this.tookRemote(d.side === "remote" ? d.path : d.from, d.remote);
 		if (d.side === "local") remoteDeletes.push(d.from);
 		renames.push(`${d.from} → ${d.path}`);
 		report.renamed.push(`${d.from} → ${d.path} (renamed and edited on both sides, merged)`);
@@ -1770,6 +1826,7 @@ export class SyncEngine {
 			await this.io.write(d.path, remoteData);
 			await recordWrite(d.path, d.remote, remoteData);
 			next[d.path] = d.remote;
+			this.tookRemote(d.path, d.remote);
 		};
 		const keepBoth = async (uploadCopy: boolean) => {
 			await this.assertUnchanged(d.path);
@@ -1812,7 +1869,7 @@ export class SyncEngine {
 				await this.io.write(d.path, merged);
 				await recordWrite(d.path, sha, merged);
 				await queueUpload(d.path, merged, sha);
-				this.retryBase[d.path] = d.remote;
+				this.tookRemote(d.path, d.remote);
 				report.merged.push(d.path);
 				host.log(`Merged ${d.path} (${smart.kind}-aware merge).`);
 				return;
@@ -1837,7 +1894,7 @@ export class SyncEngine {
 				await this.io.write(d.path, merged);
 				await recordWrite(d.path, sha, merged);
 				await queueUpload(d.path, merged, sha);
-				this.retryBase[d.path] = d.remote;
+				this.tookRemote(d.path, d.remote);
 				report.merged.push(d.path);
 				host.log(`Conflict on ${d.path}: resolved change by change.`);
 				return;
@@ -1873,7 +1930,7 @@ export class SyncEngine {
 				await this.io.write(d.path, merged);
 				await recordWrite(d.path, await this.codec.storedSha(d.path, merged), merged);
 				await queueUpload(d.path, merged);
-				this.retryBase[d.path] = d.remote;
+				this.tookRemote(d.path, d.remote);
 				report.merged.push(d.path);
 				host.log(
 					res.clean
@@ -2130,6 +2187,7 @@ export class SyncEngine {
 		for (const [p, sha] of remoteShas) base[p] = sha;
 		for (const p of ctx.skipPaths) if (ctx.base[p]) base[p] = ctx.base[p];
 		state.head = head;
+		delete state.seenHead;
 		state.base = base;
 		delete state.pending;
 		delete state.orphans;
@@ -2186,6 +2244,7 @@ export class SyncEngine {
 			})).sha;
 		} else throw new SyncError("overwriteEmpty");
 		state.head = newHead;
+		delete state.seenHead;
 		state.base = newBase();
 		delete state.pending;
 		delete state.orphans;

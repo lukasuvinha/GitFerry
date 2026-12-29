@@ -166,6 +166,11 @@ export interface SyncState {
 	deviceId?: string;
 	repoKey: string;
 	head: string | null;
+	/**
+	 * F2 (091): commit mais novo já aplicado em parte por um sync que não terminou. `head` continua sendo o
+	 * do último sync completo; este só serve para reconhecer um branch que voltou atrás.
+	 */
+	seenHead?: string;
 	base: Record<string, string>;
 	// h = git blob sha; n = sha of the LF-normalised text (text files with CRLF only).
 	cache: Record<string, { m: number; s: number; h: string; n?: string }>;

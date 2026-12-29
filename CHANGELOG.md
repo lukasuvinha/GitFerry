@@ -20,6 +20,7 @@
 - **An edit made at the same moment is no longer overwritten.** *Resolve* on a conflict copy, *Use the repository version* and restoring a version from the history could write over a note that had just changed. They now check it right before writing, including text typed and not saved yet; if it changed, nothing is replaced and you see "The note changed, try again."
 - ***Resolve* on a conflict copy keeps the version that was in the note in the trash.** Before, it was only replaced.
 - **Restoring a version over the current file doesn't run during a sync,** like *Use the repository version*. *Restore as copy* still works during a sync.
+- **A sync that couldn't send no longer undoes what another device did next.** When another device pushed in the middle of a sync, or the connection dropped after the downloads, the next try took what had just arrived for an edit made here. It could send back a version the other device had undone, bring back a deleted note, delete a restored one, or make a false conflict copy. The same happened with renames, merged edits and empty folders. This device now remembers each version as soon as it is applied, also if you close Obsidian after the failure.
 
 **Status panel**
 - **It looks like the rest of Obsidian.** Buttons and history filters use Obsidian's own shape and size, so they follow your theme. In the different-versions warning, the version is plain text instead of a colored tag.
