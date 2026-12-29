@@ -42,6 +42,7 @@ export async function writeState(adapter: DataAdapter, path: string, state: Sync
 function trustedShas(s: SyncState): boolean {
 	const st = s as unknown as Record<string, unknown>;
 	if (st.head != null && !isShaLike(st.head)) return false;
+	if (st.seenHead != null && !isShaLike(st.seenHead)) return false;
 	if (st.base === undefined) return true;
 	if (!st.base || typeof st.base !== "object" || Array.isArray(st.base)) return false;
 	return Object.values(st.base as Record<string, unknown>).every(isShaLike);
