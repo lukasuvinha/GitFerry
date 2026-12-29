@@ -13,6 +13,7 @@
 - **The encryption marker is checked before use:** 600,000 to 5,000,000 iterations, a valid salt and check value, at most 4 KB.
 - **The phone's size limit for sending also applies inside shared folders.**
 - Every id that becomes part of a GitHub address is checked first.
+- **A note with `sync: false` is no longer uploaded when you sync right after writing it.** The plugin asked Obsidian's index, which lags a moment behind, and kept the answer for 2 seconds. A note that had just gained `sync: false`, or was created with it, could be sent. The plugin now reads the note itself, also right before the upload and in open tabs not saved yet. If a note was sent this way before, it stays in the repository's history: check your private notes there.
 
 **Fixes**
 - *Make this device match the repository* moves a local file to the trash only after the repository's version was downloaded and opened.

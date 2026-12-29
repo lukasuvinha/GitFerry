@@ -17,6 +17,7 @@ import { heldStoreIn } from "./plugin-list.ts";
 import { merge3 } from "./merge.ts";
 import { decide, detectRenames, detectSimilarRenames } from "./plan.ts";
 import { smartMerge } from "./smartmerge.ts";
+import { markedOff, mentionsSync } from "./sync-mark.ts";
 import type { Decision, SyncMode } from "./plan.ts";
 import { emptyState } from "./types.ts";
 import type {
@@ -79,8 +80,9 @@ export interface SyncHost {
 	/**
 	 * Notes left out on this device by `sync: false` in their frontmatter (`out`), and notes whose
 	 * frontmatter Obsidian hasn't read yet (`unknown`: they wait for the next sync, keeping their baseline).
+	 * Null: a opção está desligada. `fresh`: não usar uma resposta guardada.
 	 */
-	frontmatterScope?(): { out: Set<string>; unknown: Set<string> } | null;
+	frontmatterScope?(fresh?: boolean): { out: Set<string>; unknown: Set<string> } | null;
 }
 
 export interface DeviceScope {
@@ -176,6 +178,15 @@ class EditedDuringSync extends SyncError {
 	}
 }
 
+/** F14: a nota ganhou `sync: false` depois que este sync decidiu enviá-la. */
+class MarkedDuringSync extends EditedDuringSync {
+	readonly notePath: string;
+	constructor(path: string) {
+		super(path);
+		this.notePath = path;
+	}
+}
+
 interface RemoteEntry {
 	sha: string;
 	mode: string;
@@ -194,6 +205,8 @@ interface Upload {
 	// Only set for generated content (merges, conflict copies). Plain uploads are read
 	// lazily at push time so a huge first sync never holds the whole vault in memory.
 	data?: ArrayBuffer;
+	/** F14: conteúdo que já está no repositório (cópia ou renomeação do que veio de lá): `sync: false` não o segura. */
+	published?: boolean;
 }
 
 // The config dir is walked from disk; between full scans do it at most this often.
@@ -811,6 +824,12 @@ export class SyncEngine {
 						this.host.log("Remote moved during sync (another device pushed). Retrying.");
 						continue;
 					}
+					if (e instanceof MarkedDuringSync && attempt < 3) {
+						// Nada foi publicado: a tentativa seguinte lê a nota de novo e a deixa de fora.
+						delete this.host.state.cache[e.notePath];
+						this.host.log("A note was marked sync: false during the sync. Starting over without it.");
+						continue;
+					}
 					if (e instanceof StaleRemote) {
 						if (attempt < 3) {
 							this.host.log(`${this.gh.label} returned an older branch state. Waiting and retrying.`);
@@ -835,6 +854,20 @@ export class SyncEngine {
 				await this.host.saveState().catch((e: unknown) => this.host.log(`Couldn't save the sync state: ${errMsg(e)}`));
 			}
 		}
+	}
+
+	/** F14: a opção `sync: false` está ligada (definido no começo de cada comparação). */
+	private honorsMark = false;
+	/**
+	 * F14: o conteúdo desta nota, no disco ou numa aba aberta, diz `sync: false`. Só notas que o Obsidian
+	 * indexa, como sempre foi: um .md em pasta oculta ou na de configuração segue as regras dela.
+	 */
+	private staysHere(path: string, data: ArrayBuffer): boolean {
+		if (!this.honorsMark || !/\.md$/i.test(path) || isHiddenPath(path) || path.startsWith(this.host.app.vault.configDir + "/")) return false;
+		const text = asText(path, data);
+		if (text !== null && markedOff(text)) return true;
+		// Digitado agora e ainda não salvo: o disco não tem o campo, mas a pessoa já o escreveu.
+		return this.io.openTexts(path).some(markedOff);
 	}
 
 	private async normHash(path: string, data: ArrayBuffer, sha: string): Promise<string | undefined> {
@@ -863,7 +896,14 @@ export class SyncEngine {
 		// Antes de tudo (inclusive da leitura local, que usa a base): resolver um envio anterior cuja
 		// resposta se perdeu.
 		if (state.pending !== undefined || state.orphans !== undefined) await this.settlePending();
-		const baseScope = this.buildScope();
+		// F14: a decisão guardada para as telas não serve aqui.
+		const fm = this.host.frontmatterScope?.(true);
+		this.honorsMark = !!fm;
+		const declared = this.buildScope();
+		// Notas cujo conteúdo diz `sync: false` antes de o índice do Obsidian saber: fora do escopo, como as
+		// que ele já conhece (a cópia do repositório fica como está).
+		const marked = new Set<string>();
+		const baseScope = (p: string) => !marked.has(p) && declared(p);
 		const maxBytes = this.s.maxFileSizeMB * 1024 * 1024;
 		// Issues #1/#2: limite deste aparelho para arquivos locais (20 MB no celular). Só vale quando é menor
 		// que o global, e não vale para arquivos que a pessoa baixou sob demanda (escolha explícita dela).
@@ -891,7 +931,6 @@ export class SyncEngine {
 		};
 		const scope = (p: string) => baseScope(p) && !skipPaths.has(p);
 		for (const p of opts.defer ?? []) skip(p, "deferred");
-		for (const p of this.host.frontmatterScope?.()?.unknown ?? []) if (baseScope(p)) skip(p, "frontmatterPending");
 
 		// ---- local ----
 		// Vault file stats come from Obsidian's in-memory index, so listing is cheap; only files whose
@@ -950,6 +989,17 @@ export class SyncEngine {
 				continue;
 			}
 			const data = await this.io.read(f.path);
+			if (this.staysHere(f.path, data)) {
+				// Sem registro no cache: enquanto o índice não alcança, cada sync lê a nota de novo.
+				marked.add(f.path);
+				continue;
+			}
+			// O índice ainda não leu esta nota. O conteúdo já respondeu acima, a não ser que o cabeçalho cite
+			// `sync` de um jeito que só o Obsidian entende: aí ela espera, com a base como estava.
+			if (fm?.unknown.has(f.path) && mentionsSync(asText(f.path, data) ?? "")) {
+				skip(f.path, "frontmatterPending");
+				continue;
+			}
 			const h = await this.codec.storedSha(f.path, data);
 			const n = await this.normHash(f.path, data, h);
 			cacheNext[f.path] = n ? { m: f.mtime, s: f.size, h, n } : { m: f.mtime, s: f.size, h };
@@ -1475,9 +1525,9 @@ export class SyncEngine {
 			const n = data ? await this.normHash(path, data, sha) : undefined;
 			cacheNext[path] = n ? { m: st.mtime, s: st.size, h: sha, n } : { m: st.mtime, s: st.size, h: sha };
 		};
-		const queueUpload = async (path: string, data?: ArrayBuffer, sha?: string) => {
+		const queueUpload = async (path: string, data?: ArrayBuffer, sha?: string, published = false) => {
 			const hash = sha ?? (await this.codec.storedSha(path, data ?? (await this.io.read(path))));
-			uploads.push({ path, data, sha: hash, mode: remote.get(path)?.mode ?? "100644", size: data?.byteLength ?? cacheNext[path]?.s });
+			uploads.push({ path, data, sha: hash, published, mode: remote.get(path)?.mode ?? "100644", size: data?.byteLength ?? cacheNext[path]?.s });
 		};
 		const fail = (path: string, e: unknown) => {
 			if (e instanceof EditedDuringSync) {
@@ -1536,7 +1586,7 @@ export class SyncEngine {
 						await this.assertUnchanged(d.path);
 						await this.io.write(d.path, data);
 						await recordWrite(d.path, d.sha, data);
-						await queueUpload(d.path, data, d.sha);
+						await queueUpload(d.path, data, d.sha, true);
 						// No repositório o arquivo ainda tem o nome antigo: é lá que a versão recebida fica anotada.
 						this.tookRemote(d.from, d.sha);
 						remoteDeletes.push(d.from);
@@ -1708,7 +1758,7 @@ export class SyncEngine {
 		device: string,
 		remote: Map<string, RemoteEntry>,
 		report: SyncReport,
-		queueUpload: (path: string, data?: ArrayBuffer, sha?: string) => Promise<void>,
+		queueUpload: (path: string, data?: ArrayBuffer, sha?: string, published?: boolean) => Promise<void>,
 		recordWrite: (path: string, sha: string, data?: ArrayBuffer) => Promise<void>,
 	): Promise<void> {
 		const maxBytes = this.s.maxFileSizeMB * 1024 * 1024;
@@ -1728,7 +1778,7 @@ export class SyncEngine {
 		// Recorded like any scanned file (see renameMerge), so the copy never reads as deleted later.
 		const copySha = await this.codec.storedSha(copy, data);
 		await recordWrite(copy, copySha, data);
-		await queueUpload(copy, data, copySha);
+		await queueUpload(copy, data, copySha, true);
 		report.conflictCopies.push(copy);
 		// The repository's version is saved in the copy: a retried push doesn't copy it again.
 		this.tookRemote(path, sha);
@@ -1744,7 +1794,7 @@ export class SyncEngine {
 		report: SyncReport,
 		remoteDeletes: string[],
 		renames: string[],
-		queueUpload: (path: string, data?: ArrayBuffer, sha?: string) => Promise<void>,
+		queueUpload: (path: string, data?: ArrayBuffer, sha?: string, published?: boolean) => Promise<void>,
 		recordWrite: (path: string, sha: string, data?: ArrayBuffer) => Promise<void>,
 	): Promise<void> {
 		const localPath = d.side === "remote" ? d.from : d.path;
@@ -1791,8 +1841,8 @@ export class SyncEngine {
 				await this.io.remove(d.from);
 				delete cacheNext[d.from];
 			}
-			await queueUpload(d.path, keep, keepSha);
-			await queueUpload(copy, other, copySha);
+			await queueUpload(d.path, keep, keepSha, d.side === "remote");
+			await queueUpload(copy, other, copySha, d.side !== "remote");
 			report.conflictCopies.push(copy);
 		}
 		delete next[d.from];
@@ -1812,7 +1862,7 @@ export class SyncEngine {
 		device: string,
 		next: Record<string, string>,
 		report: SyncReport,
-		queueUpload: (path: string, data?: ArrayBuffer, sha?: string) => Promise<void>,
+		queueUpload: (path: string, data?: ArrayBuffer, sha?: string, published?: boolean) => Promise<void>,
 		recordWrite: (path: string, sha: string, data?: ArrayBuffer) => Promise<void>,
 	): Promise<void> {
 		const host = this.host;
@@ -1963,6 +2013,8 @@ export class SyncEngine {
 				load: async () => {
 					// Read late (bounded memory) and record the sha of exactly what was sent.
 					const plain = u.data ?? (await this.io.read(u.path));
+					// F14, última barreira: são estes bytes que sobem, e o que sobe fica no histórico.
+					if (!u.published && this.staysHere(u.path, plain)) throw new MarkedDuringSync(u.path);
 					u.data = undefined;
 					const stored = await codec.encode(u.path, plain);
 					u.sha = await gitBlobSha(stored);
@@ -2098,7 +2150,7 @@ export class SyncEngine {
 		const plan: FreeSpacePlan = { files: [], bytes: 0 };
 		// Notes marked `sync: false` are kept on this device on purpose (and ones not read yet may be):
 		// they read as "not this device's" above, but are never removed here.
-		const fm = this.host.frontmatterScope?.();
+		const fm = this.host.frontmatterScope?.(true);
 		for (const f of this.io.listVault(shared)) {
 			if (fm?.out.has(f.path) || fm?.unknown.has(f.path)) continue;
 			if (mine(f.path) && !(max && f.size > max && !pinned.has(f.path))) continue;

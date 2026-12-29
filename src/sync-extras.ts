@@ -13,6 +13,7 @@ import { actionRow } from "./action-row.ts";
 import { t } from "./i18n.ts";
 import { errMsg } from "./util.ts";
 import { closeVerdict } from "./errors.ts";
+import { SYNC_OFF } from "./sync-mark.ts";
 
 // ---------------- events for other plugins ----------------
 
@@ -32,11 +33,10 @@ export function emitSyncEvent(app: App, name: string, data: unknown): void {
 
 // ---------------- sync: false in frontmatter ----------------
 
-const OFF = /^(false|no|off)$/i;
-
 /**
  * Markdown notes whose frontmatter says `sync: false` (or "no"/"off"), and notes Obsidian hasn't read
  * yet (no metadata cache entry): those wait for the next sync rather than risk being uploaded.
+ * O índice atrasa: quem decide o que sobe confere também o conteúdo (staysHere, em sync.ts).
  */
 export function frontmatterScope(app: App): { out: Set<string>; unknown: Set<string> } {
 	const out = new Set<string>();
@@ -48,7 +48,7 @@ export function frontmatterScope(app: App): { out: Set<string>; unknown: Set<str
 			continue;
 		}
 		const v: unknown = cache.frontmatter?.sync;
-		if (v === false || (typeof v === "string" && OFF.test(v.trim()))) out.add(f.path);
+		if (v === false || (typeof v === "string" && SYNC_OFF.test(v.trim()))) out.add(f.path);
 	}
 	return { out, unknown };
 }
