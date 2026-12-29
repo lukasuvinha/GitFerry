@@ -79,6 +79,7 @@ Settings → *End-to-end encryption*, or in the setup wizard.
 - Each file's content is bound to its path, so a file moved or swapped in the repository by someone else doesn't open as another file. Change detection, merging, history, restore and the timeline all keep working; renames are still recognised by content.
 - **Upgrade encryption** (repositories encrypted before 1.8.0, from the encryption dialog or settings): re-encrypts every file once, with the same passphrase, in one commit, so each file is bound to its path too. From then on the older format is refused, except for versions you open or restore from the history. Other devices switch on their next sync; devices on plugin versions before 1.8.0 stop syncing until they update.
 - Other devices unlock with the same passphrase. A device without it, or with a different one, is refused instead of downloading unreadable files.
+- **Stopped using encryption on purpose?** A device that remembers an encrypted repository won't send plain notes to it by itself. Once the repository has no encrypted files left, open the encryption dialog and choose *This vault is no longer encrypted*, or turn encryption on again there.
 - To encrypt an existing repository, *Remove unencrypted copies* deletes the old plain files in one commit. Their history still contains them, so for full privacy start with a new, empty repository.
 - **There is no passphrase recovery.** Keep it in a password manager.
 

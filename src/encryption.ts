@@ -37,6 +37,28 @@ export class EncryptionUpgraded extends SyncError {
 }
 
 /**
+ * A1 (091): o vault é criptografado, mas o marcador sumiu do repositório. "Não achei" não é "não tem":
+ * sem esta parada, um aparelho sem a chave enviaria tudo em texto aberto.
+ */
+export class EncryptionMarkerMissing extends SyncError {
+	constructor() {
+		super("encMarkerMissing");
+	}
+}
+
+/** Nomes cifrados achados na listagem do repositório, e se a chave deste aparelho abre algum. */
+export interface EncryptedNames {
+	found: boolean;
+	opened: boolean;
+}
+
+/** O que este aparelho lembra: o repositório atual já foi visto criptografado. */
+export interface EncryptionMemory {
+	get(): boolean;
+	remember(): void;
+}
+
+/**
  * Builds SyncHost.checkEncryption. Throws when syncing would be unsafe; returns marker JSON when this
  * device is the first to encrypt the repository.
  */
@@ -44,13 +66,20 @@ export function encryptionGuard(
 	getRecord: () => EncryptionRecord | null,
 	saveRecord: (r: EncryptionRecord) => void,
 	readMarker: (sha: string) => Promise<EncryptionMeta>,
-): (markerSha: string | null) => Promise<string | null> {
-	return async (markerSha) => {
+	memory: EncryptionMemory = { get: () => false, remember: () => {} },
+): (markerSha: string | null, names?: EncryptedNames) => Promise<string | null> {
+	return async (markerSha, names) => {
 		const rec = getRecord();
+		if (markerSha) memory.remember();
 		if (!rec) {
 			if (markerSha) throw new EncryptionLocked();
+			if (names?.found || memory.get()) throw new EncryptionMarkerMissing();
 			return null;
 		}
+		// Nenhum nome abre com a chave daqui: ela é de outro vault. Publicar o marcador dela trancaria de fora
+		// quem tem a chave certa.
+		if (!markerSha && names?.found && !names.opened) throw new EncryptionMarkerMissing();
+		memory.remember();
 		if (!markerSha) return JSON.stringify(rec.meta, null, 2) + "\n";
 		if (rec.markerSha === markerSha) return null;
 		const meta = await readMarker(markerSha);

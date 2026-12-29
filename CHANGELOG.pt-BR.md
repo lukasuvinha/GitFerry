@@ -14,6 +14,7 @@
 - **O limite de tamanho do celular para enviar também vale dentro das pastas compartilhadas.**
 - Todo id que vira parte de um endereço do GitHub é conferido antes.
 - **Uma nota com `sync: false` não é mais enviada quando você sincroniza logo depois de escrever o campo.** O plugin perguntava ao índice do Obsidian, que atrasa um instante, e guardava a resposta por 2 segundos. Uma nota que tinha acabado de ganhar `sync: false`, ou criada já com ele, podia ser enviada. Agora o plugin lê a própria nota, também logo antes do envio e nas abas abertas ainda não salvas. Se uma nota já foi enviada assim, ela continua no histórico do repositório: confira lá as suas notas particulares.
+- **Marcador de criptografia ausente não quer mais dizer "não é criptografado".** O arquivo que diz que o cofre é criptografado fica no repositório, e quem pode gravar lá pode apagá-lo. Um aparelho sem a chave (novo, ou com a chave removida) passava a enviar as notas sem criptografia. Agora ele para quando o repositório ainda tem nomes criptografados, ou quando o próprio aparelho lembra que era criptografado, e explica como recuperar. Um aparelho com a chave de outro cofre também não grava mais o marcador dele nesse repositório. Se você deixou de usar criptografia de propósito, o diálogo de criptografia permite dizer isso.
 
 **Correções**
 - *Igualar este dispositivo ao repositório* só manda um arquivo local para a lixeira depois de baixar e abrir a versão do repositório.

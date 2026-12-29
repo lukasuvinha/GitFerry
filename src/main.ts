@@ -31,6 +31,7 @@ import type { Layer } from "./codec.ts";
 import { b64, EncryptionLayer, parseMarker, unb64 } from "./crypto.ts";
 import type { EncryptionMeta } from "./crypto.ts";
 import { EncryptionUpgraded, encryptionGuard } from "./encryption.ts";
+import type { EncryptedNames } from "./encryption.ts";
 import { LfsGuardLayer } from "./lfs-guard.ts";
 import type { EncryptionRecord } from "./encryption.ts";
 import { EncryptionModal, readRemoteMarker } from "./encryption-ui.ts";
@@ -198,6 +199,7 @@ export default class VaultSyncPlugin extends Plugin implements SyncHost {
 		this.engine = new SyncEngine(this);
 		this.io = new VaultIO(this.app, this.heldPluginsStore);
 		await this.loadEncryption();
+		this.seedEncryptionMemory();
 
 		this.registerView(HEALTH_VIEW, (leaf) => new HealthView(leaf, this));
 		this.registerView(HISTORY_VIEW, (leaf) => new HistoryView(leaf, this.historyHost()));
@@ -953,6 +955,41 @@ export default class VaultSyncPlugin extends Plugin implements SyncHost {
 		// The content format comes from the repository's marker (1 = older repositories, 2 = bound to paths).
 		this.encLayer = rec ? await EncryptionLayer.fromMaster(unb64(rec.master), rec.meta.v === 2 ? 2 : 1) : null;
 	}
+	/**
+	 * A1: este aparelho lembra que o repositório atual é criptografado, por repositório, branch e pasta. Não
+	 * depende da chave nem do marcador, que podem sumir. Fica só aqui, como a chave (nunca no data.json).
+	 */
+	private encryptedKey(): string {
+		const s = this.settings;
+		return `encrypted:${`${s.owner}/${s.repo}`.toLowerCase()}@${s.branch}/${normalizeSubdir(s.repoSubdir)}`;
+	}
+	rememberedEncrypted(): boolean {
+		return this.localGet(this.encryptedKey()) === "1";
+	}
+	/** Aparelhos de antes desta memória: a chave já conferida, ou o último sync feito com criptografia. */
+	seedEncryptionMemory() {
+		const s = this.settings;
+		const lastSync = this.state.repoKey.startsWith(`${s.owner}/${s.repo}@${s.branch}#`) && /[#+]enc:/.test(this.state.repoKey);
+		if (lastSync || this.encryptionRecord()?.markerSha) this.localSet(this.encryptedKey(), "1");
+	}
+	/** A pessoa diz que o vault não é mais criptografado. Nomes cifrados no repositório continuam parando o sync. */
+	async forgetEncrypted(): Promise<boolean> {
+		if (this.syncing) {
+			new Notice(t("notice.busy"));
+			return false;
+		}
+		if (!(await confirmPlan(this.app, t("e.forget"), t("e.forgetBody"), [], t("e.forget"), true))) return false;
+		this.localSet(this.encryptedKey(), null);
+		// O estado antigo faria a memória voltar na próxima abertura; o sync já recomeçaria do zero sem a chave.
+		if (/[#+]enc:/.test(this.state.repoKey)) {
+			this.state = emptyState();
+			await this.saveState();
+		}
+		this.log("This vault is no longer treated as encrypted on this device (confirmed by the user).");
+		new Notice(t("e.forgotten"));
+		this.refreshHealth(true);
+		return true;
+	}
 	isEncrypted(): boolean {
 		return this.encLayer !== null;
 	}
@@ -1197,7 +1234,7 @@ export default class VaultSyncPlugin extends Plugin implements SyncHost {
 			return null;
 		}
 	}
-	checkEncryption = (markerSha: string | null): Promise<string | null> =>
+	checkEncryption = (markerSha: string | null, names?: EncryptedNames): Promise<string | null> =>
 		encryptionGuard(
 			() => this.encryptionRecord(),
 			(r) => {
@@ -1210,7 +1247,8 @@ export default class VaultSyncPlugin extends Plugin implements SyncHost {
 				}
 			},
 			async (sha) => parseMarker(await this.gh.getBlob(sha)),
-		)(markerSha);
+			{ get: () => this.rememberedEncrypted(), remember: () => this.localSet(this.encryptedKey(), "1") },
+		)(markerSha, names);
 
 	progress(text: string) {
 		this.onProgress?.(text);

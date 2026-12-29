@@ -1,7 +1,7 @@
 // Turn on / unlock end-to-end encryption.
 
 import { App, Modal, Notice, Setting } from "obsidian";
-import { createEncryption, keyMatches, MARKER_PATH, MAX_MARKER_BYTES, parseMarker, passphraseStrength, pickMarker, unlockEncryption } from "./crypto.ts";
+import { createEncryption, keyMatches, looksEncryptedName, MARKER_PATH, MAX_MARKER_BYTES, parseMarker, passphraseStrength, pickMarker, unlockEncryption } from "./crypto.ts";
 import { normalizeSubdir } from "./codec.ts";
 import type { EncryptionMeta } from "./crypto.ts";
 import type VaultSyncPlugin from "./main.ts";
@@ -25,6 +25,16 @@ export async function readRemoteMarker(plugin: VaultSyncPlugin): Promise<Encrypt
 	return data ? parseMarker(data) : null;
 }
 
+/** A1: sem marcador, o repositório ainda tem nomes cifrados deste vault? */
+async function hasEncryptedNames(plugin: VaultSyncPlugin): Promise<boolean> {
+	const head = await plugin.gh.getRef(plugin.settings.branch);
+	if (!head) return false;
+	const sub = normalizeSubdir(plugin.settings.repoSubdir);
+	const prefix = sub ? sub + "/" : "";
+	const tree = await plugin.gh.listTree(await plugin.gh.getCommitTree(head));
+	return tree.some((e) => e.type === "blob" && e.path.startsWith(prefix) && looksEncryptedName(e.path.slice(prefix.length)));
+}
+
 export class EncryptionModal extends Modal {
 	constructor(app: App, private plugin: VaultSyncPlugin, private done?: () => void) {
 		super(app);
@@ -35,8 +45,10 @@ export class EncryptionModal extends Modal {
 		this.titleEl.setText(tr("s.hEncryption"));
 		const status = contentEl.createEl("p", { text: tr("e.checking"), cls: "vsg-muted" });
 		let meta: EncryptionMeta | null = null;
+		let names = false;
 		try {
 			meta = await readRemoteMarker(this.plugin);
+			if (!meta && !this.plugin.isEncrypted()) names = await hasEncryptedNames(this.plugin);
 		} catch (e) {
 			status.setText(tr("w.readFailed", { error: localizeError(e) }));
 			return;
@@ -44,7 +56,36 @@ export class EncryptionModal extends Modal {
 		status.remove();
 		if (keyMatches(this.plugin.encryptionRecord()?.meta ?? null, meta)) this.renderOn();
 		else if (meta) this.renderUnlock(meta);
+		// Ativar aqui criaria uma chave nova e misturaria duas no mesmo repositório.
+		else if (names || this.plugin.rememberedEncrypted()) this.renderMissing(names);
 		else this.renderEnable();
+	}
+
+	/** O marcador sumiu (A1): explica como recuperar. Sem nada cifrado lá, dá para dizer que não é mais criptografado. */
+	private renderMissing(names: boolean) {
+		const { contentEl } = this;
+		this.titleEl.setText(tr("h.encMarker"));
+		contentEl.createEl("p", { text: tr("help.encMarker.means") });
+		contentEl.createEl("p", { text: tr("help.encMarker.todo") });
+		const row = actionRow(new Setting(contentEl)).setClass("vsg-wrap-controls");
+		if (!names) {
+			// Criptografar de novo direto daqui: passar antes por "não é mais criptografado" abriria uma janela
+			// em que o sync automático enviaria tudo em texto aberto.
+			row.addButton((b) =>
+				b.setButtonText(tr("e.turnOn")).onClick(() => {
+					contentEl.empty();
+					this.renderEnable();
+				}),
+			);
+			row.addButton((b) =>
+				destructive(b.setButtonText(tr("e.forget"))).onClick(async () => {
+					if (!(await this.plugin.forgetEncrypted())) return;
+					this.close();
+					this.done?.();
+				}),
+			);
+		}
+		row.addButton((b) => b.setButtonText(tr("u.close")).setCta().onClick(() => this.close()));
 	}
 
 	/** This device already holds the repository's key (or will publish its marker on the next sync). */

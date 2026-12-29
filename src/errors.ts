@@ -146,7 +146,7 @@ export interface FriendlyError {
 }
 
 /** Error codes that point at the same advice in the status panel. */
-const ADVICE: Partial<Record<ErrCode, "notConnected" | "badToken" | "repoMissing" | "rateLimit" | "busy" | "offline" | "encrypted" | "otherKey" | "pullOnly" | "branchMissing" | "noWrite">> = {
+const ADVICE: Partial<Record<ErrCode, "notConnected" | "badToken" | "repoMissing" | "rateLimit" | "busy" | "offline" | "encrypted" | "encMarker" | "otherKey" | "pullOnly" | "branchMissing" | "noWrite">> = {
 	noToken: "notConnected",
 	badToken: "badToken",
 	repoNotFound: "repoMissing",
@@ -159,6 +159,7 @@ const ADVICE: Partial<Record<ErrCode, "notConnected" | "badToken" | "repoMissing
 	conflict: "busy",
 	network: "offline",
 	encLocked: "encrypted",
+	encMarkerMissing: "encMarker",
 	encMismatch: "otherKey",
 	encUpgraded: "busy",
 	overwritePullOnly: "pullOnly",
@@ -183,6 +184,8 @@ function advice(kind: NonNullable<(typeof ADVICE)[ErrCode]>, host: string, hint:
 			return { title: t("h.offline", { host }), hint: t("h.offlineHint"), action: "retry" };
 		case "encrypted":
 			return { title: t("h.encrypted"), hint: t("h.encryptedHint"), action: "encryption" };
+		case "encMarker":
+			return { title: t("h.encMarker"), hint, action: "encryption" };
 		case "otherKey":
 			return { title: t("h.otherKey"), hint: t("h.otherKeyHint"), action: "encryption" };
 		case "pullOnly":

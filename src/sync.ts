@@ -5,12 +5,13 @@ import type { App } from "obsidian";
 import { Codec, PLAIN, RepoSubdirLayer } from "./codec.ts";
 import type { DecodeOptions } from "./codec.ts";
 import { renderCommitTemplate, templateFor } from "./commit-template.ts";
-import { EncryptionLayer, MARKER_PATH, markerPathFor, pickMarker } from "./crypto.ts";
+import { EncryptionLayer, looksEncryptedName, MARKER_PATH, markerPathFor, pickMarker } from "./crypto.ts";
 
 /** Repository file listing the vault's empty folders (git can't store empty folders). */
 export const FOLDERS_PATH = ".vault-sync/folders.json";
 import { NotFastForward } from "./remote.ts";
 import type { BlobHint, CommitRequest, CommitResult, Remote, TreeEntry, Upsert } from "./remote.ts";
+import type { EncryptedNames } from "./encryption.ts";
 import { compileGlobs } from "./glob.ts";
 import { VaultIO } from "./io.ts";
 import { heldStoreIn } from "./plugin-list.ts";
@@ -72,9 +73,10 @@ export interface SyncHost {
 	/**
 	 * Checks this device's encryption setup against the repository's marker file (blob sha or null).
 	 * Throws if the repo is encrypted and this device can't read it. Returns marker JSON to publish
-	 * when this device is the first to encrypt the repository, else null.
+	 * when this device is the first to encrypt the repository, else null. `names`: os nomes cifrados da
+	 * listagem, que denunciam um vault criptografado cujo marcador sumiu (A1).
 	 */
-	checkEncryption?(markerSha: string | null): Promise<string | null>;
+	checkEncryption?(markerSha: string | null, names?: EncryptedNames): Promise<string | null>;
 	/** What started this sync ("manual", "interval", …) and a message the user typed for it, if any. */
 	commitContext?(): { trigger?: string; message?: string | null };
 	/**
@@ -1112,6 +1114,7 @@ export class SyncEngine {
 		this.blobHints = new Map();
 		// Local files renamed on another device by letter case only: [local path, new remote path].
 		const caseRenames: [string, string][] = [];
+		const encNames: EncryptedNames = { found: false, opened: false };
 		if (head) {
 			treeSha = await this.gh.getCommitTree(head);
 			const dsc = this.host.deviceScope?.();
@@ -1139,6 +1142,10 @@ export class SyncEngine {
 				// Map the repository path back to a vault path (decrypt names, strip folder prefix).
 				const vp = this.codec.transformsPaths ? await this.codec.decodePath(raw.path) : raw.path;
 				if (vp !== null) listed.push({ raw, vp });
+				if (raw.path.startsWith(this.repoSubdir) && looksEncryptedName(raw.path.slice(this.repoSubdir.length))) {
+					encNames.found = true;
+					if (vp !== null && this.codec.has("enc:")) encNames.opened = true;
+				}
 			}
 			const remotePaths = new Set(listed.map((x) => x.vp));
 			for (const { raw, vp } of listed) {
@@ -1198,8 +1205,8 @@ export class SyncEngine {
 			}
 		}
 		// Encryption: refuse to read an encrypted repo without the key, or to mix keys.
-		if (this.host.checkEncryption && !readOnly) this.markerToAdd = await this.host.checkEncryption(head ? markerSha : null);
-		else if (this.host.checkEncryption) await this.host.checkEncryption(head ? markerSha : null);
+		if (this.host.checkEncryption && !readOnly) this.markerToAdd = await this.host.checkEncryption(head ? markerSha : null, encNames);
+		else if (this.host.checkEncryption) await this.host.checkEncryption(head ? markerSha : null, encNames);
 		// Migration: this vault's marker was only at the repository root. Its next commit writes a copy into
 		// the vault's own folder (the root copy is left for other devices still on an older version).
 		if (markerLegacy && markerSha && !readOnly && !this.markerToAdd && this.codec.has("enc:")) {
