@@ -6,7 +6,12 @@ import { emptyState } from "./types.ts";
 import type { SyncState } from "./types.ts";
 import { isShaLike } from "./util.ts";
 
+/** A última gravação pedida de cada arquivo de estado, em cada cofre. Nunca rejeita: serve só para esperar a vez. */
+const writing = new WeakMap<DataAdapter, Map<string, Promise<void>>>();
+
 export async function readState(adapter: DataAdapter, path: string, deviceId: string, log: (m: string) => void): Promise<SyncState> {
+	// No meio de uma gravação há um instante em que nenhum dos dois nomes existe para quem lê um e depois o outro.
+	await writing.get(adapter)?.get(path);
 	for (const p of [path, `${path}.tmp`]) {
 		try {
 			const parsed = JSON.parse(await adapter.read(p)) as SyncState;
@@ -30,7 +35,24 @@ export async function readState(adapter: DataAdapter, path: string, deviceId: st
 	return { ...emptyState(), deviceId };
 }
 
+/**
+ * F12: uma gravação por vez em cada arquivo. O sync e o snapshot usam o mesmo .tmp; juntos, um renomeava o do
+ * outro, os dois falhavam e o arquivo de estado podia sumir. Quem falha avisa só quem pediu, e a fila continua.
+ */
 export async function writeState(adapter: DataAdapter, path: string, state: SyncState, deviceId: string): Promise<void> {
+	let files = writing.get(adapter);
+	if (!files) writing.set(adapter, (files = new Map<string, Promise<void>>()));
+	const mine = (files.get(path) ?? Promise.resolve()).then(() => replaceState(adapter, path, state, deviceId));
+	const turn = mine.catch(() => undefined);
+	files.set(path, turn);
+	try {
+		await mine;
+	} finally {
+		if (files.get(path) === turn) files.delete(path);
+	}
+}
+
+async function replaceState(adapter: DataAdapter, path: string, state: SyncState, deviceId: string): Promise<void> {
 	state.deviceId = deviceId;
 	const tmp = `${path}.tmp`;
 	await adapter.write(tmp, JSON.stringify(state));
