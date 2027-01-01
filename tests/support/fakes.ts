@@ -22,6 +22,8 @@ export class FakeFS {
 	systemTrash = false;
 	/** Like Obsidian's "Deleted files: permanently delete" preference: fileManager.trashFile deletes for good. */
 	permanentDelete = false;
+	/** Obsidian 1.16 com a lixeira do sistema falhando: trashFile avisa, devolve false e deixa o arquivo no lugar. */
+	trashRefused = false;
 	/** Paths whose listing fails (adapter.list throws). */
 	unlistable = new Set<string>();
 	/** Abas abertas (MarkdownView, TextFileView). */
@@ -175,9 +177,14 @@ export class FakeFS {
 			},
 			fileManager: {
 				trashFile: async (f: TFile) => {
-					if (!fs.permanentDelete) return adapter.trashLocal(f.path);
+					if (fs.trashRefused) return false;
+					if (!fs.permanentDelete) {
+						await adapter.trashLocal(f.path);
+						return true;
+					}
 					fs.files.delete(f.path);
 					fs.dirs.delete(f.path);
+					return true;
 				},
 			},
 		};

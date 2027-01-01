@@ -205,7 +205,7 @@ export class VaultIO {
 	async removeEmptyFolder(path: string): Promise<void> {
 		if (!(await this.adapter.exists(path)) || (await this.folderHasChildren(path))) return;
 		const f = this.app.vault.getAbstractFileByPath(path);
-		if (f instanceof TFolder) await this.app.fileManager.trashFile(f);
+		if (f instanceof TFolder) await this.trashByPreference(f);
 		else await this.adapter.rmdir(path, false);
 	}
 
@@ -430,12 +430,21 @@ export class VaultIO {
 		else await this.adapter.rename(from, to);
 	}
 
+	/**
+	 * N1: `trashFile` segue a configuração da pessoa, mas no Obsidian 1.16 devolve false e deixa o arquivo no lugar
+	 * quando a lixeira do sistema falha (o 1.11 usava a .trash do cofre). Sem olhar a resposta, o sync anotava
+	 * "apagado" e enviava a nota de novo depois. Aqui ela vai para a .trash; se isso também falhar, o erro sobe.
+	 */
+	private async trashByPreference(f: TAbstractFile): Promise<void> {
+		if ((await this.app.fileManager.trashFile(f)) === false && (await this.adapter.exists(f.path))) await this.adapter.trashLocal(f.path);
+	}
+
 	/** Moves to trash (recoverable), then removes now-empty parent folders. */
 	async remove(path: string): Promise<void> {
 		const f = this.tfile(path);
 		if (f) {
 			// Respects the user's "deleted files" preference (system trash, .trash, or permanent).
-			await this.app.fileManager.trashFile(f);
+			await this.trashByPreference(f);
 		} else if (await this.adapter.exists(path)) {
 			await this.adapter.trashLocal(path);
 		}
@@ -491,7 +500,7 @@ export class VaultIO {
 				const listing = await this.adapter.list(dir);
 				if (listing.files.length || listing.folders.length) return;
 				const folder = this.app.vault.getAbstractFileByPath(dir);
-				if (folder instanceof TFolder) await this.app.fileManager.trashFile(folder);
+				if (folder instanceof TFolder) await this.trashByPreference(folder);
 				else await this.adapter.rmdir(dir, false);
 			} catch {
 				return;
