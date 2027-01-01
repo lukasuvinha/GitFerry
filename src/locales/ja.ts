@@ -514,6 +514,7 @@ export const ja: Partial<Record<keyof typeof en, string>> = {
 	"m.removeHere": "このデバイスから削除",
 	"m.freeNothing": "削除するものはありません：このデバイスの対象外で、リポジトリに安全に保存されているローカルファイルはありません。",
 	"m.freed": "{mb} MB を解放しました。",
+	"m.freeKept": "{n} 個のファイルはその間に変更されたため、このデバイスに残しました。",
 	"m.freeFailed": "空き容量を増やせませんでした：{error}",
 	"m.needToken": "設定 → GitFerry でアクセストークンを追加してください。",
 	"m.needRepo": "プラグインの設定でリポジトリのオーナーと名前を設定してください。",

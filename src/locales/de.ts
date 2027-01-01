@@ -524,6 +524,7 @@ export const de: Partial<Record<keyof typeof en, string>> = {
 	"m.removeHere": "Von diesem Gerät entfernen",
 	"m.freeNothing": "Nichts zu entfernen: Keine lokalen Dateien außerhalb des Bereichs dieses Geräts sind sicher im Repository.",
 	"m.freed": "{mb} MB freigegeben.",
+	"m.freeKept": "{n} Datei(en) haben sich inzwischen geändert und sind auf diesem Gerät geblieben.",
 	"m.freeFailed": "Speicherplatz konnte nicht freigegeben werden: {error}",
 	"m.needToken": "Füge unter Einstellungen → GitFerry ein Zugriffstoken hinzu.",
 	"m.needRepo": "Lege Eigentümer und Namen des Repositorys in den Plugin-Einstellungen fest.",

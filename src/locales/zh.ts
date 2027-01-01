@@ -519,6 +519,7 @@ export const zh: Partial<Record<keyof typeof en, string>> = {
 	"m.removeHere": "从此设备删除",
 	"m.freeNothing": "没有可删除的内容：此设备范围之外没有已安全保存在仓库中的本地文件。",
 	"m.freed": "已释放 {mb} MB。",
+	"m.freeKept": "{n} 个文件在此期间发生了更改，已保留在此设备上。",
 	"m.freeFailed": "无法释放空间：{error}",
 	"m.needToken": "请在 设置 → GitFerry 中添加访问令牌。",
 	"m.needRepo": "请在插件设置中填写仓库所有者和名称。",

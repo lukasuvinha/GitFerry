@@ -148,9 +148,7 @@ export class HealthBody {
 				}
 				this.button(b, t("health.open"), () => void this.app.workspace.getLeaf(true).openFile(copy));
 				this.button(b, t("health.deleteCopy"), async () => {
-					if (!(await confirmPlan(this.app, t("health.deleteCopy"), t("h.deleteCopyBody"), [{ title: t("h.conflictCopy"), items: [copy.path] }], t("health.deleteCopy"), true))) return;
-					await p.trashFile(copy);
-					this.refresh();
+					if (await p.deleteConflictCopy(copy)) this.refresh();
 				});
 			}
 		}
