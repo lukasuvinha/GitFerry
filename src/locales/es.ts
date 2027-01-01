@@ -524,6 +524,7 @@ export const es: Partial<Record<keyof typeof en, string>> = {
 	"m.removeHere": "Eliminar de este dispositivo",
 	"m.freeNothing": "No hay nada que eliminar: ningún archivo local fuera del alcance de este dispositivo está a salvo en el repositorio.",
 	"m.freed": "Se liberaron {mb} MB.",
+	"m.freeKept": "{n} archivo(s) cambiaron mientras tanto y se quedaron en este dispositivo.",
 	"m.freeFailed": "No se pudo liberar espacio: {error}",
 	"m.needToken": "Añade un token de acceso en Configuración → GitFerry.",
 	"m.needRepo": "Indica el propietario y el nombre del repositorio en la configuración del complemento.",

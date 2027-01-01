@@ -1334,8 +1334,9 @@ export default class VaultSyncPlugin extends Plugin implements SyncHost {
 					t("s.freeSpace"),
 				),
 			);
-			if (!plan.files.length) new Notice(t("m.freeNothing"));
+			if (!plan.files.length && !plan.kept.length) new Notice(t("m.freeNothing"));
 			else new Notice(t("m.freed", { mb: (plan.bytes / 1048576).toFixed(1) }));
+			if (plan.kept.length) new Notice(t("m.freeKept", { n: plan.kept.length }), 8000);
 		} catch (e) {
 			if (!(e instanceof SyncCancelled)) new Notice(t("m.freeFailed", { error: this.errorText(e) }));
 		}
@@ -2432,6 +2433,15 @@ export default class VaultSyncPlugin extends Plugin implements SyncHost {
 
 	async trashFile(f: TFile) {
 		await this.io.remove(f.path);
+	}
+
+	/** Apaga uma cópia de conflito depois de perguntar, só se ela ainda for a que estava lá na hora da pergunta (L4). */
+	async deleteConflictCopy(copy: TFile): Promise<boolean> {
+		const seen = await this.io.read(copy.path);
+		if (!(await confirmPlan(this.app, t("health.deleteCopy"), t("h.deleteCopyBody"), [{ title: t("h.conflictCopy"), items: [copy.path] }], t("health.deleteCopy"), true))) return false;
+		if (await this.io.removeIf(copy.path, (now) => sameBytes(now, seen))) return true;
+		new Notice(t("repo.changed"), 8000);
+		return false;
 	}
 
 	/**

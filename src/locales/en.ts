@@ -522,6 +522,7 @@ export const en = {
 	"m.removeHere": "Remove from this device",
 	"m.freeNothing": "Nothing to remove: no local files outside this device's scope are safely in the repository.",
 	"m.freed": "Freed {mb} MB.",
+	"m.freeKept": "{n} file(s) changed in the meantime and stayed on this device.",
 	"m.freeFailed": "Could not free up space: {error}",
 	"m.needToken": "Add an access token in Settings → GitFerry.",
 	"m.needRepo": "Set the repository owner and name in the plugin settings.",

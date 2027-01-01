@@ -354,6 +354,22 @@ export class VaultIO {
 	}
 
 	/**
+	 * Remove só se `same` reconhecer o conteúdo de agora, sem nada digitado e não salvo. Devolve false, sem
+	 * remover, se o arquivo mudou ou sumiu. `recoverable`: sempre para uma lixeira (removeRecoverable).
+	 */
+	async removeIf(path: string, same: (data: ArrayBuffer) => boolean | Promise<boolean>, recoverable = false): Promise<boolean> {
+		const before = await this.stat(path);
+		if (!before) return false;
+		const data = await this.read(path);
+		if (!(await same(data))) return false;
+		// Conferir um arquivo grande demora: ele pode ter mudado enquanto isso.
+		const now = await this.stat(path);
+		if (!now || now.mtime !== before.mtime || now.size !== before.size || this.unsavedInEditor(path, asText(path, data))) return false;
+		await (recoverable ? this.removeRecoverable(path) : this.remove(path));
+		return true;
+	}
+
+	/**
 	 * Renames a file without touching its content or rewriting links (the other device already synced
 	 * any link updates). Open tabs and bookmarks follow the file.
 	 */

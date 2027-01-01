@@ -106,6 +106,8 @@ export interface DeviceScope {
 export interface FreeSpacePlan {
 	files: string[];
 	bytes: number;
+	/** Mudaram com a pergunta aberta: ficaram neste aparelho. */
+	kept: string[];
 }
 
 export interface ResetPlan {
@@ -1889,10 +1891,18 @@ export class SyncEngine {
 			await this.assertUnchanged(d.path);
 			const copy = await this.freeCopyPath(d.path, device);
 			await this.io.write(copy, localData);
+			// L2: gravar a cópia leva tempo. Se a nota foi salva nesse meio, a cópia já está velha: ela sai, e o
+			// próximo sync resolve o conflito com o texto novo.
+			if (!(await this.io.replaceIfUnchanged(d.path, localData, remoteData))) {
+				await this.io.removeRecoverable(copy);
+				throw new EditedDuringSync(d.path);
+			}
 			// Recorded like any scanned file (see renameMerge), so the copy never reads as deleted later.
 			const copySha = await this.codec.storedSha(copy, localData);
 			await recordWrite(copy, copySha, localData);
-			await writeRemote();
+			await recordWrite(d.path, d.remote, remoteData);
+			next[d.path] = d.remote;
+			this.tookRemote(d.path, d.remote);
 			if (uploadCopy) await queueUpload(copy, localData, copySha);
 			report.conflictCopies.push(copy);
 			host.log(`Conflict on ${d.path}: kept both, your version saved as "${copy}".`);
@@ -2154,7 +2164,7 @@ export class SyncEngine {
 		const remote = new Map<string, string>();
 		for (const [p, e] of await this.filesAt(head, shared)) remote.set(p, e.sha);
 
-		const plan: FreeSpacePlan = { files: [], bytes: 0 };
+		const plan: FreeSpacePlan = { files: [], bytes: 0, kept: [] };
 		// Notes marked `sync: false` are kept on this device on purpose (and ones not read yet may be):
 		// they read as "not this device's" above, but are never removed here.
 		const fm = this.host.frontmatterScope?.(true);
@@ -2171,18 +2181,29 @@ export class SyncEngine {
 		}
 		if (!plan.files.length) return plan;
 		if (!(await confirm(plan))) throw new SyncCancelled();
+		const freed: string[] = [];
+		plan.bytes = 0;
 		for (const p of plan.files) {
-			await this.io.remove(p);
+			// F5: a pergunta pode ter ficado aberta por minutos. Só sai o que ainda é idêntico ao repositório.
+			const size = (await this.io.stat(p))?.size;
+			if (size === undefined) continue; // apagada pela pessoa: o próximo sync trata como exclusão dela
+			if (!(await this.io.removeIf(p, async (data) => (await this.codec.storedSha(p, data)) === remote.get(p), true))) {
+				plan.kept.push(p);
+				continue;
+			}
+			freed.push(p);
+			plan.bytes += size;
 			delete state.cache[p];
 			// Forget the baseline too: a missing local file must never later read as "deleted here".
 			delete state.base[p];
 			delete state.baseNorm[p];
 		}
+		plan.files = freed;
 		// The next sync compares fully, so the freed files are listed as available on demand (the
 		// "nothing changed" shortcut would skip that).
 		state.dirty = true;
 		await this.host.saveState();
-		this.host.log(`Freed ${(plan.bytes / 1048576).toFixed(1)} MB: removed ${plan.files.length} local copies that are safe in the repository.`);
+		this.host.log(`Freed ${(plan.bytes / 1048576).toFixed(1)} MB: removed ${plan.files.length} local copies that are safe in the repository.${plan.kept.length ? ` Kept ${plan.kept.length} that changed meanwhile.` : ""}`);
 		return plan;
 	}
 
@@ -2211,6 +2232,21 @@ export class SyncEngine {
 			else if (r && !l) plan.download.push(p);
 			else if (!r && l) plan.remove.push(p);
 		}
+		// F1: renomeada aqui só na caixa das letras. Num disco que ignora maiúsculas (Windows, macOS, celular), os
+		// dois nomes são o mesmo arquivo: baixar um e depois remover o outro apagava a nota. É uma substituição.
+		const fold = (p: string) => p.normalize("NFC").toLowerCase();
+		const goneByFold = new Map(plan.remove.map((p) => [fold(p), p]));
+		const localName = new Map<string, string>();
+		for (const p of plan.download) {
+			const here = goneByFold.get(fold(p));
+			if (here !== undefined) localName.set(p, here);
+		}
+		if (localName.size) {
+			const old = new Set(localName.values());
+			plan.overwrite.push(...localName.keys());
+			plan.download = plan.download.filter((p) => !localName.has(p));
+			plan.remove = plan.remove.filter((p) => !old.has(p));
+		}
 		if (!plan.overwrite.length && !plan.download.length && !plan.remove.length) return plan;
 		if (!(await confirm(plan))) throw new SyncCancelled("resetCancelled");
 
@@ -2221,11 +2257,17 @@ export class SyncEngine {
 			delete cacheNext[from];
 			delete cacheNext[to];
 		}
-		const write = async (p: string, trashFirst = false) => {
+		const write = async (p: string) => {
 			const sha = remoteShas.get(p)!;
 			const data = await this.blob(p, sha);
 			// Só depois de baixar e abrir a versão do repositório: se ela for recusada, a local fica no lugar.
-			if (trashFirst) await this.io.removeRecoverable(p);
+			const here = localName.get(p);
+			if (here !== undefined) {
+				await this.io.removeRecoverable(here);
+				delete cacheNext[here];
+			}
+			// Também no que seria só baixado: uma nota criada aqui com a pergunta aberta vai para a lixeira.
+			await this.io.removeRecoverable(p);
 			await this.io.write(p, data);
 			const st = await this.io.stat(p);
 			const n = await this.normHash(p, data, sha);
@@ -2234,8 +2276,8 @@ export class SyncEngine {
 		// Overwritten and removed files hold local work that isn't in the repository: they always go to a
 		// recoverable trash, never a permanent delete. Empty folders are pruned after all writes finished.
 		await this.io.deferPruning(async () => {
-			await pool(plan.overwrite, 4, (p) => write(p, true));
-			await pool(plan.download, 4, (p) => write(p));
+			await pool(plan.overwrite, 4, write);
+			await pool(plan.download, 4, write);
 			for (const p of plan.remove) {
 				await this.io.removeRecoverable(p);
 				delete cacheNext[p];

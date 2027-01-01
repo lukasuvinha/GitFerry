@@ -524,6 +524,7 @@ export const ko: Partial<Record<keyof typeof en, string>> = {
 	"m.removeHere": "이 기기에서 제거",
 	"m.freeNothing": "제거할 항목이 없습니다: 이 기기의 범위 밖에 있으면서 저장소에 안전하게 보관된 로컬 파일이 없습니다.",
 	"m.freed": "{mb} MB를 확보했습니다.",
+	"m.freeKept": "파일 {n}개는 그 사이에 변경되어 이 기기에 남겨 두었습니다.",
 	"m.freeFailed": "공간을 확보할 수 없습니다: {error}",
 	"m.needToken": "설정 → GitFerry에서 액세스 토큰을 추가하세요.",
 	"m.needRepo": "플러그인 설정에서 저장소 소유자와 이름을 설정하세요.",
